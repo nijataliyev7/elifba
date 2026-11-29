@@ -325,8 +325,9 @@ export function RivalryStrip({
     const swapped = staged !== null && step >= 3;
     const moved = staged !== null && !swapped ? staged : pair;
     const before = pairBefore(moved, results, spent);
-    // Held (reduced motion, before `at`): the pair as it stood before the moment.
-    const drawn = held ? before : moved;
+    // Held (reduced motion, before `at`): the pair as it stood before the moment — the one the page drew then, its sides
+    // too, when the moment changes which two it shows (three and four sides); else the pair now, at its totals before.
+    const drawn = held ? (previous ?? before) : moved;
     const sliding = animate && !swapped;
     const split = sliding && step === 0 ? before.split : drawn.split;
     const words =
