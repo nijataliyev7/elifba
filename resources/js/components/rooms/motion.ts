@@ -122,7 +122,9 @@ export function sawBegin(
  * its strip moves at a move the page saw arrive. A domino game's balances
  * change only at a hand's end (ADR 038 decision 48): its strip moves as a
  * sheet the page saw begin rises — a play changes no total, so it moves
- * nothing there.
+ * nothing there. In «Telefon 365» a play that scored changes its side's
+ * balance, and the strip moves at it too (`stripChange()`, ADR 039
+ * decision 50).
  */
 export function stripMoves(first: RoomMoment, current: RoomMoment): boolean {
     return (

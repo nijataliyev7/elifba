@@ -1,4 +1,9 @@
-import type { RoomDomino, RoomLedgerLine } from '@/rooms/contract';
+import type {
+    RoomDomino,
+    RoomDomino365,
+    RoomDomino365LedgerLine,
+    RoomLedgerLine,
+} from '@/rooms/contract';
 
 /*
  * A hand's sheet on a page (docs/frontend.md rule 15 "Domino" → "The
@@ -46,21 +51,23 @@ const BURNT: ReadonlySet<RoomLedgerLine> = new Set([
     'bank_burnt',
 ]);
 
-/**
- * The sheet of the hand that ended, or null outside a pause and an end
- * with its last hand's sheet. `nameOf` names a seat — a player, or the
- * computer — as the page names it.
- */
-export function sheetView(
-    domino: Pick<RoomDomino, 'sheet'>,
+/** What the sheets of both games share, as the parts of either read it. */
+type SharedSheet = {
+    hand: number;
+    ending: NonNullable<RoomDomino['sheet']>['ending'];
+    by: number;
+    winner: number | null;
+    left: { seat: number; tiles: string[]; pips: number }[];
+    counts: { side: number; pips: number }[];
+    next: { seat: number | null; why: string } | null;
+    until_ms: number | null;
+};
+
+/** The parts of a sheet both games draw: how the hand ended, the tiles left, a blocked hand's counts and why it was won, who opens next. */
+function sheetParts(
+    sheet: SharedSheet,
     nameOf: (seat: number) => string,
-): SheetView | null {
-    const sheet = domino.sheet;
-
-    if (sheet === null) {
-        return null;
-    }
-
+): Omit<SheetView, 'lines'> {
     const how: SheetWords =
         sheet.ending === 'finished'
             ? {
@@ -94,13 +101,6 @@ export function sheetView(
         })),
         counts: counted ? sheet.counts : null,
         lower,
-        lines: sheet.lines.map((line) => ({
-            key: `rooms.domino.sheet.line.${line.line}`,
-            params: { count: line.points },
-            side: line.side,
-            line: line.line,
-            burnt: BURNT.has(line.line),
-        })),
         next:
             sheet.next === null
                 ? null
@@ -117,7 +117,95 @@ export function sheetView(
     };
 }
 
+/**
+ * The sheet of the hand that ended, or null outside a pause and an end
+ * with its last hand's sheet. `nameOf` names a seat — a player, or the
+ * computer — as the page names it.
+ */
+export function sheetView(
+    domino: Pick<RoomDomino, 'sheet'>,
+    nameOf: (seat: number) => string,
+): SheetView | null {
+    const sheet = domino.sheet;
+
+    if (sheet === null) {
+        return null;
+    }
+
+    return {
+        ...sheetParts(sheet, nameOf),
+        lines: sheet.lines.map((line) => ({
+            key: `rooms.domino.sheet.line.${line.line}`,
+            params: { count: line.points },
+            side: line.side,
+            line: line.line,
+            burnt: BURNT.has(line.line),
+        })),
+    };
+}
+
 /** How far a side's balance stands from the target: «101-ə qədər: :count», never below 0. */
 export function toTarget(balance: number, target: number): number {
     return Math.max(0, target - balance);
+}
+
+/** A line of «Telefon 365»'s account, as the sheet says it, beside its side's mark — or none, for the pot. */
+export type SheetLine365 = SheetWords & {
+    side: number | null;
+    line: RoomDomino365LedgerLine;
+};
+
+export type SheetView365 = Omit<SheetView, 'lines'> & {
+    /** What each side was written from the ends in the hand, in the order of the sides: «Yerdən: 35 : 20». */
+    scored: SheetWords;
+    /** The bonus and the pips it was rounded up from: «Əldən: 12 → 15»; null for a tied or a void hand, or a bonus of 0. */
+    bonus: SheetWords | null;
+    lines: SheetLine365[];
+};
+
+/**
+ * The sheet of a hand of «Telefon 365» that ended (docs/frontend.md rule
+ * 15 "Telefon 365" → "The sheet", ADR 039 decisions 18, 45 and 56), or null
+ * outside a pause and an end with its last hand's sheet — a knockout has
+ * none. «101»'s parts — how it ended, every seat's tiles left, a blocked
+ * hand's counts and why it was won, who opens next — and its own: each
+ * side's points from the ends, the bonus with its rounding in the state's
+ * numbers (`pips` → `gain`, decision 45: a page sums nothing), and the
+ * account's lines — the bonus written, the pot taken or added, what the
+ * 300 line kept.
+ */
+export function sheetView365(
+    domino: Pick<RoomDomino365, 'sheet'>,
+    nameOf: (seat: number) => string,
+): SheetView365 | null {
+    const sheet = domino.sheet;
+
+    if (sheet === null) {
+        return null;
+    }
+
+    const won = sheet.ending === 'finished' || sheet.ending === 'blocked';
+
+    return {
+        ...sheetParts(sheet, nameOf),
+        scored: {
+            key: 'rooms.domino.sheet.scored',
+            params: {
+                counts: sheet.scored.map((row) => row.points).join(' : '),
+            },
+        },
+        bonus:
+            won && sheet.gain > 0
+                ? {
+                      key: 'rooms.domino.sheet.bonus',
+                      params: { pips: sheet.pips, gain: sheet.gain },
+                  }
+                : null,
+        lines: sheet.lines.map((line) => ({
+            key: `rooms.domino.sheet.line_365.${line.line}`,
+            params: { count: line.points },
+            side: line.side,
+            line: line.line,
+        })),
+    };
 }

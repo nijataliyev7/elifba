@@ -3,7 +3,8 @@ import {
     viewerSeat,
     yourPlay,
 } from '@/components/rooms/domino/turn';
-import type { RoomDomino } from '@/rooms/contract';
+import type { BarredWhy } from '@/components/rooms/domino/taps';
+import type { RoomDomino, RoomDomino365 } from '@/rooms/contract';
 
 /*
  * The line under a domino table (docs/frontend.md rule 15 "Domino" → "The
@@ -14,7 +15,14 @@ import type { RoomDomino } from '@/rooms/contract';
  * nothing.
  */
 
-export type LineIcon = 'hand' | 'hourglass' | 'bot' | 'eye' | 'flag' | 'alert';
+export type LineIcon =
+    | 'hand'
+    | 'hourglass'
+    | 'bot'
+    | 'eye'
+    | 'flag'
+    | 'alert'
+    | 'lock';
 
 export type LinePart = {
     /** What a new part is: a new one pops in. */
@@ -40,7 +48,14 @@ export type LineInput = {
     /** The screen: nobody's device, so no «Oyunu izləyirsiniz». */
     screen?: boolean;
     nameOf: (seat: number) => string;
+    /** «Telefon 365»: a tile the line says why of — a locked tile tapped, or a lifted tile with a barred end (`tapTile365()`, `barredWhy()`). */
+    reason?: { tile: string; why: BarredWhy } | null;
+    /** «Telefon 365»: how many doubles are ticked while several are chosen; null outside the choice. */
+    ticked?: number | null;
 };
+
+/** Either game's state, as the line reads it: what the two shapes share. */
+type LineDomino = RoomDomino | RoomDomino365;
 
 /**
  * The line's parts, the most important last — a phone shows the last two:
@@ -50,9 +65,11 @@ export type LineInput = {
  * «Sizin növbənizdir» (or at a hand's first tile «:tile ilə açın», «İstədiyiniz
  * daşla açın»), with what it drew or what its partner gave it before it;
  * «Ucu seçin…» while a tile is lifted; a play not taken in the wrong
- * colour.
+ * colour. In «Telefon 365» also, before the band, why a tile may not go
+ * to an end it fits, the tile named — with `Lock` —, and while several
+ * doubles are chosen the band says how many are ticked.
  */
-export function lineParts(domino: RoomDomino, input: LineInput): LinePart[] {
+export function lineParts(domino: LineDomino, input: LineInput): LinePart[] {
     const seat = viewerSeat(domino, input.viewer);
     const parts: LinePart[] = [];
 
@@ -127,6 +144,17 @@ export function lineParts(domino: RoomDomino, input: LineInput): LinePart[] {
             });
         }
 
+        if (input.reason !== undefined && input.reason !== null) {
+            parts.push({
+                id: `barred:${domino.ply}:${input.reason.tile}`,
+                key: `rooms.domino.barred.${input.reason.why}`,
+                params: { tile: input.reason.tile },
+                icon: 'lock',
+            });
+        }
+
+        const ticked = input.ticked ?? null;
+
         parts.push(
             input.failed
                 ? {
@@ -136,15 +164,23 @@ export function lineParts(domino: RoomDomino, input: LineInput): LinePart[] {
                       icon: 'alert',
                       wrong: true,
                   }
-                : input.picking
+                : ticked !== null
                   ? {
-                        id: `pick:${domino.ply}`,
-                        key: 'rooms.domino.pick_end',
-                        params: {},
+                        id: `ticked:${domino.ply}`,
+                        key: 'rooms.domino.together.chosen',
+                        params: { count: ticked },
                         icon: 'hand',
                         band: true,
                     }
-                  : { ...yourTurnWords(domino), id: `turn:${domino.ply}` },
+                  : input.picking
+                    ? {
+                          id: `pick:${domino.ply}`,
+                          key: 'rooms.domino.pick_end',
+                          params: {},
+                          icon: 'hand',
+                          band: true,
+                      }
+                    : { ...yourTurnWords(domino), id: `turn:${domino.ply}` },
         );
 
         return parts;
@@ -171,13 +207,16 @@ export function lineParts(domino: RoomDomino, input: LineInput): LinePart[] {
  * so — or «İstədiyiniz daşla açın» for a seat with the right (R8, R9).
  */
 function yourTurnWords(
-    domino: Extract<RoomDomino, { phase: 'play' }>,
+    domino: Extract<LineDomino, { phase: 'play' }>,
 ): Omit<LinePart, 'id'> {
     const legal = domino.mine?.legal ?? null;
     const first = domino.line.length === 0;
+    // R6, R7; and in «Telefon 365» T3's `3-2` and `0-0` too (ADR 039 decision 18).
     const forced =
         domino.hand.why === 'lowest_double' ||
-        domino.hand.why === 'lowest_tile';
+        domino.hand.why === 'lowest_tile' ||
+        domino.hand.why === 'three_two' ||
+        domino.hand.why === 'blank_double';
 
     if (first && forced && legal !== null && legal.length === 1) {
         return {

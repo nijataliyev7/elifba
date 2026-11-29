@@ -1,14 +1,22 @@
 import { isComputerKey, seatKey } from '@/components/rooms/computer';
+import { scoredPlay } from '@/components/rooms/domino/points';
 import {
     balanceChanges,
+    balanceChanges365,
     PAIR_KEY,
     sideKey,
     sideOfKey,
     viewerSide,
 } from '@/components/rooms/domino/sides';
-import { domino101 } from '@/components/rooms/domino/variant';
+import type { DominoSideRef } from '@/components/rooms/domino/sides';
+import {
+    domino101,
+    domino365,
+    eitherDomino,
+} from '@/components/rooms/domino/variant';
 import type {
     RoomDomino,
+    RoomDomino365,
     RoomPlayer,
     RoomRankedPlayer,
     RoomResult,
@@ -149,7 +157,8 @@ export function stripRows(state: StripState): {
     rows: RoomRankedPlayer[];
     seats: boolean;
 } {
-    const domino = domino101(state);
+    // Both domino games: the balances and the places are what the two shapes share (ADR 039 decision 56).
+    const domino = eitherDomino(state);
 
     if (domino !== null) {
         const level = domino.sides.every(
@@ -198,8 +207,10 @@ export type StripChange = {
  * reveal's results and the taunts counted at its close; a match's last
  * move, which took `captured` pieces from the side that did not make it; a
  * domino hand's end, what its sheet's lines wrote to each side's balance
- * (`balanceChanges()`). Nothing in a race's question, nothing in a quiet
- * move, nothing during a hand.
+ * (`balanceChanges()`) — in «Telefon 365» also a play that scored, its
+ * points to its side (`balanceChanges365()`, ADR 039 decision 50). Nothing
+ * in a race's question, nothing in a quiet move, nothing else during a
+ * hand.
  */
 export function stripChange(
     state: Pick<RoomState, 'round' | 'match'> & {
@@ -209,15 +220,23 @@ export function stripChange(
 ): StripChange {
     const match = state.match;
     const domino = domino101(state);
+    const phoned = domino365(state);
 
-    if (domino !== null) {
-        // In the order of the sides, as `balanceChanges()` gives them.
-        const changes = balanceChanges(domino);
+    // In the order of the sides, as `balanceChanges()` gives them — in «Telefon 365» a play that scored too.
+    const changed =
+        domino !== null
+            ? { seated: domino, changes: balanceChanges(domino) }
+            : phoned !== null
+              ? { seated: phoned, changes: balanceChanges365(phoned) }
+              : null;
+
+    if (changed !== null) {
+        const { seated, changes } = changed;
 
         return {
             results:
                 changes?.map((change, index) => ({
-                    player_id: sideKey(domino, domino.sides[index]),
+                    player_id: sideKey(seated, seated.sides[index]),
                     points: change.points,
                 })) ?? null,
             spent: [],
@@ -255,9 +274,10 @@ export function stripChange(
 
 /**
  * The strip's moment: its key — a race's round and whether it is revealed,
- * a match's ply, a domino game's hand and whether it has ended — and
- * whether a change of the lead within it is an overtake (a race's reveal;
- * every move of a match; a domino hand's end).
+ * a match's ply, a domino game's hand and whether it has ended, and in
+ * «Telefon 365» its ply — and whether a change of the lead within it is an
+ * overtake (a race's reveal; every move of a match; a domino hand's end,
+ * and in «Telefon 365» a play that scored).
  */
 export function stripMoment(
     state: Pick<RoomState, 'game' | 'round' | 'match'> & {
@@ -266,9 +286,20 @@ export function stripMoment(
 ): { key: string; moves: boolean } {
     const game = state.game?.id ?? '-';
     const domino = domino101(state);
+    const phoned = domino365(state);
 
     if (state.match !== null) {
         return { key: `${game}|ply:${state.match.ply}`, moves: true };
+    }
+
+    if (phoned !== null) {
+        // «Telefon 365»: every play is a moment, and a play that scored moves the strip as a hand's end does (ADR 039 decision 50).
+        const ended = phoned.phase === 'sheet' || phoned.phase === 'over';
+
+        return {
+            key: `${game}|hand:${phoned.hand?.number ?? '-'}|ply:${phoned.ply}|${ended ? 'end' : 'open'}`,
+            moves: ended || scoredPlay(phoned) !== null,
+        };
     }
 
     if (domino !== null) {
@@ -302,7 +333,7 @@ export function stripMoment(
 export function rivalOf(
     pair: RivalPair | null,
     players: RoomState['players'],
-    domino: RoomDomino | null = null,
+    domino: RoomDomino | RoomDomino365 | null = null,
 ): { id: string; name: string | null } | null {
     const right = pair !== null && pair.mine ? pair.right : null;
     const named = (id: string) => ({
@@ -316,7 +347,9 @@ export function rivalOf(
 
     if (right.player_id.startsWith(`${PAIR_KEY}:`)) {
         const side =
-            domino === null ? undefined : sideOfKey(domino, right.player_id);
+            domino === null
+                ? undefined
+                : sideOfKey<DominoSideRef>(domino, right.player_id);
         const present = new Set(
             players
                 .filter((player) => player.present)
@@ -343,10 +376,10 @@ export function rivalOf(
  */
 export function throwRows(state: StripState & Pick<RoomState, 'me'>): string[] {
     const me = state.me.player_id;
-    const domino = domino101(state);
+    const domino = eitherDomino(state);
 
     if (domino !== null) {
-        const own = viewerSide(domino, me);
+        const own = viewerSide<DominoSideRef>(domino, me);
 
         return own === undefined
             ? []
@@ -390,7 +423,7 @@ export function rivalPair(
     },
     viewer: string | null,
 ): RivalPair | null {
-    const domino = domino101(state);
+    const domino = eitherDomino(state);
 
     if (domino !== null) {
         return dominoPair(domino, stripRows(state).rows, viewer);
@@ -460,7 +493,7 @@ export function rivalPair(
 
 /** A domino game's pair (`rivalPair()`): its sides' rows, never re-sorted. */
 function dominoPair(
-    domino: RoomDomino,
+    domino: RoomDomino | RoomDomino365,
     rows: RoomRankedPlayer[],
     viewer: string | null,
 ): RivalPair | null {
@@ -469,7 +502,7 @@ function dominoPair(
     }
 
     const mode: RivalMode = rows.length === 2 ? 'duel' : 'race';
-    const mine = viewerSide(domino, viewer);
+    const mine = viewerSide<DominoSideRef>(domino, viewer);
     const own =
         mine === undefined
             ? undefined

@@ -1,4 +1,9 @@
-import type { RoomDomino, RoomDominoEnd } from '@/rooms/contract';
+import type {
+    RoomDomino,
+    RoomDomino365,
+    RoomDomino365End,
+    RoomDominoEnd,
+} from '@/rooms/contract';
 
 /*
  * A domino game's turns on a page (docs/frontend.md rule 15 "Domino" →
@@ -67,37 +72,116 @@ export function turnSteps(domino: Pick<RoomDomino, 'last'>): TurnSteps {
         return { steps: [], ends: 0 };
     }
 
-    const steps: TurnStep[] = [];
-    let at = 0;
-
     if (last.kind === 'play') {
-        steps.push({
-            kind: 'play',
-            seat: last.seat,
-            tile: last.tile,
-            end: last.end,
-            double: last.tile[0] === last.tile[2],
-            at: 0,
-            lands: PLAY_LANDS_MS,
-        });
-        at = PLAY_LANDS_MS;
-    } else {
-        steps.push({ kind: 'yield', seat: last.seat, at: 0 });
+        return thenSteps<TurnStep>(
+            [
+                {
+                    kind: 'play',
+                    seat: last.seat,
+                    tile: last.tile,
+                    end: last.end,
+                    double: last.tile[0] === last.tile[2],
+                    at: 0,
+                    lands: PLAY_LANDS_MS,
+                },
+            ],
+            PLAY_LANDS_MS,
+            last.then,
+        );
     }
 
-    for (const then of last.then) {
-        if (then.drew > 0) {
-            steps.push({ kind: 'draw', seat: then.seat, count: then.drew, at });
+    return thenSteps<TurnStep>(
+        [{ kind: 'yield', seat: last.seat, at: 0 }],
+        0,
+        last.then,
+    );
+}
+
+/** A seat's draw and pass after the act, as `last.then` has them. */
+type Then = { seat: number; drew: number; passed: boolean };
+
+type StepOfThen = Extract<TurnStep, { kind: 'draw' | 'pass' }>;
+
+/** `last.then` a step at a time from `from` ms, after the act's own `steps`: a seat that drew a step of `STEP_MS.draw`, one that passed one of `STEP_MS.pass`. */
+function thenSteps<S>(
+    steps: S[],
+    from: number,
+    then: readonly Then[],
+): { steps: (S | StepOfThen)[]; ends: number } {
+    const out: (S | StepOfThen)[] = [...steps];
+    let at = from;
+
+    for (const step of then) {
+        if (step.drew > 0) {
+            out.push({ kind: 'draw', seat: step.seat, count: step.drew, at });
             at += STEP_MS.draw;
         }
 
-        if (then.passed) {
-            steps.push({ kind: 'pass', seat: then.seat, at });
+        if (step.passed) {
+            out.push({ kind: 'pass', seat: step.seat, at });
             at += STEP_MS.pass;
         }
     }
 
-    return { steps, ends: at };
+    return { steps: out, ends: at };
+}
+
+/**
+ * A step of a turn of «Telefon 365» (ADR 039 decisions 21 and 56): as a
+ * turn of «101»'s, but a play lays `laid` — one tile, or the doubles of a
+ * play of several in the order of their ends —, which land together as
+ * one moment.
+ */
+export type TurnStep365 =
+    | {
+          kind: 'play';
+          seat: number;
+          laid: { tile: string; end: RoomDomino365End | null }[];
+          at: number;
+          lands: number;
+      }
+    | Exclude<TurnStep, { kind: 'play' }>;
+
+export type TurnSteps365 = { steps: TurnStep365[]; ends: number };
+
+/**
+ * The steps of the turn a state of «Telefon 365» shows: its latest act at
+ * 0 — a play, of one tile or of several doubles, one step that settles at
+ * `PLAY_LANDS_MS`; a «Sən aç» at once — then `last.then` as in «101».
+ */
+export function turnSteps365(
+    domino: Pick<RoomDomino365, 'last'>,
+): TurnSteps365 {
+    const last = domino.last;
+
+    if (last === null) {
+        return { steps: [], ends: 0 };
+    }
+
+    if (last.kind === 'play') {
+        return thenSteps<TurnStep365>(
+            [
+                {
+                    kind: 'play',
+                    seat: last.seat,
+                    laid: last.laid.map((one) => ({
+                        tile: one.tile,
+                        end: one.end,
+                    })),
+                    at: 0,
+                    lands: PLAY_LANDS_MS,
+                },
+            ],
+            PLAY_LANDS_MS,
+            last.then,
+        );
+    }
+
+    return thenSteps<TurnStep365>(
+        [{ kind: 'yield', seat: last.seat, at: 0 }],
+        0,
+        last.then,
+    );
 }
 
 /** The seat the viewer holds at the table, or null: a watcher, a host who does not sit, the screen (`viewer` null). */
@@ -146,32 +230,46 @@ export type SteppedCount = { from: number; value: number }[];
 export function stepCounts(
     domino: Pick<RoomDomino, 'last' | 'seats' | 'boneyard'>,
 ): { pile: SteppedCount; seats: SteppedCount[] } {
-    const draws = turnSteps(domino).steps.flatMap((step) =>
-        step.kind === 'draw' ? [step] : [],
-    );
+    return countsOf(turnSteps(domino).steps, domino.seats, domino.boneyard);
+}
+
+/** The counts a turn of «Telefon 365» changes, as `stepCounts()` gives «101»'s. */
+export function stepCounts365(
+    domino: Pick<RoomDomino365, 'last' | 'seats' | 'boneyard'>,
+): { pile: SteppedCount; seats: SteppedCount[] } {
+    return countsOf(turnSteps365(domino).steps, domino.seats, domino.boneyard);
+}
+
+/** The pile's and each seat's counts over a turn's steps, from the state's counts less what the steps drew. */
+function countsOf(
+    steps: readonly (TurnStep | TurnStep365)[],
+    seats: RoomDomino['seats'],
+    boneyard: { tiles: number },
+): { pile: SteppedCount; seats: SteppedCount[] } {
+    const draws = steps.flatMap((step) => (step.kind === 'draw' ? [step] : []));
     const drawn = draws.reduce((sum, step) => sum + step.count, 0);
-    const pile: SteppedCount = [
-        { from: 0, value: domino.boneyard.tiles + drawn },
-    ];
-    let left = domino.boneyard.tiles + drawn;
+    const pile: SteppedCount = [{ from: 0, value: boneyard.tiles + drawn }];
+    let left = boneyard.tiles + drawn;
 
     for (const step of draws) {
         left -= step.count;
         pile.push({ from: step.at, value: left });
     }
 
-    const seats = domino.seats.map((seat): SteppedCount => {
-        const own = draws.filter((step) => step.seat === seat.seat);
-        let held = seat.tiles - own.reduce((sum, step) => sum + step.count, 0);
-        const counts: SteppedCount = [{ from: 0, value: held }];
+    return {
+        pile,
+        seats: seats.map((seat): SteppedCount => {
+            const own = draws.filter((step) => step.seat === seat.seat);
+            let held =
+                seat.tiles - own.reduce((sum, step) => sum + step.count, 0);
+            const counts: SteppedCount = [{ from: 0, value: held }];
 
-        for (const step of own) {
-            held += step.count;
-            counts.push({ from: step.at, value: held });
-        }
+            for (const step of own) {
+                held += step.count;
+                counts.push({ from: step.at, value: held });
+            }
 
-        return counts;
-    });
-
-    return { pile, seats };
+            return counts;
+        }),
+    };
 }

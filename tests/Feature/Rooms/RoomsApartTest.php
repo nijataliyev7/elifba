@@ -455,9 +455,10 @@ it('asks for a game\'s kind in one place per concern on the page side', function
 });
 
 it('asks which domino game a state holds in one function of the pages, and names neither domino mechanic elsewhere (ADR 039 decision 46)', function (): void {
-    // `dominoOf()` narrows the state's `domino` by `game.mechanic`; `domino101()` is «101»'s, the
-    // one the pages draw until Y10P. The contract names the mechanics, and a game's drawing has a
-    // case per mechanic; nothing else names either, or narrows the shape itself.
+    // `dominoOf()` narrows the state's `domino` by `game.mechanic`; `domino101()` and `domino365()`
+    // are each game's, `eitherDomino()` what the two shapes share (ADR 039 decision 56). The contract
+    // names the mechanics, and a game's drawing has a case per mechanic; nothing else names either,
+    // or narrows the shape itself.
     $js = resource_path('js');
     $named = [];
     $narrowed = [];
@@ -484,7 +485,8 @@ it('asks which domino game a state holds in one function of the pages, and names
 
     expect($named)->toBe(['components/rooms/domino/variant.ts', 'components/rooms/game-drawing.tsx', 'rooms/contract.ts'])
         ->and($narrowed)->toBe(['components/rooms/domino/variant.ts'])
-        ->and((string) file_get_contents("{$js}/components/rooms/domino/variant.ts"))->toContain('export function dominoOf(')->toContain('game.mechanic');
+        ->and((string) file_get_contents("{$js}/components/rooms/domino/variant.ts"))->toContain('export function dominoOf(')->toContain('game.mechanic')
+        ->toContain('export function domino101(')->toContain('export function domino365(')->toContain('export function eitherDomino(');
 });
 
 it('sees a page look at a game\'s kind in every form it may be written, and not in a translation key', function (): void {

@@ -4,6 +4,7 @@ import {
     Flag,
     Hand,
     Hourglass,
+    Lock,
     TriangleAlert,
     Undo2,
     Users,
@@ -26,6 +27,8 @@ const ICONS: Record<LineIcon, LucideIcon> = {
     eye: Eye,
     flag: Flag,
     alert: TriangleAlert,
+    // «Telefon 365»'s reason a tile may not go to an end (ADR 039 decision 51); «101» never says one.
+    lock: Lock,
 };
 
 /**

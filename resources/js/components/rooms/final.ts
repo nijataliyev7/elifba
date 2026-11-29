@@ -1,4 +1,6 @@
 import { seatKey } from '@/components/rooms/computer';
+import { KNOCKOUT_MS, knockoutOf } from '@/components/rooms/domino/points';
+import { domino365 } from '@/components/rooms/domino/variant';
 import type { StandingGroup } from '@/components/rooms/standing-groups';
 import type { RoomRankedPlayer, RoomSpent, RoomState } from '@/rooms/contract';
 
@@ -67,6 +69,24 @@ export function finalSpent(
     return state.match !== null && state.match.phase === 'over'
         ? state.match.result.spent
         : [];
+}
+
+/**
+ * How long after the game's end a page that saw it begin opens the final,
+ * in ms (ADR 039 decision 54): after a knockout of «Telefon 365» its stamp
+ * stands on the table first («möhür», `KNOCKOUT_MS.final`); every other
+ * final opens at once. The final's cues, and the call for «Hazıram» after
+ * it, come that much later.
+ */
+export function finalDelay(state: {
+    game?: RoomState['game'];
+    domino?: RoomState['domino'];
+}): number {
+    const domino = domino365(state);
+
+    return domino !== null && knockoutOf(domino) !== null
+        ? KNOCKOUT_MS.final
+        : 0;
 }
 
 /** How a place of the final stands out: the first three, by place. */

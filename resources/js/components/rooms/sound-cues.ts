@@ -3,27 +3,39 @@ import {
     AFTER_STEPS_MS,
     PLAY_LANDS_MS,
     turnSteps,
+    turnSteps365,
     yourPlay,
 } from '@/components/rooms/domino/turn';
+import type { TurnSteps, TurnSteps365 } from '@/components/rooms/domino/turn';
 import {
     offerTo,
     seatOf,
     slideOf,
     yourTurn,
 } from '@/components/rooms/draughts/board';
-import { finalRows, finalTier, finalTimeline } from '@/components/rooms/final';
+import {
+    finalDelay,
+    finalRows,
+    finalTier,
+    finalTimeline,
+} from '@/components/rooms/final';
 import { momentKey, REVEAL_MS, roomMoment } from '@/components/rooms/motion';
 import { standingGroups } from '@/components/rooms/standing-groups';
 import { TAUNT_REACTION_MS } from '@/components/rooms/taunts';
 import type {
     RoomDomino,
+    RoomDomino365,
     RoomLastMove,
     RoomMatch,
     RoomMatchResult,
     RoomState,
 } from '@/rooms/contract';
 import type { RoomSoundName, RoomSpeaker } from '@/rooms/sound';
-import { domino101 } from '@/components/rooms/domino/variant';
+import {
+    domino101,
+    domino365,
+    eitherDomino,
+} from '@/components/rooms/domino/variant';
 
 /*
  * When a room game sounds (ADR 025 "Sound", ADR 028, docs/frontend.md rule
@@ -77,6 +89,10 @@ import { domino101 } from '@/components/rooms/domino/variant';
  * `turn` and one `buzz` as its turn begins — after the steps before it —
  * with a screen too; a seat the server plays for while its player is away
  * hears nothing of it. A seat's taps are silent here, as in a match.
+ * A game of «Telefon 365» sounds as «101»'s, every moment (ADR 039
+ * decisions 24 and 55: no cue of its own was taken): a play of several
+ * doubles is one step and one `tile`; after a knockout the final and its
+ * cues come after the stamp (`finalDelay()`).
  *
  * A taunt is said (ADR 029 as amended 2026-11-19, decisions 47 and 48) by
  * the devices that draw its reaction: the target's phone, for a taunt of
@@ -165,18 +181,22 @@ export const CALL_GAP_MS = 800;
  */
 export function readyCallAt(
     state: Pick<RoomState, 'ranking' | 'match'> & {
+        game?: RoomState['game'];
         domino?: RoomState['domino'];
     },
     pace: RoomSpeaker,
 ): number {
     const timeline = finalTimeline(standingGroups(finalRows(state), []), pace);
 
-    return timeline.winnerAt === null
-        ? timeline.endsAt + CALL_GAP_MS
-        : Math.max(
-              timeline.endsAt,
-              timeline.winnerAt + FANFARE_MS + CALL_AFTER_CHEER_MS,
-          );
+    return (
+        finalDelay(state) +
+        (timeline.winnerAt === null
+            ? timeline.endsAt + CALL_GAP_MS
+            : Math.max(
+                  timeline.endsAt,
+                  timeline.winnerAt + FANFARE_MS + CALL_AFTER_CHEER_MS,
+              ))
+    );
 }
 
 /**
@@ -253,6 +273,8 @@ function cheer(state: RoomState, at: number): RoomCue | null {
 function finalCues(state: RoomState, pace: RoomSpeaker): RoomCue[] {
     const groups = standingGroups(finalRows(state), []);
     const timeline = finalTimeline(groups, pace);
+    // After a knockout of «Telefon 365» the final opens after its stamp (ADR 039 decision 54).
+    const delay = finalDelay(state);
 
     if (timeline.winnerAt === null) {
         return [];
@@ -265,15 +287,14 @@ function finalCues(state: RoomState, pace: RoomSpeaker): RoomCue[] {
         }))
         .filter(({ tier }) => tier === 'second' || tier === 'third')
         .sort((a, b) => a.at - b.at)
-        .map(({ at }): RoomCue => ({ sound: 'place', at }));
+        .map(({ at }): RoomCue => ({ sound: 'place', at: delay + at }));
+    const winnerAt = delay + timeline.winnerAt;
 
     return [
         ...places,
-        { sound: 'roll', at: timeline.winnerAt, ends: true },
-        { sound: 'fanfare', at: timeline.winnerAt },
-        ...[cheer(state, timeline.winnerAt + FANFARE_MS)].filter(
-            (cue) => cue !== null,
-        ),
+        { sound: 'roll', at: winnerAt, ends: true },
+        { sound: 'fanfare', at: winnerAt },
+        ...[cheer(state, winnerAt + FANFARE_MS)].filter((cue) => cue !== null),
     ];
 }
 
@@ -332,8 +353,8 @@ function endCues(match: RoomMatch | null): RoomCue[] {
  * `tile` as a play settles, `draw` as a seat's draw is drawn, `knock` at a
  * pass; a «Sən aç» is silent.
  */
-function stepCues(domino: Pick<RoomDomino, 'last'>): RoomCue[] {
-    return turnSteps(domino).steps.flatMap((step): RoomCue[] => {
+function stepCues(turn: TurnSteps | TurnSteps365): RoomCue[] {
+    return turn.steps.flatMap((step): RoomCue[] => {
         switch (step.kind) {
             case 'play':
                 return [{ sound: 'tile', at: step.lands }];
@@ -353,12 +374,13 @@ function stepCues(domino: Pick<RoomDomino, 'last'>): RoomCue[] {
  * the final stands where the sheet would rise; a game the host stopped,
  * `close` alone.
  */
-function dominoEndCues(domino: RoomDomino | null): RoomCue[] {
+function dominoEndCues(domino: RoomDomino | RoomDomino365 | null): RoomCue[] {
     if (domino === null || domino.phase !== 'over') {
         return [];
     }
 
-    if (domino.result.ending === 'target' && domino.last?.kind === 'play') {
+    // A game won by a play — at the target, or by a knockout in «Telefon 365».
+    if (domino.result.ending !== 'stopped' && domino.last?.kind === 'play') {
         return [
             { sound: 'tile', at: PLAY_LANDS_MS },
             { sound: 'close', at: PLAY_LANDS_MS + AFTER_STEPS_MS },
@@ -366,6 +388,27 @@ function dominoEndCues(domino: RoomDomino | null): RoomCue[] {
     }
 
     return [now0('close')];
+}
+
+/** A live domino game of either kind, with its turn's one timeline. */
+type DominoTurn = {
+    domino: RoomDomino | RoomDomino365;
+    steps: TurnSteps | TurnSteps365;
+};
+
+/** The state's domino game with its turn's steps — «101»'s or «Telefon 365»'s (ADR 039 decision 56) —, or null. */
+function dominoTurn(state: RoomState): DominoTurn | null {
+    const domino = domino101(state);
+
+    if (domino !== null) {
+        return { domino, steps: turnSteps(domino) };
+    }
+
+    const phoned = domino365(state);
+
+    return phoned === null
+        ? null
+        : { domino: phoned, steps: turnSteps365(phoned) };
 }
 
 /**
@@ -377,7 +420,7 @@ function dominoEndCues(domino: RoomDomino | null): RoomCue[] {
  * its sheet rises.
  */
 function hearDomino(
-    domino: RoomDomino,
+    { domino, steps }: DominoTurn,
     now: number | null,
     quiet: Heard,
 ): Heard {
@@ -408,7 +451,7 @@ function hearDomino(
                         ? domino.hand.number === 1
                             ? [now0('go')]
                             : []
-                        : stepCues(domino),
+                        : stepCues(steps),
                 beats:
                     clock && left !== null
                         ? { clock: [{ sound: 'clock', at: left, ends: true }] }
@@ -419,10 +462,10 @@ function hearDomino(
             return {
                 ...quiet,
                 cues: [
-                    ...stepCues(domino),
+                    ...stepCues(steps),
                     {
                         sound: 'hand',
-                        at: turnSteps(domino).ends + AFTER_STEPS_MS,
+                        at: steps.ends + AFTER_STEPS_MS,
                     },
                 ],
             };
@@ -505,7 +548,7 @@ function hearScreen(
             ...quiet,
             cues: [
                 ...endCues(state.match),
-                ...dominoEndCues(domino101(state)),
+                ...dominoEndCues(eitherDomino(state)),
                 ...finalCues(state, pace),
             ],
             players,
@@ -515,10 +558,10 @@ function hearScreen(
     const round = state.round;
 
     if (round === null) {
-        const domino = domino101(state);
+        const turn = dominoTurn(state);
 
-        if (domino !== null) {
-            return hearDomino(domino, now, quiet);
+        if (turn !== null) {
+            return hearDomino(turn, now, quiet);
         }
 
         return state.match === null
@@ -616,14 +659,15 @@ function hearPhone(
         };
     }
 
-    const domino =
+    const turn =
         state !== null && state.game?.phase === 'live'
-            ? domino101(state)
+            ? dominoTurn(state)
             : null;
+    const domino = turn?.domino ?? null;
 
-    if (domino !== null && domino.phase === 'play') {
+    if (turn !== null && domino !== null && domino.phase === 'play') {
         // The seat whose turn began plays its own `turn` and feels it once, as the steps before it end (ADR 038 decision 90).
-        const begins = turnSteps(domino).ends;
+        const begins = turn.steps.ends;
 
         return {
             ...quiet,
