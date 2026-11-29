@@ -64,4 +64,11 @@ interface DominoAccount
 
     /** What the side still needs to reach the target. */
     public function toTarget(int $side): int;
+
+    /**
+     * Each side's balance, in the order of the sides.
+     *
+     * @return list<int>
+     */
+    public function balances(): array;
 }

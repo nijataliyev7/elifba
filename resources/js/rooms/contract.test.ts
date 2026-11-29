@@ -14,7 +14,7 @@ import {
     RoomTaunt,
     RoomTauntReceipt,
 } from './contract';
-import type { RoomDominoGame } from './contract';
+import type { RoomDomino, RoomDomino365, RoomDominoGame } from './contract';
 
 /*
  * Every fixture in tests/Fixtures/rooms parses with its strict schema; Pest
@@ -589,8 +589,8 @@ describe('the live voice (C3)', () => {
         players: state.players.map((player) => ({ ...player, voice: null })),
     });
 
-    it("reads every state at v 10, with the voice and each player's standing", () => {
-        expect(ROOM_STATE_VERSION).toBe(10);
+    it("reads every state at v 11, with the voice and each player's standing", () => {
+        expect(ROOM_STATE_VERSION).toBe(11);
 
         for (const [path, value] of payloads) {
             if (!path.includes('/state.')) {
@@ -599,7 +599,7 @@ describe('the live voice (C3)', () => {
 
             const state = value as State;
 
-            expect(state.v, path).toBe(10);
+            expect(state.v, path).toBe(11);
             expect('voice' in state, path).toBe(true);
             expect('domino' in state, path).toBe(true);
             expect(
@@ -1044,7 +1044,8 @@ describe("the computer's seat (K3, ADR 036)", () => {
 });
 
 describe('a domino game (Y5, ADR 038)', () => {
-    type Domino = NonNullable<State['domino']>;
+    // «101»'s shape: «Telefon 365»'s has a describe of its own (ADR 039 decision 18).
+    type Domino = RoomDomino;
     type DominoSetup = Extract<NonNullable<State['setup']>, { kind: 'domino' }>;
     type Act = z.infer<typeof RoomAct>;
     const resad = '01kaqrx2ab3c4d5e6f7g8h9jkm';
@@ -1749,6 +1750,271 @@ describe("an anagram's bought letters (ADR 037)", () => {
         expect(
             RoomLetterReceipt.safeParse({ status: 'accepted', revision: 4 })
                 .success,
+        ).toBe(false);
+    });
+});
+
+describe('a game of «Telefon 365» (Y10, ADR 039 decisions 18, 45, 46)', () => {
+    const names = [
+        'chosen',
+        'countdown',
+        'play',
+        'doubles',
+        'watch',
+        'screen',
+        'barred',
+        'sheet.finished',
+        'sheet.capped',
+        'sheet.tied',
+        'over',
+        'double',
+        'knockout',
+        'stopped',
+    ];
+    // Read inside each test, so a missing fixture fails that test alone.
+    const state = (name: string): State =>
+        fixture(`state.domino365.${name}`) as State;
+    const telefon = (source: State): RoomDomino365 =>
+        source.domino as RoomDomino365;
+    const parses = (value: unknown): boolean =>
+        RoomState.safeParse(value).success;
+    const withDomino = (source: State, domino: Record<string, unknown>) => ({
+        ...source,
+        domino: { ...(source.domino as object), ...domino },
+    });
+
+    it('parses every fixture, each in its own shape tied to `game.mechanic`', () => {
+        for (const name of names) {
+            const source = state(name);
+
+            expect(parses(source), name).toBe(true);
+            expect(source.setup?.mechanic, name).toBe('domino_365');
+
+            if (source.domino !== null) {
+                expect(source.game?.mechanic, name).toBe('domino_365');
+                expect(Object.keys(telefon(source)), name).toEqual([
+                    'phase',
+                    'starts_ms',
+                    'seats',
+                    'sides',
+                    'bank',
+                    'hand',
+                    'ply',
+                    'turn',
+                    'since_ms',
+                    'flag_ms',
+                    'line',
+                    'first',
+                    'phone',
+                    'arms',
+                    'ends',
+                    'sum',
+                    'scored',
+                    'boneyard',
+                    'last',
+                    'mine',
+                    'sheet',
+                    'result',
+                ]);
+            }
+        }
+    });
+
+    it('keeps «101»’s shape exactly as v 10 had it, and a key of either shape fails in the other', () => {
+        const hundred = fixture('state.domino.play') as State;
+        const play = state('play');
+
+        expect(Object.keys(hundred.domino ?? {})).toEqual([
+            'phase',
+            'starts_ms',
+            'seats',
+            'sides',
+            'bank',
+            'hand',
+            'ply',
+            'turn',
+            'since_ms',
+            'flag_ms',
+            'line',
+            'first',
+            'ends',
+            'boneyard',
+            'last',
+            'mine',
+            'sheet',
+            'result',
+        ]);
+        expect(parses(withDomino(hundred, { phone: null }))).toBe(false);
+        expect(parses(withDomino(hundred, { sum: 0 }))).toBe(false);
+        expect(parses(withDomino(play, { open: true }))).toBe(false);
+        expect(
+            parses({
+                ...play,
+                domino: Object.fromEntries(
+                    Object.entries(telefon(play)).filter(
+                        ([key]) => key !== 'scored',
+                    ),
+                ),
+            }),
+        ).toBe(false);
+        // The mechanic says which shape.
+        expect(
+            parses({
+                ...hundred,
+                game: { ...hundred.game, mechanic: 'domino_365' },
+            }),
+        ).toBe(false);
+        expect(
+            parses({ ...play, game: { ...play.game, mechanic: 'domino_101' } }),
+        ).toBe(false);
+        // «101»'s values stay v 10's.
+        const sheet = state('sheet.capped');
+        const hundredSheet = fixture('state.domino.sheet.finished') as State;
+        const hundredDomino = hundredSheet.domino as {
+            sheet: Record<string, unknown>;
+            hand: Record<string, unknown>;
+        };
+
+        expect(
+            parses(
+                withDomino(hundredSheet, {
+                    sheet: {
+                        ...hundredDomino.sheet,
+                        lines: [{ side: 0, line: 'capped', points: 5 }],
+                    },
+                }),
+            ),
+        ).toBe(false);
+        expect(
+            parses(
+                withDomino(hundredSheet, {
+                    hand: { ...hundredDomino.hand, why: 'three_two' },
+                }),
+            ),
+        ).toBe(false);
+        expect(
+            parses(
+                withDomino(sheet, {
+                    sheet: {
+                        ...telefon(sheet).sheet,
+                        lines: [{ side: 0, line: 'opened', points: 15 }],
+                    },
+                }),
+            ),
+        ).toBe(false);
+    });
+
+    it('shows the telephone, its arms, the sum, the seat’s own plays and the account as decision 18 has them', () => {
+        const play = telefon(state('play'));
+        const doubles = telefon(state('doubles'));
+        const watch = telefon(state('watch'));
+        const barred = telefon(state('barred'));
+        const capped = telefon(state('sheet.capped'));
+        const tied = telefon(state('sheet.tied'));
+        const knockout = telefon(state('knockout'));
+
+        expect(play.mine?.together?.[0].length).toBeGreaterThanOrEqual(2);
+        expect(doubles.last?.laid).toHaveLength(2);
+        expect(watch.phone).not.toBeNull();
+        expect([
+            watch.arms.up.length > 0,
+            watch.arms.down.length > 0,
+        ]).toContain(false);
+        expect(watch.mine).toBeNull();
+        expect(telefon(state('screen')).mine).toBeNull();
+        expect(barred.mine?.barred?.[0].why).toMatch(/^(five|closing)$/);
+        expect(capped.sheet?.lines.map((line) => line.line)).toContain(
+            'capped',
+        );
+        expect(capped.sides.some((side) => side.lined)).toBe(true);
+        expect([tied.sheet?.ending, tied.sheet?.gain]).toEqual(['tied', 0]);
+        expect(knockout.result?.ending).toBe('knockout');
+        expect([knockout.sheet, knockout.turn, knockout.last?.points]).toEqual([
+            null,
+            null,
+            35,
+        ]);
+        expect(telefon(state('double')).result?.double).toBe(true);
+        expect(telefon(state('over')).sheet?.next).toBeNull();
+    });
+
+    it('refuses what the shape holds to', () => {
+        const play = state('play');
+        const sheet = state('sheet.capped');
+        const knockout = state('knockout');
+        const domino = telefon(play);
+
+        expect(parses(withDomino(play, { sum: domino.sum + 5 }))).toBe(false);
+        expect(
+            parses(
+                withDomino(play, {
+                    arms: {
+                        up: [{ tile: '6-1', near: 6, far: 1 }],
+                        down: [],
+                    },
+                }),
+            ),
+        ).toBe(false);
+        expect(
+            parses(
+                withDomino(play, {
+                    boneyard: { ...domino.boneyard, closed: true },
+                }),
+            ),
+        ).toBe(false);
+        expect(
+            parses(withDomino(play, { scored: [...domino.scored].reverse() })),
+        ).toBe(false);
+        expect(
+            parses(
+                withDomino(sheet, {
+                    sheet: {
+                        ...telefon(sheet).sheet,
+                        gain: (telefon(sheet).sheet?.pips ?? 0) + 5,
+                    },
+                }),
+            ),
+        ).toBe(false);
+        expect(
+            parses(withDomino(knockout, { sheet: telefon(sheet).sheet })),
+        ).toBe(false);
+        expect(
+            parses(
+                withDomino(play, {
+                    mine: {
+                        ...domino.mine,
+                        together: [[{ tile: '6-5', end: 'left' }]],
+                    },
+                }),
+            ),
+        ).toBe(false);
+    });
+
+    it('takes a play of several doubles at four ends as one act’s path', () => {
+        const act = fixture('act.play') as RoomAct;
+        const path = (value: string[]) =>
+            RoomAct.safeParse({ ...act, path: value }).success;
+
+        expect(path(['6-6', 'left', '5-5', 'up'])).toBe(true);
+        expect(
+            path(['6-6', 'left', '5-5', 'right', '4-4', 'up', '3-3', 'down']),
+        ).toBe(true);
+        expect(path(['6-5', 'down'])).toBe(true);
+        expect(path(['6-6', 'left', '5-5'])).toBe(false);
+        expect(path(['6-6', 'middle'])).toBe(false);
+        expect(
+            path([
+                '6-6',
+                'left',
+                '5-5',
+                'right',
+                '4-4',
+                'up',
+                '3-3',
+                'down',
+                '2-2',
+                'left',
+            ]),
         ).toBe(false);
     });
 });

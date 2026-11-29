@@ -597,7 +597,7 @@ test('ADR 039 reading 10 — closing is judged from the table alone: the play th
         ->and(Telefon::legal($shutDouble))->toBe(['5-5 left'])
         ->and(Telefon::play($shutDouble, '5-5 left')->laid['points'] ?? null)->toBe(25)
         // A double changes no open number.
-        ->and((new Domino365)->allows($closing, $closing->tiles[0], DominoTile::of('6-6'), 'left'))->toBeTrue();
+        ->and((new Domino365)->allows($closing->line, $closing->phone, $closing->arms, count($closing->tiles[0]), DominoTile::of('6-6'), 'left'))->toBeTrue();
 });
 
 test('ADR 039 reading 11 — a play is not refused for tiles nobody may see: a hand may end blocked on a table that is not shut', function (): void {
@@ -859,20 +859,18 @@ function telefonFixtureHand(array $case, string $cite): void
 function telefonFixtureAccount(array $case, string $cite): void
 {
     $tally = (new Domino365)->ledger($case['sides']);
-    $winner = null;
     $ending = null;
 
     foreach ($case['events'] as $index => $event) {
         $won = $tally->winner();
         [$tally, $written] = TelefonOracle::fold($tally, $event);
-        $winner = $event['hand']['winner'] ?? $winner;
 
         if ($won === null && $tally->winner() !== null) {
             $ending = isset($event['scored']) ? 'knockout' : 'target';
         }
 
         $expected = $case['after'][$index];
-        $actual = [...TelefonOracle::account($tally, $winner, $ending), ...($written ?? [])];
+        $actual = [...TelefonOracle::account($tally, $ending), ...($written ?? [])];
 
         expect(Domino::canon(Domino::only($actual, $expected)))->toBe(Domino::canon($expected), "{$cite} · after event ".($index + 1));
     }

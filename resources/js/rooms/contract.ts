@@ -132,8 +132,8 @@ export const RoomRaceMechanic = z.enum([
 /** The board games a room plays (D3, ADR 034): Russian draughts. */
 export const RoomBoardMechanic = z.enum(['draughts']);
 
-/** The domino games a room plays (Y5, ADR 038): «101». */
-export const RoomDominoMechanic = z.enum(['domino_101']);
+/** The domino games a room plays (Y5, ADR 038): «101»; from Y10 «Telefon 365» (ADR 039). */
+export const RoomDominoMechanic = z.enum(['domino_101', 'domino_365']);
 
 /** Every game a room plays; its kind follows from it. */
 export const RoomMechanic = z.enum([
@@ -489,6 +489,16 @@ const dominoGameBase = {
 };
 
 const gamePhase = z.enum(['live', 'over']);
+
+/** A game of «101» and a game of «Telefon 365»: the state's `domino` has the shape of its game's (ADR 039 decision 18). */
+const domino101GameBase = {
+    ...dominoGameBase,
+    mechanic: z.literal('domino_101'),
+};
+const domino365GameBase = {
+    ...dominoGameBase,
+    mechanic: z.literal('domino_365'),
+};
 
 /**
  * The room's latest game: a race with its rounds, a board game with its
@@ -1239,6 +1249,482 @@ export const RoomDomino = z.discriminatedUnion('phase', [
     RoomDominoOver,
 ]);
 
+/**
+ * «Telefon 365» (Y10, ADR 039 decisions 18, 45): a shape of its own beside
+ * «101»'s, tied to `game.mechanic`. An end is one of four — the row's two
+ * and, once the telephone lies, its two arms —, in that one order.
+ */
+export const RoomDomino365End = z.enum(['left', 'right', 'up', 'down']);
+
+/** A side's balance and whether it stands at the 300 line (T24), its dense place by balance. */
+export const RoomDomino365Side = z.strictObject({
+    side: sideNumber,
+    seats: z.array(seatNumber).min(1).max(2),
+    balance: count,
+    lined: z.boolean(),
+    place: z.number().int().positive(),
+});
+
+/** Why a seat opens a hand of «Telefon 365» (T3–T5): never by the fewest pips. */
+export const RoomDomino365OpenerWhy = z.enum([
+    'three_two',
+    'lowest_double',
+    'blank_double',
+    'lowest_tile',
+    'finished',
+    'blocker',
+    'again',
+    'given',
+]);
+
+const RoomDomino365Hand = z.strictObject({
+    number: z.number().int().positive(),
+    opens_ms: moment,
+    opener: seatNumber,
+    why: RoomDomino365OpenerWhy,
+});
+
+/** A tile on an arm of the telephone: `near` the number toward it, `far` the one open beyond. */
+const RoomDomino365Armed = z.strictObject({ tile, near: pips, far: pips });
+
+/** The telephone's two arms, from it outwards, always both — empty until a tile lies there. */
+const RoomDomino365Arms = z.strictObject({
+    up: z.array(RoomDomino365Armed).max(12),
+    down: z.array(RoomDomino365Armed).max(12),
+});
+
+/** An end, the number it shows and what it counts (T9). */
+const RoomDomino365LineEnd = z.strictObject({
+    end: RoomDomino365End,
+    number: pips,
+    counts: z.number().int().min(0).max(12),
+});
+
+/** What a side was written from the ends in a hand. */
+const RoomDomino365Scored = z.strictObject({
+    side: sideNumber,
+    points: count,
+});
+
+/** One draw at a time, the last tile never drawn, never closed (T16, reading 14). */
+const RoomDomino365Boneyard = z.strictObject({
+    tiles: count,
+    reserve: z.literal(1),
+    closed: z.literal(false),
+});
+
+/** A tile of a play at its end — none for a hand's first tile. */
+const RoomDomino365Laid = z.strictObject({
+    tile,
+    end: RoomDomino365End.nullable(),
+});
+
+const fives = count.refine(
+    (points) => points % 5 === 0,
+    'Points come in fives.',
+);
+
+/**
+ * The latest turn act: a play's tiles in the order of the ends — one, or
+ * up to four doubles — and what it was written; a «Sən aç» lays nothing.
+ */
+export const RoomDomino365Last = z.discriminatedUnion('kind', [
+    z.strictObject({
+        seat: seatNumber,
+        kind: z.literal('play'),
+        laid: z.array(RoomDomino365Laid).min(1).max(4),
+        points: fives,
+        stood_in: z.boolean(),
+        // oxlint-disable-next-line unicorn/no-thenable -- the contract's key (ADR 038 decision 68): an array, never a function
+        then: z.array(RoomDominoThen),
+    }),
+    z.strictObject({
+        seat: seatNumber,
+        kind: z.literal('yield'),
+        laid: z.array(RoomDomino365Laid).length(0),
+        points: z.literal(0),
+        stood_in: z.boolean(),
+        // oxlint-disable-next-line unicorn/no-thenable -- the contract's key (ADR 038 decision 68): an array, never a function
+        then: z.array(RoomDominoThen).length(0),
+    }),
+]);
+
+/** A tile the seat may play and the ends it may go to — none for a hand's first tile. */
+export const RoomDomino365Legal = z.strictObject({
+    tile,
+    ends: z.array(RoomDomino365End).max(4),
+});
+
+/** A double of a play of several, at its end. */
+const RoomDomino365Pair = z.strictObject({ tile, end: RoomDomino365End });
+
+/** An end a tile fits and may not go to, and why: an open `5-5` covered (T13), the table closed without points (T14). */
+export const RoomDomino365Barred = z.strictObject({
+    tile,
+    end: RoomDomino365End,
+    why: z.enum(['five', 'closing']),
+});
+
+const mine365Shape = {
+    seat: seatNumber,
+    /** In the order dealt and drawn. */
+    tiles: z.array(tile),
+    /** Drawn after the latest turn act. */
+    drawn: z.array(tile),
+    /** Only in the seat's own turn; null otherwise, never empty. */
+    legal: z.array(RoomDomino365Legal).min(1).nullable(),
+    /** The plays of several doubles (T12): only in the seat's own turn, null when none. */
+    together: z
+        .array(z.array(RoomDomino365Pair).min(2).max(4))
+        .min(1)
+        .nullable(),
+    /** The ends its tiles fit and may not go to: only in the seat's own turn, null when none. */
+    barred: z.array(RoomDomino365Barred).min(1).nullable(),
+    may_yield: z.boolean(),
+    away: z.boolean(),
+};
+
+function heldOnly365(
+    mine: {
+        tiles: string[];
+        drawn: string[];
+        legal: { tile: string }[] | null;
+        together: { tile: string }[][] | null;
+        barred: { tile: string }[] | null;
+    },
+    context: z.RefinementCtx,
+): void {
+    const held = new Set(mine.tiles);
+    const named = [
+        ...mine.drawn,
+        ...(mine.legal ?? []).map((play) => play.tile),
+        ...(mine.together ?? []).flat().map((pair) => pair.tile),
+        ...(mine.barred ?? []).map((bar) => bar.tile),
+    ];
+
+    if (named.some((name) => !held.has(name))) {
+        context.addIssue({
+            code: 'custom',
+            message: 'A seat draws and plays only tiles it holds.',
+            path: ['tiles'],
+        });
+    }
+
+    if (
+        (mine.together ?? [])
+            .flat()
+            .some((pair) => pair.tile[0] !== pair.tile[2])
+    ) {
+        context.addIssue({
+            code: 'custom',
+            message: 'Only doubles go together.',
+            path: ['together'],
+        });
+    }
+}
+
+/** A seat's own part of a game of «Telefon 365», for that seat's player alone. */
+export const RoomDomino365Mine = z
+    .strictObject(mine365Shape)
+    .superRefine(heldOnly365);
+
+const RoomDomino365MineIdle = z
+    .strictObject({
+        ...mine365Shape,
+        legal: z.null(),
+        together: z.null(),
+        barred: z.null(),
+        may_yield: z.literal(false),
+    })
+    .superRefine(heldOnly365);
+
+/** A change of the account of «Telefon 365» (decisions 18, 35): no «13», no «gözləmə». */
+export const RoomDomino365LedgerLine = z.enum([
+    'gained',
+    'bank_taken',
+    'bank_added',
+    'capped',
+]);
+
+const sheet365Shape = {
+    hand: z.number().int().positive(),
+    ending: RoomHandEnding,
+    by: seatNumber,
+    winner: sideNumber.nullable(),
+    left: z.array(
+        z.strictObject({ seat: seatNumber, tiles: z.array(tile), pips: count }),
+    ),
+    counts: z.array(z.strictObject({ side: sideNumber, pips: count })),
+    /** The bonus before the 300 line: `pips` rounded up to five; 0 for a tied or a void hand. */
+    gain: fives,
+    /** What the bonus — or a tied hand's pot — was rounded up from (decision 45). */
+    pips: count,
+    scored: z.array(RoomDomino365Scored).min(2).max(4),
+    lines: z.array(
+        z.strictObject({
+            side: sideNumber.nullable(),
+            line: RoomDomino365LedgerLine,
+            points: fives,
+        }),
+    ),
+};
+
+function sheet365Holds(
+    sheet: {
+        ending: z.infer<typeof RoomHandEnding>;
+        winner: number | null;
+        gain: number;
+        pips: number;
+        lines: unknown[];
+    },
+    context: z.RefinementCtx,
+): void {
+    sheetHolds(sheet, context);
+
+    const won = sheet.ending === 'finished' || sheet.ending === 'blocked';
+
+    if (
+        (won && (sheet.gain < sheet.pips || sheet.gain - sheet.pips >= 5)) ||
+        (!won && sheet.gain !== 0) ||
+        (sheet.ending === 'void' && sheet.pips !== 0)
+    ) {
+        context.addIssue({
+            code: 'custom',
+            message: 'The bonus is the pips rounded up to five.',
+            path: ['gain'],
+        });
+    }
+}
+
+const RoomDomino365SheetNext = z
+    .strictObject({
+        ...sheet365Shape,
+        /** While the game goes on the next opener is always a seat (decision 18). */
+        next: z.strictObject({ seat: seatNumber, why: RoomDomino365OpenerWhy }),
+        until_ms: moment,
+    })
+    .superRefine(sheet365Holds);
+
+const RoomDomino365SheetLast = z
+    .strictObject({ ...sheet365Shape, next: z.null(), until_ms: z.null() })
+    .superRefine(sheet365Holds);
+
+/** How a game of «Telefon 365» ended: at 365, by a knockout, or stopped; whether the win is double (T26–T28). */
+export const RoomDomino365Result = z
+    .strictObject({
+        ending: z.enum(['target', 'knockout', 'stopped']),
+        winner: sideNumber.nullable(),
+        double: z.boolean(),
+        standing: z.array(RoomDominoStanding).min(2).max(4),
+        spent: z.array(RoomSpent),
+    })
+    .superRefine((result, context) => {
+        const won = result.ending !== 'stopped';
+
+        if (won !== (result.winner !== null) || (result.double && !won)) {
+            context.addIssue({
+                code: 'custom',
+                message:
+                    'A game won has its winner, and only it may be double.',
+                path: ['winner'],
+            });
+        }
+
+        if (
+            (!won &&
+                result.standing.some(
+                    (row) => row.place !== null || row.points !== 0,
+                )) ||
+            result.standing.some(
+                (row) => row.player_id === null && row.points !== 0,
+            )
+        ) {
+            context.addIssue({
+                code: 'custom',
+                message:
+                    'A stopped game places nobody and gives nothing, and the computer earns nothing.',
+                path: ['standing'],
+            });
+        }
+    });
+
+const domino365Base = {
+    starts_ms: moment,
+    seats: z.array(RoomDominoSeat).min(2).max(4),
+    sides: z.array(RoomDomino365Side).min(2).max(4),
+    /** The pot («seka», T22, T25). */
+    bank: count,
+    ply: count,
+    /** The row, from its left end to its right. */
+    line: z.array(RoomDominoPlaced).max(28),
+    first: count.nullable(),
+    /** The telephone's place in `line` (T8). */
+    phone: count.nullable(),
+    arms: RoomDomino365Arms,
+    ends: z.array(RoomDomino365LineEnd).max(4),
+    /** The ends' sum as it stands: the total of `counts`. */
+    sum: count,
+    scored: z.array(RoomDomino365Scored).min(2).max(4),
+    boneyard: RoomDomino365Boneyard,
+    last: RoomDomino365Last.nullable(),
+};
+
+function domino365Holds(
+    domino: {
+        seats: { seat: number }[];
+        sides: unknown[];
+        line: { tile: string }[];
+        first: number | null;
+        phone: number | null;
+        arms: { up: unknown[]; down: unknown[] };
+        ends: { end: string; counts: number }[];
+        sum: number;
+        scored: { side: number }[];
+        turn: number | null;
+        mine: {
+            seat: number;
+            legal: unknown[] | null;
+            together: unknown[] | null;
+            barred: unknown[] | null;
+            may_yield: boolean;
+        } | null;
+    },
+    context: z.RefinementCtx,
+): void {
+    dominoHolds(
+        {
+            ...domino,
+            mine:
+                domino.mine === null
+                    ? null
+                    : {
+                          ...domino.mine,
+                          legal:
+                              domino.mine.legal ??
+                              domino.mine.together ??
+                              domino.mine.barred,
+                      },
+        },
+        context,
+    );
+
+    const phoned = domino.phone !== null;
+    const tile = phoned ? domino.line[domino.phone ?? 0]?.tile : undefined;
+    const order = domino.ends.map((end) => end.end).join(' ');
+
+    if (
+        (phoned && (tile === undefined || tile[0] !== tile[2])) ||
+        (!phoned && domino.arms.up.length + domino.arms.down.length > 0) ||
+        (domino.ends.length > 0 &&
+            order !== (phoned ? 'left right up down' : 'left right'))
+    ) {
+        context.addIssue({
+            code: 'custom',
+            message:
+                'The telephone is a double of the row, its arms the only ones, and the ends in their one order.',
+            path: ['phone'],
+        });
+    }
+
+    if (
+        domino.sum !== domino.ends.reduce((sum, end) => sum + end.counts, 0) ||
+        domino.scored.some((row, index) => row.side !== index) ||
+        domino.scored.length !== domino.sides.length
+    ) {
+        context.addIssue({
+            code: 'custom',
+            message:
+                "The sum is the total of the ends' counts, and each side has its points of the hand.",
+            path: ['sum'],
+        });
+    }
+}
+
+const RoomDomino365Countdown = z
+    .strictObject({
+        phase: z.literal('countdown'),
+        ...domino365Base,
+        hand: z.null(),
+        turn: z.null(),
+        since_ms: z.null(),
+        flag_ms: z.null(),
+        line: z.array(RoomDominoPlaced).length(0),
+        first: z.null(),
+        phone: z.null(),
+        ends: z.array(RoomDomino365LineEnd).length(0),
+        last: z.null(),
+        mine: RoomDomino365MineIdle.nullable(),
+        sheet: z.null(),
+        result: z.null(),
+    })
+    .superRefine(domino365Holds);
+
+const RoomDomino365Play = z
+    .strictObject({
+        phase: z.literal('play'),
+        ...domino365Base,
+        hand: RoomDomino365Hand,
+        turn: seatNumber,
+        since_ms: moment,
+        flag_ms: moment,
+        mine: RoomDomino365Mine.nullable(),
+        sheet: z.null(),
+        result: z.null(),
+    })
+    .superRefine(domino365Holds);
+
+const RoomDomino365Pause = z
+    .strictObject({
+        phase: z.literal('sheet'),
+        ...domino365Base,
+        hand: RoomDomino365Hand,
+        turn: z.null(),
+        since_ms: z.null(),
+        flag_ms: z.null(),
+        mine: RoomDomino365MineIdle.nullable(),
+        sheet: RoomDomino365SheetNext,
+        result: z.null(),
+    })
+    .superRefine(domino365Holds);
+
+/** Over: the result; the last hand's sheet when a finished hand ended the game — none after a knockout or a stop inside a hand. */
+const RoomDomino365Over = z
+    .strictObject({
+        phase: z.literal('over'),
+        ...domino365Base,
+        hand: RoomDomino365Hand.nullable(),
+        turn: z.null(),
+        since_ms: z.null(),
+        flag_ms: z.null(),
+        mine: RoomDomino365MineIdle.nullable(),
+        sheet: RoomDomino365SheetLast.nullable(),
+        result: RoomDomino365Result,
+    })
+    .superRefine(domino365Holds)
+    .superRefine((domino, context) => {
+        if (
+            domino.result.ending === 'knockout' &&
+            (domino.sheet !== null ||
+                domino.hand === null ||
+                domino.last?.kind !== 'play')
+        ) {
+            context.addIssue({
+                code: 'custom',
+                message:
+                    'A knockout ends the game at its play: the hand it stopped, no sheet.',
+                path: ['sheet'],
+            });
+        }
+    });
+
+/** A game of «Telefon 365» in the state, one shape per phase, as its viewer may see it. */
+export const RoomDomino365 = z.discriminatedUnion('phase', [
+    RoomDomino365Countdown,
+    RoomDomino365Play,
+    RoomDomino365Pause,
+    RoomDomino365Over,
+]);
+
 /** A taunt's key: one of `content/rooms/taunts.json`; the phrase is the page's own translation. */
 const tauntKey = z.string().regex(/^[a-z_]{2,32}$/);
 
@@ -1276,7 +1762,7 @@ export const RoomTaunts = z.strictObject({
 });
 
 /** The state's version: a page that meets another reloads itself (`fetchState`). */
-export const ROOM_STATE_VERSION = 10;
+export const ROOM_STATE_VERSION = 11;
 
 const stateBase = {
     v: z.literal(ROOM_STATE_VERSION),
@@ -1355,7 +1841,7 @@ export const RoomState = z
         z.strictObject({
             ...stateBase,
             game: z.strictObject({
-                ...dominoGameBase,
+                ...domino101GameBase,
                 phase: z.literal('live'),
             }),
             round: z.null(),
@@ -1370,12 +1856,38 @@ export const RoomState = z
         z.strictObject({
             ...stateBase,
             game: z.strictObject({
-                ...dominoGameBase,
+                ...domino101GameBase,
                 phase: z.literal('over'),
             }),
             round: z.null(),
             match: z.null(),
             domino: RoomDominoOver,
+            taunts: z.null(),
+        }),
+        z.strictObject({
+            ...stateBase,
+            game: z.strictObject({
+                ...domino365GameBase,
+                phase: z.literal('live'),
+            }),
+            round: z.null(),
+            match: z.null(),
+            domino: z.discriminatedUnion('phase', [
+                RoomDomino365Countdown,
+                RoomDomino365Play,
+                RoomDomino365Pause,
+            ]),
+            taunts: RoomTaunts,
+        }),
+        z.strictObject({
+            ...stateBase,
+            game: z.strictObject({
+                ...domino365GameBase,
+                phase: z.literal('over'),
+            }),
+            round: z.null(),
+            match: z.null(),
+            domino: RoomDomino365Over,
             taunts: z.null(),
         }),
     ])
@@ -1479,8 +1991,34 @@ export const RoomTauntReceipt = z.strictObject({
     revision: count,
 });
 
-/** A domino play's `path`: `[tile]` for a hand's first tile, else `[tile, end]` (ADR 038 decision 16). */
-const playPath = z.union([z.tuple([tile]), z.tuple([tile, RoomDominoEnd])]);
+/**
+ * A domino play's `path`: `[tile]` for a hand's first tile, `[tile, end]`
+ * for a tile at an end, or two to four doubles' pairs one after another
+ * (ADR 038 decision 16, ADR 039 decisions 9, 46); an end is one of four.
+ */
+const playPath = z.union([
+    z.tuple([tile]),
+    z.tuple([tile, RoomDomino365End]),
+    z.tuple([tile, RoomDomino365End, tile, RoomDomino365End]),
+    z.tuple([
+        tile,
+        RoomDomino365End,
+        tile,
+        RoomDomino365End,
+        tile,
+        RoomDomino365End,
+    ]),
+    z.tuple([
+        tile,
+        RoomDomino365End,
+        tile,
+        RoomDomino365End,
+        tile,
+        RoomDomino365End,
+        tile,
+        RoomDomino365End,
+    ]),
+]);
 
 /**
  * `POST /rooms/{room}/acts` (D3, ADR 034 decision 9): a seat's own act in
@@ -1585,6 +2123,17 @@ export type RoomDominoResult = z.infer<typeof RoomDominoResult>;
 export type RoomDomino = z.infer<typeof RoomDomino>;
 /** The sheet of the hand that just ended: in the pause with who opens next, at the end without. */
 export type RoomDominoSheet = NonNullable<RoomDomino['sheet']>;
+export type RoomDomino365End = z.infer<typeof RoomDomino365End>;
+export type RoomDomino365Side = z.infer<typeof RoomDomino365Side>;
+export type RoomDomino365OpenerWhy = z.infer<typeof RoomDomino365OpenerWhy>;
+export type RoomDomino365Last = z.infer<typeof RoomDomino365Last>;
+export type RoomDomino365Legal = z.infer<typeof RoomDomino365Legal>;
+export type RoomDomino365Barred = z.infer<typeof RoomDomino365Barred>;
+export type RoomDomino365Mine = z.infer<typeof RoomDomino365Mine>;
+export type RoomDomino365LedgerLine = z.infer<typeof RoomDomino365LedgerLine>;
+export type RoomDomino365Result = z.infer<typeof RoomDomino365Result>;
+export type RoomDomino365 = z.infer<typeof RoomDomino365>;
+export type RoomDomino365Sheet = NonNullable<RoomDomino365['sheet']>;
 export type RoomAct = z.infer<typeof RoomAct>;
 export type RoomActReceipt = z.infer<typeof RoomActReceipt>;
 export type RoomItem = z.infer<typeof RoomItem>;

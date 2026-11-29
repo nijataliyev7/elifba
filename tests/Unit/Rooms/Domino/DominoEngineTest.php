@@ -4,6 +4,8 @@ use App\Domain\Rooms\Enums\RoomComputerLevel;
 use App\Domain\Rooms\Enums\RoomOpenerWhy;
 use App\Domain\Rooms\Enums\RoomTable;
 use App\Domain\Rooms\Support\Domino\Domino101;
+use App\Domain\Rooms\Support\Domino\Domino365;
+use App\Domain\Rooms\Support\Domino\DominoAct;
 use App\Domain\Rooms\Support\Domino\DominoDeal;
 use App\Domain\Rooms\Support\Domino\DominoEngine;
 use App\Domain\Rooms\Support\Domino\DominoGame;
@@ -16,6 +18,7 @@ use Illuminate\Support\Facades\Config;
 use Random\Engine\Xoshiro256StarStar;
 use Random\Randomizer;
 use Tests\Support\Domino;
+use Tests\Support\TelefonOracle;
 
 /*
  * The computer of domino «101» (docs/architecture.md §12 "Domino (Y4–Y6)"
@@ -52,6 +55,11 @@ function dominoEngineView(DominoHand $hand, int $seat): DominoView
         legal: $hand->turn === $seat ? $hand->legal() : [],
         sides: (new Domino101)->ledger($hand->table->sides())->sides,
         bank: 0,
+        phone: $hand->phone,
+        arms: $hand->arms,
+        sum: $hand->sum(),
+        together: $hand->turn === $seat ? $hand->together() : [],
+        rules: new Domino101,
     );
 }
 
@@ -371,6 +379,11 @@ function dominoEngineAt(array $tiles, int $left, int $right): DominoView
                 legal: DominoRules::plays($held, $ends, []),
                 sides: (new Domino101)->ledger(4)->sides,
                 bank: 0,
+                phone: null,
+                arms: [],
+                sum: 0,
+                together: [],
+                rules: new Domino101,
             );
         }
     }
@@ -563,3 +576,174 @@ it('wins more at each level than at the one below, over 300 seeded hands at `two
         ->and($hard['points'][1])->toBeGreaterThan(2 * $hard['points'][0])
         ->and($hard['won'][1])->toBeGreaterThan(2 * $hard['won'][0]);
 })->with([RoomTable::Two, RoomTable::Pairs])->group('slow');
+
+/*
+ * «Telefon 365» (ADR 039 decisions 20, 42–44, 26's Y10 row): the computer
+ * asks the view's rules, so it plays the second game with the same code —
+ * one of the judge's plays at every position, a tile at a listed end or one
+ * of `together`; deals of the unseen tiles that agree with what the seat
+ * saw, a seat that passed or drew holding no play the rules allow.
+ */
+
+/** What a seat of a hand of «Telefon 365» has seen, its account fresh. */
+function telefonEngineView(DominoHand $hand, int $seat): DominoView
+{
+    return new DominoView(
+        seat: $seat,
+        table: $hand->table,
+        hand: $hand->number,
+        opener: $hand->opener,
+        why: $hand->why,
+        turn: $hand->turn,
+        tiles: $hand->tiles[$seat],
+        line: $hand->line,
+        ends: $hand->ends(),
+        held: array_map(count(...), $hand->tiles),
+        boneyard: count($hand->boneyard),
+        drawable: $hand->drawable(),
+        closed: $hand->closed(),
+        events: $hand->events,
+        legal: $hand->turn === $seat ? $hand->legal() : [],
+        sides: (new Domino365)->ledger($hand->table->sides())->sides,
+        bank: 0,
+        phone: $hand->phone,
+        arms: $hand->arms,
+        sum: $hand->sum(),
+        together: $hand->turn === $seat ? $hand->together() : [],
+        rules: new Domino365,
+    );
+}
+
+/**
+ * Every `$every`-th position of the oracle's hands and games of «Telefon
+ * 365» where a seat is to move, with the acts before it.
+ *
+ * @return Generator<int, array{cite: string, entry: array<string, mixed>, number: int|null, acts: list<list<string>>, hand: DominoHand}>
+ */
+function telefonEnginePositions(int $every): Generator
+{
+    $index = 0;
+    $entries = [];
+
+    foreach (TelefonOracle::fixture('hands')['hands'] as $entry) {
+        $entries[] = ["hands.json {$entry['id']}", $entry, null, array_map(static fn (array $turn): array => $turn['act'], $entry['turns'])];
+    }
+
+    foreach (TelefonOracle::fixture('games')['games'] as $game) {
+        foreach ($game['hands'] as $hand) {
+            $entries[] = ["games.json {$game['game']} · hand {$hand['hand']}", [...$hand, 'table' => $game['table']], $hand['hand'], $hand['acts']];
+        }
+    }
+
+    foreach ($entries as [$cite, $entry, $number, $acts]) {
+        $hand = TelefonOracle::opened($entry, $number);
+
+        foreach ($acts as $at => $act) {
+            if ($hand->turn === null) {
+                break;
+            }
+
+            if ($act[0] === 'play' && $index++ % $every === 0) {
+                yield ['cite' => "{$cite} · act ".($at + 1), 'entry' => $entry, 'number' => $number, 'acts' => array_slice($acts, 0, $at), 'hand' => $hand];
+            }
+
+            $hand = TelefonOracle::act($hand, $act, $at + 1) ?? throw new RuntimeException("{$cite}: the judge refused act ".($at + 1).'.');
+        }
+    }
+}
+
+/**
+ * The plays a view of «Telefon 365» lists — a tile at an end as `tile end`,
+ * several doubles as their pairs joined by `+` — and a choice in the same
+ * words.
+ *
+ * @return list<string>
+ */
+function telefonEngineOptions(DominoView $view): array
+{
+    $options = dominoEngineLegal($view);
+
+    foreach ($view->together as $play) {
+        $options[] = implode(' + ', array_map(static fn (array $pair): string => "{$pair['tile']->name()} {$pair['end']}", $play));
+    }
+
+    return $options;
+}
+
+/** @param  array{tile: DominoTile, end: string|null}|list<array{tile: DominoTile, end: string}>  $choice */
+function telefonEngineChoice(array $choice): string
+{
+    return array_is_list($choice)
+        ? implode(' + ', array_map(static fn (array $pair): string => "{$pair['tile']->name()} {$pair['end']}", $choice))
+        : dominoEnginePlay($choice);
+}
+
+it('plays «Telefon 365» with one of the judge\'s plays — a tile at a listed end, or a play of several doubles — at every level (ADR 039 decisions 20, 44)', function (RoomComputerLevel $level): void {
+    // «Çətin» looks at a few deals here; how many changes which play, never whether it is one.
+    Config::set('elifba.rooms.computer.domino_365.3.deals', 2);
+    $chose = 0;
+    $together = 0;
+
+    foreach (telefonEnginePositions($level === RoomComputerLevel::Hard ? 9 : 2) as $position) {
+        $hand = $position['hand'];
+        $view = telefonEngineView($hand, $hand->turn ?? throw new RuntimeException('No turn.'));
+        $choice = DominoEngine::choose($view, $level, dominoEngineRandom(crc32($position['cite'])));
+
+        expect(telefonEngineChoice($choice))->toBeIn(telefonEngineOptions($view), $position['cite'])
+            ->and(DominoGame::played($hand, DominoAct::play(0, DominoEngine::path($choice), 1, true)))->not->toBeNull($position['cite']);
+        $chose++;
+        $together += array_is_list($choice) ? 1 : 0;
+    }
+
+    expect($chose)->toBeGreaterThan(250);
+
+    // «Orta» takes what scores most at once: a play of several doubles where one scores more than any tile.
+    if ($level === RoomComputerLevel::Medium) {
+        expect($together)->toBeGreaterThan(0);
+    }
+})->with(RoomComputerLevel::cases());
+
+it('reads «Telefon 365»\'s count of deals under its own key, and «101»\'s stays its own (ADR 039 decision 44)', function (): void {
+    expect(RoomComputerLevel::Hard->deals())->toBe(40)
+        ->and(RoomComputerLevel::Hard->deals((new Domino365)->computer()))->toBe(Config::integer('elifba.rooms.computer.domino_365.3.deals'))
+        ->and(RoomComputerLevel::Medium->deals((new Domino365)->computer()))->toBe(0)
+        ->and((new Domino101)->computer())->toBe('domino');
+});
+
+it('deals the tiles a seat of «Telefon 365» has not seen only in ways the judge, given the same acts, shows it exactly as it saw them (ADR 039 decision 43)', function (): void {
+    $checked = 0;
+
+    foreach (telefonEnginePositions(7) as $position) {
+        $hand = $position['hand'];
+        $seat = $hand->turn ?? throw new RuntimeException('No turn.');
+        $view = telefonEngineView($hand, $seat);
+        $unseen = DominoUnseen::of($view);
+        $random = dominoEngineRandom(crc32($position['cite']));
+
+        foreach (range(1, 2) as $try) {
+            $cite = "{$position['cite']} · deal {$try}";
+            $deal = $unseen->deal($random);
+            $entry = $position['entry'];
+            $replay = DominoHand::open(
+                new Domino365,
+                DominoDeal::set($hand->table, array_map(DominoTile::names(...), $deal['dealt']), DominoTile::names($deal['stock'])),
+                $hand->number,
+                ($entry['first'] ?? false) ? null : Domino::rightOf($entry['right']),
+                0,
+            );
+
+            foreach ($position['acts'] as $at => $act) {
+                $replay = TelefonOracle::act($replay, $act, $at + 1) ?? throw new RuntimeException("{$cite}: the judge refused act ".($at + 1).' of the guessed deal.');
+            }
+
+            $seen = static fn (DominoView $seen): array => [...dominoEngineSeen($seen), 'rules' => null, 'together' => array_map(static fn (array $play): array => array_map(static fn (array $pair): string => "{$pair['tile']->name()} {$pair['end']}", $play), $seen->together)];
+
+            expect($seen(telefonEngineView($replay, $seat)))->toEqual($seen($view), $cite)
+                ->and(array_map(static fn (array $tiles): array => Domino::canon(DominoTile::names($tiles)), $deal['hands']))
+                ->toBe(array_map(static fn (array $tiles): array => Domino::canon(DominoTile::names($tiles)), $replay->tiles), "{$cite} · the hands now");
+            $checked++;
+        }
+    }
+
+    expect($checked)->toBeGreaterThan(600);
+});

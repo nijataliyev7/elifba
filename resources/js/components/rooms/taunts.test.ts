@@ -18,6 +18,7 @@ import {
     trayView,
     writeTauntsHidden,
 } from './taunts';
+import { domino101 } from '@/components/rooms/domino/variant';
 
 /*
  * Taunts on a page (docs/frontend.md rule 15 "Taunts", ADR 029 decisions
@@ -479,7 +480,7 @@ describe('throwChoice in a domino game (ADR 038 decision 32)', () => {
             rivalOf(
                 rivalPair(game, game.me.player_id),
                 game.players,
-                game.domino,
+                domino101(game),
             ),
             picked,
         );
@@ -501,7 +502,7 @@ describe('throwChoice in a domino game (ADR 038 decision 32)', () => {
         expect(throwFor(state('domino.watch')).targets).toEqual([]);
 
         const play = state('domino.play');
-        const game = play.domino;
+        const game = domino101(play);
 
         if (game === null) {
             throw new Error('play has a domino');

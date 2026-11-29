@@ -23,6 +23,7 @@ import {
     targetsOf,
 } from './taps';
 import { PLAY_LANDS_MS, STEP_MS, stepCounts } from './turn';
+import { domino101 } from '@/components/rooms/domino/variant';
 
 /*
  * The pure parts of a domino game's pages (docs/frontend.md rule 15
@@ -46,7 +47,7 @@ function state(name: string) {
 }
 
 function domino(name: string): RoomDomino {
-    const found = state(name).domino;
+    const found = domino101(state(name));
 
     if (found === null) {
         throw new Error(`${name} has no domino`);
@@ -284,7 +285,7 @@ describe('the line under the table', () => {
     it('is the band for the seat to move, and asks for an end while a tile is lifted', () => {
         const play = state('play');
         const parts = lineParts(
-            play.domino ?? never(),
+            domino101(play) ?? never(),
             input(play.me.player_id),
         );
 
@@ -292,13 +293,13 @@ describe('the line under the table', () => {
             ['rooms.domino.your_turn', true],
         ]);
         expect(
-            lineParts(play.domino ?? never(), {
+            lineParts(domino101(play) ?? never(), {
                 ...input(play.me.player_id),
                 picking: true,
             }).at(-1)?.key,
         ).toBe('rooms.domino.pick_end');
         expect(
-            lineParts(play.domino ?? never(), {
+            lineParts(domino101(play) ?? never(), {
                 ...input(play.me.player_id),
                 failed: true,
             }).at(-1),
@@ -309,7 +310,7 @@ describe('the line under the table', () => {
         const drew = state('drew');
 
         expect(
-            lineParts(drew.domino ?? never(), input(drew.me.player_id)).map(
+            lineParts(domino101(drew) ?? never(), input(drew.me.player_id)).map(
                 (part) => [part.key, part.params],
             ),
         ).toEqual([
@@ -320,13 +321,14 @@ describe('the line under the table', () => {
         const watch = state('watch');
 
         expect(
-            lineParts(watch.domino ?? never(), input(watch.me.player_id)).map(
-                (part) => part.key,
-            ),
+            lineParts(
+                domino101(watch) ?? never(),
+                input(watch.me.player_id),
+            ).map((part) => part.key),
         ).toEqual(['rooms.domino.watching', 'rooms.domino.their_turn']);
         // The screen is nobody's device: no «Oyunu izləyirsiniz».
         expect(
-            lineParts(state('screen').domino ?? never(), {
+            lineParts(domino101(state('screen')) ?? never(), {
                 ...input(null),
                 screen: true,
             }).map((part) => part.key),
@@ -337,16 +339,17 @@ describe('the line under the table', () => {
         const opener = state('opener');
 
         expect(
-            lineParts(opener.domino ?? never(), input(opener.me.player_id)).at(
-                -1,
-            )?.key,
+            lineParts(
+                domino101(opener) ?? never(),
+                input(opener.me.player_id),
+            ).at(-1)?.key,
         ).toBe('rooms.domino.open_any');
 
         const countdown = state('countdown');
 
         expect(
             lineParts(
-                countdown.domino ?? never(),
+                domino101(countdown) ?? never(),
                 input(countdown.me.player_id),
             ),
         ).toEqual([
@@ -362,7 +365,7 @@ describe('the line under the table', () => {
     it('says a turn the server played for a player, and gives the away seat no band', () => {
         const away = state('away');
         const parts = lineParts(
-            away.domino ?? never(),
+            domino101(away) ?? never(),
             input(away.me.player_id),
         );
 
@@ -382,7 +385,7 @@ describe('the line under the table', () => {
 describe('names and sides', () => {
     const fixture = state('sheet.blocked');
     const players: RoomPlayer[] = fixture.players;
-    const d = fixture.domino ?? never();
+    const d = domino101(fixture) ?? never();
 
     it('names a pair by its two first names, and «Biz»/«Onlar» on a seat’s phone', () => {
         expect(dominoSideName(t, players, d, null, null, 'pair:0')).toBe(

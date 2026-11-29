@@ -166,21 +166,20 @@ final class Domino101 implements DominoVariant
      * boneyard holds, at a table without a boneyard (R2) never; there a
      * seat passes because nothing is left to draw (R14).
      */
-    public function closed(DominoHand $hand): bool
+    public function closed(RoomTable $table, array $line, ?int $phone, array $arms): bool
     {
         $lying = [];
 
-        foreach ($hand->line as $placed) {
+        foreach ($line as $placed) {
             $lying[$placed['tile']->name()] = true;
         }
 
-        return self::shut($hand->table, $hand->ends(), $lying);
+        return self::shut($table, DominoRules::ends($line), $lying);
     }
 
     /**
      * R13 of a line given by its ends and the names of the tiles that lie
-     * in it — `closed()` for a hand, and for whatever plays a hand on
-     * without one (`DominoEngine`).
+     * in it: `closed()`.
      *
      * @param  array<string, int>  $ends
      * @param  array<string, true>  $lying
@@ -208,19 +207,14 @@ final class Domino101 implements DominoVariant
      * ADR 038 decision 34, reading R5: the first tile's play stands, the
      * hand is void, and the opener is found again.
      */
-    public function void(DominoHand $hand): bool
+    public function void(RoomTable $table, int $opener, DominoTile $first, array $tiles): bool
     {
-        if (count($hand->line) !== 1 || $hand->first === null) {
-            return false;
-        }
-
-        return self::unanswered($hand->table, $hand->opener, $hand->line[$hand->first]['tile'], $hand->tiles);
+        return self::unanswered($table, $opener, $first, $tiles);
     }
 
     /**
      * R5 of a first tile `$opener` played, every seat holding `$tiles`
-     * after it — `void()` for a hand, and for whatever plays a hand on
-     * without one (`DominoEngine`).
+     * after it: `void()`, and «Telefon 365»'s T6.
      *
      * @param  list<list<DominoTile>>  $tiles
      */
@@ -253,20 +247,20 @@ final class Domino101 implements DominoVariant
         return false;
     }
 
-    /** An end's open number: where both ends show one number, the left alone (ADR 038 decision 38). */
-    public function mark(DominoHand $hand, string $end): int|string
+    /** Each end's open number: where both ends show one number, the left alone (ADR 038 decision 38). */
+    public function marks(array $line, ?int $phone, array $arms): array
     {
-        return $hand->ends()[$end] ?? $end;
+        return DominoRules::ends($line);
     }
 
     /** Every play that fits is allowed (R10, R11). */
-    public function allows(DominoHand $hand, array $held, DominoTile $tile, string $end): true|string
+    public function allows(array $line, ?int $phone, array $arms, int $held, DominoTile $tile, string $end): true|string
     {
         return true;
     }
 
     /** A play is one tile. */
-    public function together(DominoHand $hand): array
+    public function together(array $line, ?int $phone, array $arms, array $legal): array
     {
         return [];
     }
@@ -276,7 +270,7 @@ final class Domino101 implements DominoVariant
      *
      * @return Score
      */
-    public function points(DominoHand $hand): array
+    public function points(array $line, ?int $phone, array $arms, int $hand, bool $void): array
     {
         return ['points' => 0, 'lined' => false, 'wins' => false];
     }
@@ -301,20 +295,7 @@ final class Domino101 implements DominoVariant
      * its tiles and counts stand as facts, with no winner and no gain (ADR
      * 038 decision 65).
      */
-    public function count(DominoHand $hand): array
-    {
-        return $this->counted($hand->table, $hand->ending, $hand->by, $hand->tiles);
-    }
-
-    /**
-     * `count()` of a hand given by how it ended, who ended it and every
-     * seat's tiles left — for whatever plays a hand on without one
-     * (`DominoEngine`).
-     *
-     * @param  list<list<DominoTile>>  $tiles
-     * @return Count
-     */
-    public function counted(RoomTable $table, ?RoomHandEnding $ending, ?int $by, array $tiles): array
+    public function count(RoomTable $table, ?RoomHandEnding $ending, ?int $by, array $tiles): array
     {
         $left = array_map($this->pips(...), $tiles);
         $counts = array_map(
@@ -350,6 +331,38 @@ final class Domino101 implements DominoVariant
     }
 
     /**
+     * Under R6 no seat was dealt a double lower than the one the hand
+     * opened with; under R7 none a double of `1-1` … `6-6`, nor a tile
+     * lower than the one it opened with; under R8 and after «Sən aç»
+     * nothing.
+     */
+    public function undealt(RoomOpenerWhy $why, DominoTile $first): array
+    {
+        return array_values(array_filter(DominoTile::all(), static fn (DominoTile $tile): bool => match ($why) {
+            RoomOpenerWhy::LowestDouble => $tile->isDouble() && $tile->high > 0 && $tile->high < $first->high,
+            RoomOpenerWhy::LowestTile => ($tile->isDouble() && $tile->high > 0) || self::lower($tile, $first),
+            default => false,
+        }));
+    }
+
+    /**
+     * ADR 038 decision 55: «Çətin» weighs a hand of «101» by what its count
+     * gives the winning side — its gain, before the account's 13 —, and
+     * nothing to anyone in a tied or void hand. No play scores.
+     */
+    public function weigh(array $sides, int $bank, array $plays, ?RoomHandEnding $ending, ?array $count): array
+    {
+        $winner = $count['winner'] ?? null;
+
+        return array_map(static fn (int $side): int => $side === $winner ? $count['gain'] ?? 0 : 0, array_keys($sides));
+    }
+
+    public function computer(): string
+    {
+        return 'domino';
+    }
+
+    /**
      * The least of some counts.
      *
      * @param  list<int>  $counts
@@ -381,7 +394,7 @@ final class Domino101 implements DominoVariant
         $table = $before->table;
         $left = array_map($this->pips(...), $before->tiles);
         $seats = array_keys($left, self::least($left), true);
-        $winner = $this->count($before)['winner'];
+        $winner = $this->count($table, $before->ending, $before->by, $before->tiles)['winner'];
         $winning = array_values(array_filter($seats, static fn (int $seat): bool => $table->sideOf($seat) === $winner));
 
         if ($winning !== []) {

@@ -107,9 +107,20 @@ final readonly class RoomDominoData
      */
     public function serverToPlay(int $nowMs, int $withinMs): bool
     {
-        $opens = match ($this->phase) {
-            RoomDominoPhase::Countdown => $this->starts_ms,
-            RoomDominoPhase::Sheet => $this->sheet?->until_ms,
+        return self::serverPlays($this->phase, $this->starts_ms, $this->sheet?->until_ms, $this->turn, $this->flag_ms, $this->seats, $nowMs, $withinMs);
+    }
+
+    /**
+     * `serverToPlay()` of a domino game of either shape, from what it says
+     * of its phase, its next opening, its seat to move and that seat's flag.
+     *
+     * @param  list<RoomDominoSeatData>  $seats
+     */
+    public static function serverPlays(RoomDominoPhase $phase, int $startsMs, ?int $untilMs, ?int $turn, ?int $flagMs, array $seats, int $nowMs, int $withinMs): bool
+    {
+        $opens = match ($phase) {
+            RoomDominoPhase::Countdown => $startsMs,
+            RoomDominoPhase::Sheet => $untilMs,
             default => null,
         };
 
@@ -117,13 +128,13 @@ final readonly class RoomDominoData
             return $opens - $nowMs <= $withinMs;
         }
 
-        if ($this->phase !== RoomDominoPhase::Play || $this->turn === null || $this->flag_ms === null) {
+        if ($phase !== RoomDominoPhase::Play || $turn === null || $flagMs === null) {
             return false;
         }
 
-        $seat = $this->seats[$this->turn] ?? null;
+        $seat = $seats[$turn] ?? null;
 
-        return $seat === null || $seat->standing !== RoomSeatStanding::Playing || $this->flag_ms - $nowMs <= $withinMs;
+        return $seat === null || $seat->standing !== RoomSeatStanding::Playing || $flagMs - $nowMs <= $withinMs;
     }
 
     /**

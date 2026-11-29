@@ -1039,7 +1039,7 @@ final class ContentValidator
                 RoomMechanic::NextInSequence => $this->nextInSequenceLevel($level, $file, $where),
                 RoomMechanic::OddOneOut => $this->oddOneOutLevel($level, $file, $where),
                 RoomMechanic::Anagram, RoomMechanic::Spelling => $this->wordLevel($mechanic, $level, $file, $where, $words),
-                RoomMechanic::Draughts, RoomMechanic::Domino101, null => null,
+                RoomMechanic::Draughts, RoomMechanic::Domino101, RoomMechanic::Domino365, null => null,
             };
         }
 
@@ -1146,7 +1146,7 @@ final class ContentValidator
             RoomMechanic::OddOneOut => ['source', 'options'],
             RoomMechanic::Anagram => ['word_length', 'clue'],
             RoomMechanic::Spelling => ['word_length', 'swaps'],
-            RoomMechanic::Draughts, RoomMechanic::Domino101 => [],
+            RoomMechanic::Draughts, RoomMechanic::Domino101, RoomMechanic::Domino365 => [],
         };
     }
 

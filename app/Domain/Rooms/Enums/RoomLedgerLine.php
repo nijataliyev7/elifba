@@ -6,7 +6,8 @@ namespace App\Domain\Rooms\Enums;
  * One change of a domino game's account (docs/architecture.md §12
  * "Domino", ADR 038 decision 38, the state's `sheet.lines`), named by the
  * server so that a page writes a sentence and computes nothing. Folded by
- * `DominoLedger` (R20–R26).
+ * `DominoLedger` (R20–R26) and, in «Telefon 365», `DominoTally` (ADR 039
+ * T23–T25), which writes `gained`, `bank_taken`, `bank_added` and `capped`.
  */
 enum RoomLedgerLine: string
 {
@@ -36,4 +37,11 @@ enum RoomLedgerLine: string
 
     /** The bank burns with a winner whose account stays closed (R24). */
     case BankBurnt = 'bank_burnt';
+
+    /**
+     * «Telefon 365»: what the 300 line kept of a won hand's bonus and pot,
+     * written to nobody — the winner's line, after `gained` and
+     * `bank_taken` (ADR 039 T24, decisions 18, 35). Never a line of «101».
+     */
+    case Capped = 'capped';
 }

@@ -229,6 +229,21 @@
             "mechanic": "domino_101",
             "difficulty": 3,
             "turn_ms": 15000
+        },
+        {
+            "mechanic": "domino_365",
+            "difficulty": 1,
+            "turn_ms": 60000
+        },
+        {
+            "mechanic": "domino_365",
+            "difficulty": 2,
+            "turn_ms": 30000
+        },
+        {
+            "mechanic": "domino_365",
+            "difficulty": 3,
+            "turn_ms": 15000
         }
     ]
 }

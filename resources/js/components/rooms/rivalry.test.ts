@@ -15,6 +15,7 @@ import {
     stripRows,
 } from './rivalry';
 import type { RivalPair } from './rivalry';
+import { domino101 } from '@/components/rooms/domino/variant';
 
 /*
  * Rivals face to face (docs/architecture.md §12 "Rivals face to face (P2)",
@@ -774,7 +775,7 @@ describe('a domino game’s strip (ADR 038 decision 48)', () => {
         seatOf = (side: number) => side,
     ) {
         const base = domino('play');
-        const game = base.domino;
+        const game = domino101(base);
 
         if (game === null) {
             throw new Error('play has a domino');
@@ -960,7 +961,12 @@ describe('a domino game’s strip (ADR 038 decision 48)', () => {
             [2, 0, 2],
             [3, 0, 2],
         ]);
-        const game = state.domino;
+        const game = domino101(state);
+
+        if (game === null) {
+            throw new Error('four has a domino');
+        }
+
         const computers = {
             ...state,
             domino: {
@@ -985,14 +991,16 @@ describe('a domino game’s strip (ADR 038 decision 48)', () => {
             'computer:3',
         ]);
         expect(pair?.right?.player_id).toBe('computer:1');
-        expect(rivalOf(pair, computers.players, computers.domino)).toBeNull();
+        expect(
+            rivalOf(pair, computers.players, domino101(computers)),
+        ).toBeNull();
     });
 
     it('throws at the pair across through its first present player, in the order of its seats', () => {
         const state = domino('play');
         const pair = rivalPair(state, RESAD);
 
-        expect(rivalOf(pair, state.players, state.domino)).toEqual({
+        expect(rivalOf(pair, state.players, domino101(state))).toEqual({
             id: AYGUN,
             name: 'Aygün Məmmədova',
         });
@@ -1001,9 +1009,9 @@ describe('a domino game’s strip (ADR 038 decision 48)', () => {
             player.id === AYGUN ? { ...player, present: false } : player,
         );
 
-        expect(rivalOf(pair, away, state.domino)?.id).toBe(LEYLA);
+        expect(rivalOf(pair, away, domino101(state))?.id).toBe(LEYLA);
         expect(
-            rivalOf(rivalPair(state, KAMAL), state.players, state.domino),
+            rivalOf(rivalPair(state, KAMAL), state.players, domino101(state)),
         ).toBeNull();
         expect(
             rivalOf(rivalPair(domino('away'), AYGUN), state.players)?.id,

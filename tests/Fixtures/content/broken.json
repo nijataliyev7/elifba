@@ -1226,6 +1226,26 @@
         "set": { "levels.28.turn_ms": 60000 },
         "problem": "rooms/levels.json: the level of difficulty 2 of domino_101 must have a shorter turn than the level before it"
     },
+    "rooms levels: a level of «Telefon 365» with a board level's clock": {
+        "file": "rooms/levels.json",
+        "set": { "levels.30.clock_ms": 60000 },
+        "problem": "rooms/levels.json: levels[30] has an unknown key `clock_ms`"
+    },
+    "rooms levels: a turn of «Telefon 365» above 120 seconds": {
+        "file": "rooms/levels.json",
+        "set": { "levels.31.turn_ms": 121000 },
+        "problem": "rooms/levels.json: levels[31].turn_ms must be whole seconds from 10 to 120"
+    },
+    "rooms levels: a level of «Telefon 365» no shorter than the one before": {
+        "file": "rooms/levels.json",
+        "set": { "levels.32.turn_ms": 30000 },
+        "problem": "rooms/levels.json: the level of difficulty 3 of domino_365 must have a shorter turn than the level before it"
+    },
+    "rooms levels: «Telefon 365» with a gap in its levels": {
+        "file": "rooms/levels.json",
+        "set": { "levels.32.difficulty": 4 },
+        "problem": "rooms/levels.json: domino_365 must have two to four levels numbered from 1 without a gap"
+    },
     "rooms levels: too little time to answer": {
         "file": "rooms/levels.json",
         "set": { "levels.0.answer_ms": 4999 },

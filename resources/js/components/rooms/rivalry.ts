@@ -6,7 +6,9 @@ import {
     sideOfKey,
     viewerSide,
 } from '@/components/rooms/domino/sides';
+import { domino101 } from '@/components/rooms/domino/variant';
 import type {
+    RoomDomino,
     RoomPlayer,
     RoomRankedPlayer,
     RoomResult,
@@ -127,6 +129,7 @@ export function contenders(
 
 /** The part of a state the strip reads: the ranking, and a live game's match or domino. */
 type StripState = Pick<RoomState, 'ranking'> & {
+    game?: RoomState['game'];
     match?: RoomState['match'];
     domino?: RoomState['domino'];
 };
@@ -146,7 +149,7 @@ export function stripRows(state: StripState): {
     rows: RoomRankedPlayer[];
     seats: boolean;
 } {
-    const domino = state.domino ?? null;
+    const domino = domino101(state);
 
     if (domino !== null) {
         const level = domino.sides.every(
@@ -200,11 +203,12 @@ export type StripChange = {
  */
 export function stripChange(
     state: Pick<RoomState, 'round' | 'match'> & {
+        game?: RoomState['game'];
         domino?: RoomState['domino'];
     },
 ): StripChange {
     const match = state.match;
-    const domino = state.domino ?? null;
+    const domino = domino101(state);
 
     if (domino !== null) {
         // In the order of the sides, as `balanceChanges()` gives them.
@@ -261,7 +265,7 @@ export function stripMoment(
     },
 ): { key: string; moves: boolean } {
     const game = state.game?.id ?? '-';
-    const domino = state.domino ?? null;
+    const domino = domino101(state);
 
     if (state.match !== null) {
         return { key: `${game}|ply:${state.match.ply}`, moves: true };
@@ -298,7 +302,7 @@ export function stripMoment(
 export function rivalOf(
     pair: RivalPair | null,
     players: RoomState['players'],
-    domino: RoomState['domino'] = null,
+    domino: RoomDomino | null = null,
 ): { id: string; name: string | null } | null {
     const right = pair !== null && pair.mine ? pair.right : null;
     const named = (id: string) => ({
@@ -339,7 +343,7 @@ export function rivalOf(
  */
 export function throwRows(state: StripState & Pick<RoomState, 'me'>): string[] {
     const me = state.me.player_id;
-    const domino = state.domino ?? null;
+    const domino = domino101(state);
 
     if (domino !== null) {
         const own = viewerSide(domino, me);
@@ -380,12 +384,13 @@ export function throwRows(state: StripState & Pick<RoomState, 'me'>): string[] {
  */
 export function rivalPair(
     state: Pick<RoomState, 'ranking' | 'players'> & {
+        game?: RoomState['game'];
         match?: RoomState['match'];
         domino?: RoomState['domino'];
     },
     viewer: string | null,
 ): RivalPair | null {
-    const domino = state.domino ?? null;
+    const domino = domino101(state);
 
     if (domino !== null) {
         return dominoPair(domino, stripRows(state).rows, viewer);
@@ -455,7 +460,7 @@ export function rivalPair(
 
 /** A domino game's pair (`rivalPair()`): its sides' rows, never re-sorted. */
 function dominoPair(
-    domino: NonNullable<RoomState['domino']>,
+    domino: RoomDomino,
     rows: RoomRankedPlayer[],
     viewer: string | null,
 ): RivalPair | null {

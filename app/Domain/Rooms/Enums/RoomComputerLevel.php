@@ -13,7 +13,7 @@ use Illuminate\Support\Facades\Config;
  * to the search — how far it looks, how many positions it may look at and
  * how far below the best a move it takes may be — is
  * `elifba.rooms.computer.levels`, and in domino the deals it looks at
- * `elifba.rooms.computer.domino`, read here alone.
+ * `elifba.rooms.computer.domino` and `.domino_365`, read here alone.
  */
 enum RoomComputerLevel: int
 {
@@ -40,12 +40,14 @@ enum RoomComputerLevel: int
     }
 
     /**
-     * In domino «101» (ADR 038 decision 55), the deals of the tiles it has
-     * not seen that it plays each of its plays out in — none below
-     * «Çətin» (`DominoEngine`).
+     * In domino (ADR 038 decision 55, ADR 039 decision 44), the deals of
+     * the tiles it has not seen that it plays each of its plays out in —
+     * none below «Çətin» (`DominoEngine`) —, under the key the game's rules
+     * name (`DominoVariant::computer()`): `domino` for «101», `domino_365`
+     * for «Telefon 365».
      */
-    public function deals(): int
+    public function deals(string $game = 'domino'): int
     {
-        return Config::integer("elifba.rooms.computer.domino.{$this->value}.deals", 0);
+        return Config::integer("elifba.rooms.computer.{$game}.{$this->value}.deals", 0);
     }
 }

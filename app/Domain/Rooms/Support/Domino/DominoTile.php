@@ -101,8 +101,8 @@ final class DominoTile
 
     /**
      * Whether a name is an end of the row, `left` or `right` — the two
-     * names an act's form takes until the state's `v: 11` (ADR 039
-     * decisions 13 and 19: `RoomActData` changes in Y10).
+     * names of «101»'s state, whose shape `v: 11` keeps (ADR 039 decisions
+     * 13, 46).
      */
     public static function isEnd(string $end): bool
     {
@@ -112,9 +112,8 @@ final class DominoTile
     /**
      * Whether a name is one of the four names of an end (ADR 039 decision
      * 8). A hand of «101» has two ends, so a play of it at `up` or `down`
-     * is a play at an end the tile does not fit (decision 12). ADR 039
-     * decision 12 has `isEnd()` itself know four; it keeps two, for the
-     * form `RoomContractTest` holds in Y9.
+     * is a play at an end the tile does not fit (decision 12). An act's
+     * form and «Telefon 365»'s state take these (decisions 38, 46).
      */
     public static function isAnyEnd(string $end): bool
     {

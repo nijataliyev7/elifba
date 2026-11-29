@@ -98,9 +98,10 @@ it('keeps decision 25\'s invariants after every act of a seeded game (ADR 039 de
 
         foreach ($lines as $line) {
             expect($line['points'] % Domino365::STEP)->toBe(0)
-                ->and($line['line'])->toBeIn([RoomLedgerLine::Gained, RoomLedgerLine::BankTaken, RoomLedgerLine::BankAdded]);
+                ->and($line['line'])->toBeIn([RoomLedgerLine::Gained, RoomLedgerLine::BankTaken, RoomLedgerLine::BankAdded, RoomLedgerLine::Capped]);
 
-            if ($line['side'] !== null && $line['line'] !== RoomLedgerLine::BankAdded) {
+            // `capped` is what the 300 line kept: written to nobody (ADR 039 decision 35).
+            if ($line['side'] !== null && $line['line'] !== RoomLedgerLine::BankAdded && $line['line'] !== RoomLedgerLine::Capped) {
                 $written[$line['side']] = ($written[$line['side']] ?? 0) + $line['points'];
             }
         }

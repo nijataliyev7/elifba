@@ -18,14 +18,17 @@ use App\Domain\Rooms\Enums\RoomTable;
  * differ only in tiles the seat has not seen give it equal views
  * (`DominoViewTest`).
  *
- * ADR 039 decision 12 has it gain the telephone, its arms, the ends' sum,
- * the seat's plays of several doubles and the game's rules; they come with
- * the computer's «Telefon 365» in Y10, since `DominoViewTest` holds the
- * view's fields exactly and decision 13 holds that test unchanged in Y9.
+ * From Y10 (ADR 039 decisions 12, 43) it also holds the telephone, its
+ * arms, the ends' sum, the seat's own plays of several doubles in its
+ * turn, and the game's rules — its `DominoVariant`, constants and pure
+ * methods, nothing of a game —, which the computer asks every question of
+ * the game it plays.
  *
  * @phpstan-import-type Placed from DominoRules
+ * @phpstan-import-type Arms from DominoRules
  * @phpstan-import-type Play from DominoRules
  * @phpstan-import-type Event from DominoHand
+ * @phpstan-import-type Laid from DominoVariant
  */
 final readonly class DominoView
 {
@@ -42,6 +45,11 @@ final readonly class DominoView
      * @param  list<Event>  $events  the hand's plays, gives, draws (a count) and passes, by seat
      * @param  list<Play>  $legal  the seat's plays, in its own turn; none otherwise
      * @param  list<array<string, int|bool>>  $sides  the account, in the order of the sides (`DominoAccount::$sides`)
+     * @param  int|null  $phone  the telephone's index in `line`; null while the hand has none
+     * @param  Arms  $arms  the telephone's arms, from it outwards; empty while it has none
+     * @param  int  $sum  the ends' sum as the line stands (ADR 039 T9)
+     * @param  list<list<Laid>>  $together  the seat's plays of several doubles, in its own turn; none otherwise
+     * @param  DominoVariant<DominoAccount>  $rules  the game's rules
      */
     public function __construct(
         public int $seat,
@@ -61,6 +69,11 @@ final readonly class DominoView
         public array $legal,
         public array $sides,
         public int $bank,
+        public ?int $phone,
+        public array $arms,
+        public int $sum,
+        public array $together,
+        public DominoVariant $rules,
     ) {}
 
     /** The side the seat plays for. */

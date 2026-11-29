@@ -34,7 +34,11 @@ use InvalidArgumentException;
  * `right`; a `yield` («Sən aç») its ply alone; a `back` («Oyuna qayıt»)
  * neither. `path` is what an act did in its game's own notation, and these
  * rules check its form only: whether a tile is the seat's, fits or is the
- * seat's turn is the driver's to judge.
+ * seat's turn is the driver's to judge. From Y10 (ADR 039 decisions 9, 46)
+ * a play's `path` may also be two to four `[tile, end]` pairs one after
+ * another — the doubles of one play of «Telefon 365» —, and an end is one
+ * of the four, `left`, `right`, `up`, `down`; in a game of «101» the judge
+ * refuses what only «Telefon 365» plays, with the same one answer.
  *
  * @phpstan-type RoomActArray array{event_id: string, game_id: string, kind: string, ply?: int, path?: list<string>}
  */
@@ -106,15 +110,33 @@ final readonly class RoomActData
         ];
     }
 
-    /** Whether a value is a play's path in form: `[tile]` or `[tile, end]`, the tile written the one way. */
+    /**
+     * Whether a value is a play's path in form (ADR 039 decision 9): `[tile]`,
+     * `[tile, end]`, or two to four such pairs one after another, each tile
+     * written the one way and each end one of the four.
+     */
     private static function isPlayPath(mixed $value): bool
     {
-        if (! is_array($value) || ! array_is_list($value) || count($value) < 1 || count($value) > 2) {
+        if (! is_array($value) || ! array_is_list($value) || $value === []) {
+            return false;
+        }
+
+        if (count($value) === 1) {
+            return is_string($value[0]) && DominoTile::tryOf($value[0]) !== null;
+        }
+
+        if (count($value) % 2 !== 0 || count($value) > 2 * count(DominoTile::ENDS)) {
             return false;
         }
 
         // An end is named when there is one: `[tile, null]` is no path (ADR 038 decision 78).
-        return is_string($value[0]) && DominoTile::tryOf($value[0]) !== null && (count($value) === 1 || (is_string($value[1]) && DominoTile::isEnd($value[1])));
+        foreach (array_chunk($value, 2) as [$tile, $end]) {
+            if (! is_string($tile) || DominoTile::tryOf($tile) === null || ! is_string($end) || ! DominoTile::isAnyEnd($end)) {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     /**

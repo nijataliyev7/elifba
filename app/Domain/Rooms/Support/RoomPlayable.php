@@ -28,7 +28,10 @@ use InvalidArgumentException;
  * D3 lists `draughts`, a board game (ADR 034), whose rules are
  * `Rooms\Support\Draughts` and which builds no rounds; D4 draws it.
  * Y5 builds `domino_101` (ADR 038), a domino game, which builds no rounds
- * either; Y6 draws it and lists it here (ADR 038 decision 73).
+ * either; Y6 draws it and lists it here (ADR 038 decision 73). Y10 builds
+ * `domino_365` (ADR 039) without its pages: until Y10P draws it and lists
+ * it here, it is listed only while it is offered (`RoomMechanic::offered()`,
+ * ADR 039 decision 41).
  */
 final class RoomPlayable
 {
@@ -39,6 +42,7 @@ final class RoomPlayable
     {
         return [
             RoomMechanic::RecallOrder, RoomMechanic::RecallCells, RoomMechanic::NextInSequence, RoomMechanic::OddOneOut, RoomMechanic::Anagram, RoomMechanic::Spelling, RoomMechanic::Draughts, RoomMechanic::Domino101,
+            ...(RoomMechanic::Domino365->offered() ? [RoomMechanic::Domino365] : []),
         ];
     }
 

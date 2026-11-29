@@ -2,6 +2,8 @@
 
 use App\Domain\Rooms\Enums\RoomComputerLevel;
 use App\Domain\Rooms\Enums\RoomTable;
+use App\Domain\Rooms\Support\Domino\Domino365;
+use App\Domain\Rooms\Support\Domino\DominoAct;
 use App\Domain\Rooms\Support\Domino\DominoDeal;
 use App\Domain\Rooms\Support\Domino\DominoEngine;
 use App\Domain\Rooms\Support\Domino\DominoGame;
@@ -10,6 +12,8 @@ use App\Domain\Rooms\Support\Domino\DominoView;
 use Random\Engine\Xoshiro256StarStar;
 use Random\Randomizer;
 use Tests\Support\Domino;
+use Tests\Support\DominoRooms;
+use Tests\Support\Telefon;
 
 /*
  * What one seat has seen (docs/architecture.md §12 "Domino", ADR 038
@@ -37,7 +41,9 @@ it('holds nothing but what a seat has seen: no field for another seat\'s tile, t
         (new ReflectionClass(DominoView::class))->getProperties(),
     );
 
-    expect($fields)->toBe(['seat', 'table', 'hand', 'opener', 'why', 'turn', 'tiles', 'line', 'ends', 'held', 'boneyard', 'drawable', 'closed', 'events', 'legal', 'sides', 'bank']);
+    // ADR 039 decision 43: from Y10 the telephone, its arms, the ends' sum, the seat's plays of several
+    // doubles and the game's rules, which hold nothing of a game.
+    expect($fields)->toBe(['seat', 'table', 'hand', 'opener', 'why', 'turn', 'tiles', 'line', 'ends', 'held', 'boneyard', 'drawable', 'closed', 'events', 'legal', 'sides', 'bank', 'phone', 'arms', 'sum', 'together', 'rules']);
 
     foreach ((new ReflectionClass(DominoView::class))->getProperties() as $property) {
         expect((string) $property->getType())->not->toContain('Deal')->not->toContain('Hand')->not->toContain('Game');
@@ -170,4 +176,60 @@ it('gives the same choice at every level in two games that differ only in tiles 
     }
 
     expect($chose)->toBeGreaterThan(10);
+})->with(RoomComputerLevel::cases());
+
+it('gives a seat of «Telefon 365» the telephone, its arms, the sum, its own plays of several doubles and the rules — and an equal view, and the same choice, in two games that differ only in tiles it has not seen (ADR 039 decisions 12, 26, 43)', function (RoomComputerLevel $level): void {
+    // Seats 1 and 3 hold `6-6` and `5-5` the other way round; seats 0 and 2 cannot tell the games apart.
+    $hands = static fn (string $one, string $three): array => [
+        ['5-0', '0-0', '4-1', '4-0', '5-3', '4-3', '6-0'],
+        ['6-3', $one, '3-1', '1-0', '3-0', '6-2', '2-0'],
+        ['4-2', '5-1', '1-1', '4-4', '6-5', '2-1', '6-1'],
+        ['3-3', '3-2', $three, '5-2', '5-4', '6-4', '2-2'],
+    ];
+    $one = Domino::source([1 => Domino::deal(RoomTable::Pairs, $hands('6-6', '5-5'))]);
+    $other = Domino::source([1 => Domino::deal(RoomTable::Pairs, $hands('5-5', '6-6'))]);
+    $acts = [];
+    $at = Domino::STARTS;
+    $chose = 0;
+    $phoned = false;
+
+    for ($step = 0; $step < 28; $step++) {
+        $a = Telefon::game(RoomTable::Pairs, $one, $acts, $at);
+        $b = Telefon::game(RoomTable::Pairs, $other, $acts, $at);
+        $seat = $a->turn();
+
+        if ($seat === null || $b->turn() !== $seat) {
+            break;
+        }
+
+        if (in_array($seat, [0, 2], true)) {
+            $seed = 1_009 * $step + $seat;
+
+            expect($a->view($seat))->toEqual($b->view($seat), "ply {$step}")
+                ->and($a->view($seat)->rules)->toBeInstanceOf(Domino365::class)
+                ->and(DominoEngine::choose($a->view($seat), $level, new Randomizer(new Xoshiro256StarStar($seed))))
+                ->toBe(DominoEngine::choose($b->view($seat), $level, new Randomizer(new Xoshiro256StarStar($seed))), "ply {$step}");
+            $chose++;
+        }
+
+        $view = $a->view($seat);
+        $phoned = $phoned || $view->phone !== null;
+
+        expect($view->sum)->toBe(array_sum($a->hand()?->counts() ?? []))
+            ->and($view->together)->toBe($a->together())
+            ->and($view->arms)->toBe($a->hand()?->arms ?? []);
+
+        // The seat plays its scripted play; one of the doubles that differ ends the twins.
+        $path = DominoRooms::firstPlay($a->hand() ?? throw new RuntimeException('A hand.'));
+
+        if (in_array($path[0], ['6-6', '5-5'], true)) {
+            break;
+        }
+
+        $at = (int) $a->sinceMs() + 1_000;
+        $acts[] = DominoAct::play($a->ply, $path, $at);
+    }
+
+    expect($chose)->toBeGreaterThan(4)
+        ->and($phoned)->toBeTrue();
 })->with(RoomComputerLevel::cases());

@@ -268,7 +268,7 @@ it('plays every hand of the oracle\'s game as the oracle does, act by act — it
             ->and($points)->toBe($entry['points'], "{$cite} · each act's points")
             ->and($written)->toBe($entry['written'], "{$cite} · what the account wrote of each")
             ->and(Domino::canon($end))->toBe(Domino::canon($expected), "{$cite} · the end")
-            ->and(Domino::canon(TelefonOracle::account($tally, $hand->count['winner'] ?? null, $ending)))->toBe(Domino::canon($entry['account']), "{$cite} · the account");
+            ->and(Domino::canon(TelefonOracle::account($tally, $ending)))->toBe(Domino::canon($entry['account']), "{$cite} · the account");
     }
 
     expect([$tally->winner(), $tally->dry(), $ending])->toBe([$game['winner'], $game['double'], $game['ending']], "games.json {$game['game']} · the winner");
@@ -299,7 +299,7 @@ it('replays the oracle\'s game from its acts: the deal T2 keeps, the opener, eve
             ->and($ended->knockout)->toBe($knockout, "{$cite} · ended by a knockout")
             ->and($ended->sheet())->toBe($knockout ? null : $played, "{$cite} · its sheet")
             ->and(['seat' => $played->opener, 'why' => $played->why->value])->toBe($entry['opener'], "{$cite} · the opener")
-            ->and(Domino::canon(TelefonOracle::account($ended->ledger, $played->count['winner'] ?? null, $ended->winner === null ? null : ($knockout ? 'knockout' : 'target'))))->toBe(Domino::canon($entry['account']), "{$cite} · the account")
+            ->and(Domino::canon(TelefonOracle::account($ended->ledger, $ended->winner === null ? null : ($knockout ? 'knockout' : 'target'))))->toBe(Domino::canon($entry['account']), "{$cite} · the account")
             ->and($ended->lines[$entry['hand']] ?? [])->toBe($knockout ? [] : $ended->ledger->lines, "{$cite} · the hand's lines");
 
         // The game's hand holds each side's points as the account wrote them

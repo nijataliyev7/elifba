@@ -9,30 +9,41 @@ use App\Domain\Rooms\Data\RoomGameSetupData;
 use App\Domain\Rooms\Data\RoomStateData;
 use App\Domain\Rooms\Enums\RoomActKind;
 use App\Domain\Rooms\Enums\RoomComputerLevel;
+use App\Domain\Rooms\Enums\RoomDominoPhase;
 use App\Domain\Rooms\Enums\RoomSeatStanding;
 use App\Domain\Rooms\Enums\RoomTable;
 use App\Domain\Rooms\Models\Room;
 use App\Domain\Rooms\Models\RoomAct;
 use App\Domain\Rooms\Models\RoomGame;
 use App\Domain\Rooms\Models\RoomPlayer;
-use App\Domain\Rooms\Support\Domino\Domino101;
+use App\Domain\Rooms\Support\Domino\DominoAccount;
 use App\Domain\Rooms\Support\Domino\DominoAct;
 use App\Domain\Rooms\Support\Domino\DominoDeal;
+use App\Domain\Rooms\Support\Domino\DominoEngine;
 use App\Domain\Rooms\Support\Domino\DominoGame;
+use App\Domain\Rooms\Support\Domino\DominoHand;
+use App\Domain\Rooms\Support\Domino\DominoVariant;
+use App\Domain\Rooms\Support\Domino\DominoView;
+use App\Domain\Rooms\Support\Drivers\DominoDriver;
 use App\Domain\Rooms\Support\RoomClock;
 use App\Domain\Rooms\Support\RoomState;
 use App\Models\User;
 use Carbon\CarbonImmutable;
+use Closure;
 use Illuminate\Support\Facades\Config;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
+use Random\Engine\Xoshiro256StarStar;
+use Random\Randomizer;
 use RuntimeException;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
- * Domino «101» in a room, for feature tests (docs/architecture.md §12
- * "Domino", ADR 038). `on()` turns the rooms area on and offers «101»,
- * which no instance does before Y6 (ADR 038 as amended 2026-11-26, Y5).
+ * Domino in a room — «101» and «Telefon 365» —, for feature tests (docs/
+ * architecture.md §12 "Domino", "Telefon 365"; ADR 038, ADR 039). `on()`
+ * turns the rooms area on and offers «Telefon 365», which no instance does
+ * before Y10P draws it (ADR 039 decision 41).
  * A game is chosen through `ChooseRoomGame` and started through
  * `StartRoomGame`, as a host's requests would, and then given a known
  * seed, so its deals are the same on every run. A seat plays through the
@@ -63,26 +74,28 @@ final class DominoRooms
     {
         Rooms::on();
         Config::set('app.key', 'base64:'.base64_encode(str_repeat('d', 32)));
+        Config::set('elifba.rooms.domino.offered_365', true);
     }
 
     /**
      * A room hosted by `$host` — who sits when `$plays` — that `$players`
-     * join in order, its choice of «101» made with the given table, seats and
-     * computer, and the game started and dealt from `$seed`.
+     * join in order, its choice of the domino game — «101» unless another
+     * is named — made with the given table, seats and computer, and the
+     * game started and dealt from `$seed`.
      *
      * @param  list<User>  $players
      * @param  list<string|null>|null  $seats
      */
-    public static function start(User $host, array $players, ?RoomTable $table = null, ?array $seats = null, ?RoomComputerLevel $computer = null, int $difficulty = 2, bool $plays = true, int $seed = self::SEED): RoomGame
+    public static function start(User $host, array $players, ?RoomTable $table = null, ?array $seats = null, ?RoomComputerLevel $computer = null, int $difficulty = 2, bool $plays = true, int $seed = self::SEED, RoomMechanic $mechanic = RoomMechanic::Domino101): RoomGame
     {
-        $room = Rooms::open($host, plays: $plays, mechanic: RoomMechanic::Domino101);
+        $room = Rooms::open($host, plays: $plays, mechanic: $mechanic);
 
         foreach ($players as $player) {
             CarbonImmutable::setTestNow(CarbonImmutable::now()->addSecond());
             Rooms::join($room, $player);
         }
 
-        app(ChooseRoomGame::class)->handle($room, new RoomGameSetupData(RoomMechanic::Domino101, $difficulty, null, null, null, $computer, $table, $seats));
+        app(ChooseRoomGame::class)->handle($room, new RoomGameSetupData($mechanic, $difficulty, null, null, null, $computer, $table, $seats));
         $game = app(StartRoomGame::class)->handle($room->refresh());
         $game->forceFill(['seed' => $seed])->save();
 
@@ -93,6 +106,8 @@ final class DominoRooms
      * The game as the server knows it — every hand and the boneyard —,
      * replayed here as `DominoDriver` replays it, for a test to know what
      * no device may: never sent anywhere.
+     *
+     * @return DominoGame<DominoAccount>
      */
     public static function truth(RoomGame $game): DominoGame
     {
@@ -106,7 +121,7 @@ final class DominoRooms
         }, $seats);
 
         return DominoGame::replay(
-            new Domino101,
+            DominoDriver::variantOf($game),
             $table,
             DominoDeal::source($table, $game->seed),
             $presence,
@@ -234,5 +249,134 @@ final class DominoRooms
         }
 
         throw new RuntimeException('The game did not end.');
+    }
+
+    /**
+     * A scripted game's acts, without a route: from the deal of `$seed`, the
+     * seat to move plays what `$policy` gives it a second into its turn, the
+     * first hand at `$startedMs` and each later one at its opening, for at
+     * most `$count` acts or to the end. Each hand is stepped on its own
+     * object and the game replayed once a hand, so a game to 365 is
+     * scripted in a few replays.
+     *
+     * @param  DominoVariant<DominoAccount>  $rules
+     * @param  (Closure(DominoHand): list<string>)|null  $policy  the seat to move's play as a `path`; `firstPlay()` when null
+     * @param  list<int>  $stoodIn  seats whose turns the server plays
+     * @return array{acts: list<DominoAct>, movers: list<int>, last_ms: int, game: DominoGame<DominoAccount>}
+     */
+    public static function script(DominoVariant $rules, RoomTable $table, int $seed, int $count, int $startedMs, ?Closure $policy = null, array $stoodIn = []): array
+    {
+        $policy ??= self::firstPlay(...);
+        $acts = [];
+        $movers = [];
+        $nowMs = $startedMs;
+        $presence = array_fill(0, $table->seats(), RoomSeatStanding::Playing);
+        // By reference: each replay folds the acts scripted so far, at the moment reached.
+        $replay = static function () use ($rules, $table, $seed, $presence, $startedMs, &$acts, &$nowMs): DominoGame {
+            return DominoGame::replay($rules, $table, DominoDeal::source($table, $seed), $presence, $startedMs, 30_000, 10_000, 2, null, $acts, $nowMs);
+        };
+        $game = $replay();
+
+        while ($game->phase !== RoomDominoPhase::Over && count($acts) < $count) {
+            if ($game->phase !== RoomDominoPhase::Play) {
+                $nowMs = $game->phase === RoomDominoPhase::Countdown ? $game->startsMs : (int) $game->untilMs();
+                $game = $replay();
+
+                continue;
+            }
+
+            $hand = $game->hand() ?? throw new RuntimeException('A hand in play.');
+
+            while ($hand->turn !== null && count($acts) < $count) {
+                $seat = $hand->turn;
+                $path = $policy($hand);
+                $nowMs = $hand->sinceMs + 1_000;
+                $acts[] = DominoAct::play(count($acts), $path, $nowMs, in_array($seat, $stoodIn, true));
+                $movers[] = $seat;
+                $hand = DominoGame::played($hand, end($acts)) ?? throw new RuntimeException('The judge refused a scripted play: '.implode(' ', $path));
+            }
+
+            $game = $replay();
+        }
+
+        return ['acts' => $acts, 'movers' => $movers, 'last_ms' => $nowMs, 'game' => $game];
+    }
+
+    /**
+     * The scripted play: the first play of several doubles the seat may
+     * make, or else its first play at its first end.
+     *
+     * @return list<string>
+     */
+    public static function firstPlay(DominoHand $hand): array
+    {
+        $together = $hand->together();
+
+        if ($together !== []) {
+            return array_merge(...array_map(static fn (array $pair): array => [$pair['tile']->name(), $pair['end']], $together[0]));
+        }
+
+        $play = $hand->legal()[0] ?? throw new RuntimeException('The seat has no play.');
+
+        return $play['ends'] === [] ? [$play['tile']->name()] : [$play['tile']->name(), $play['ends'][0]];
+    }
+
+    /**
+     * A policy that plays `$sides` at «Orta» — the play that scores most
+     * at once — and every other seat `firstPlay()`.
+     *
+     * @param  DominoVariant<DominoAccount>  $rules
+     * @param  list<int>  $sides
+     * @return Closure(DominoHand): list<string>
+     */
+    public static function greedy(DominoVariant $rules, array $sides): Closure
+    {
+        return static function (DominoHand $hand) use ($rules, $sides): array {
+            $seat = $hand->turn ?? throw new RuntimeException('Nobody to move.');
+
+            if (! in_array($hand->table->sideOf($seat), $sides, true)) {
+                return self::firstPlay($hand);
+            }
+
+            return DominoEngine::path(DominoEngine::choose(self::viewOf($rules, $hand, $seat), RoomComputerLevel::Medium, new Randomizer(new Xoshiro256StarStar(1))));
+        };
+    }
+
+    /**
+     * What a seat of a hand has seen, its account fresh: what «Orta» reads.
+     *
+     * @param  DominoVariant<DominoAccount>  $rules
+     */
+    private static function viewOf(DominoVariant $rules, DominoHand $hand, int $seat): DominoView
+    {
+        return new DominoView(
+            seat: $seat, table: $hand->table, hand: $hand->number, opener: $hand->opener, why: $hand->why, turn: $hand->turn,
+            tiles: $hand->tiles[$seat], line: $hand->line, ends: $hand->ends(), held: array_map(count(...), $hand->tiles),
+            boneyard: count($hand->boneyard), drawable: $hand->drawable(), closed: $hand->closed(), events: $hand->events,
+            legal: $hand->turn === $seat ? $hand->legal() : [], sides: $rules->ledger($hand->table->sides())->sides, bank: 0,
+            phone: $hand->phone, arms: $hand->arms, sum: $hand->sum(), together: $hand->turn === $seat ? $hand->together() : [], rules: $rules,
+        );
+    }
+
+    /**
+     * A script's acts written as the game's rows: each a device's with its
+     * seat's player and an event id, or the server's for a seat it stood in
+     * for.
+     *
+     * @param  array{acts: list<DominoAct>, movers: list<int>}  $script
+     */
+    public static function write(RoomGame $game, array $script): void
+    {
+        $seats = $game->seats ?? [];
+
+        foreach ($script['acts'] as $index => $act) {
+            DB::table('room_acts')->insert([
+                'event_id' => $act->stoodIn ? null : Str::lower((string) Str::ulid()), 'room_game_id' => $game->id,
+                'room_player_id' => $act->stoodIn ? null : $seats[$script['movers'][$index]],
+                'kind' => 'play', 'ply' => $act->ply, 'path' => json_encode($act->path), 'acted_ms' => $act->actedMs,
+            ]);
+        }
+
+        $game->unsetRelation('acts');
     }
 }

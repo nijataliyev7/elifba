@@ -195,9 +195,9 @@ final class DominoHand
         $held = $this->tiles[$this->turn];
         $barred = [];
 
-        foreach (DominoRules::plays($held, $ends, [], $this->marks($ends)) as $play) {
+        foreach (DominoRules::plays($held, $ends, [], $this->marks()) as $play) {
             foreach ($play['ends'] as $end) {
-                $why = $this->variant->allows($this, $held, $play['tile'], $end);
+                $why = $this->variant->allows($this->line, $this->phone, $this->arms, count($held), $play['tile'], $end);
 
                 if ($why !== true) {
                     $barred[] = ['tile' => $play['tile'], 'end' => $end, 'why' => $why];
@@ -217,7 +217,7 @@ final class DominoHand
      */
     public function together(): array
     {
-        return $this->turn === null ? [] : $this->variant->together($this);
+        return $this->turn === null ? [] : $this->variant->together($this->line, $this->phone, $this->arms, $this->legal());
     }
 
     /** Whether the seat to move may give the opening to its partner (R9). */
@@ -229,7 +229,7 @@ final class DominoHand
     /** Whether the boneyard is shut by the line (R13). */
     public function closed(): bool
     {
-        return $this->variant->closed($this);
+        return $this->variant->closed($this->table, $this->line, $this->phone, $this->arms);
     }
 
     /** The tiles in the boneyard that may still be drawn (R12). */
@@ -310,11 +310,11 @@ final class DominoHand
         $next->drawn = [];
         $then = [];
 
-        if ($next->tiles[$seat] !== [] && $this->line === [] && $this->variant->void($next)) {
+        if ($next->tiles[$seat] !== [] && $this->line === [] && $this->variant->void($this->table, $next->opener, $next->line[0]['tile'], $next->tiles)) {
             $next->finish(RoomHandEnding::Void, $seat, $atMs);
         }
 
-        $score = $this->variant->points($next);
+        $score = $this->variant->points($next->line, $next->phone, $next->arms, $next->number, $next->ending === RoomHandEnding::Void);
 
         if ($next->ending !== null) {
             // Void: nothing follows.
@@ -432,8 +432,8 @@ final class DominoHand
 
         $plays = [];
 
-        foreach (DominoRules::plays($held, $ends, [], $this->marks($ends)) as $play) {
-            $allowed = array_values(array_filter($play['ends'], fn (string $end): bool => $this->variant->allows($this, $held, $play['tile'], $end) === true));
+        foreach (DominoRules::plays($held, $ends, [], $this->marks()) as $play) {
+            $allowed = array_values(array_filter($play['ends'], fn (string $end): bool => $this->variant->allows($this->line, $this->phone, $this->arms, count($held), $play['tile'], $end) === true));
 
             if ($allowed !== []) {
                 $plays[] = ['tile' => $play['tile'], 'ends' => $allowed];
@@ -446,18 +446,11 @@ final class DominoHand
     /**
      * Each end's mark, by name (ADR 039 decision 10).
      *
-     * @param  array<string, int>  $ends
      * @return array<string, int|string>
      */
-    private function marks(array $ends): array
+    private function marks(): array
     {
-        $marks = [];
-
-        foreach (array_keys($ends) as $end) {
-            $marks[$end] = $this->variant->mark($this, $end);
-        }
-
-        return $marks;
+        return $this->variant->marks($this->line, $this->phone, $this->arms);
     }
 
     private function finish(RoomHandEnding $ending, int $by, int $atMs): void
@@ -466,7 +459,7 @@ final class DominoHand
         $this->by = $by;
         $this->endedMs = $atMs;
         $this->ending = $ending;
-        $this->count = $this->variant->count($this);
+        $this->count = $this->variant->count($this->table, $ending, $by, $this->tiles);
 
         if ($this->count['tied']) {
             $this->ending = RoomHandEnding::Tied;

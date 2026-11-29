@@ -303,6 +303,9 @@ it('reads the room levels', function (): void {
             [RoomMechanic::Domino101, 1],
             [RoomMechanic::Domino101, 2],
             [RoomMechanic::Domino101, 3],
+            [RoomMechanic::Domino365, 1],
+            [RoomMechanic::Domino365, 2],
+            [RoomMechanic::Domino365, 3],
         ])
         ->and($orders[0]->kinds)->toBe([RoomItemKind::Digit])
         ->and($orders[3]->kinds)->toBe([RoomItemKind::Digit, RoomItemKind::Letter, RoomItemKind::Shape])
@@ -398,7 +401,7 @@ it('reads the room levels', function (): void {
     // A fixture root reads its own.
     $fixture = new ContentRepository(ContentFixture::make());
 
-    expect(array_map(static fn (RoomLevelData $level): ?int => $level->length?->max, $fixture->roomLevels()))->toBe([3, 4, 8, 12, ...array_fill(0, 26, null)])
+    expect(array_map(static fn (RoomLevelData $level): ?int => $level->length?->max, $fixture->roomLevels()))->toBe([3, 4, 8, 12, ...array_fill(0, 29, null)])
         ->and($fixture->roomLevel(RoomMechanic::NextInSequence, 4)->terms)->toBe(7)
         ->and($fixture->roomLevel(RoomMechanic::OddOneOut, 2)->source)->toBe(RoomSource::Numbers)
         ->and($fixture->roomLevel(RoomMechanic::Spelling, 2)->wordLength?->min)->toBe(5)

@@ -24,6 +24,7 @@ import type {
     RoomRound,
     RoomState,
 } from '@/rooms/contract';
+import { domino101 } from '@/components/rooms/domino/variant';
 
 /*
  * A room game's views by its kind (docs/frontend.md rule 15 "Board games",
@@ -68,8 +69,10 @@ export function liveGame(state: RoomState | null): LiveGame | null {
         return { kind: 'board', state, game, match: state.match };
     }
 
-    if (game.kind === 'domino' && state.domino !== null) {
-        return { kind: 'domino', state, game, domino: state.domino };
+    const domino = domino101(state);
+
+    if (game.kind === 'domino' && domino !== null) {
+        return { kind: 'domino', state, game, domino };
     }
 
     return null;
@@ -264,11 +267,13 @@ export function GameEnd({
     motion: RoomMotion;
     big?: boolean;
 }) {
-    if (game.kind === 'domino' && state.domino?.phase === 'over') {
+    const domino = domino101(state);
+
+    if (game.kind === 'domino' && domino?.phase === 'over') {
         return createElement(DominoEnd, {
             state,
             game,
-            domino: state.domino,
+            domino,
             placeLabels,
             motion,
             big,

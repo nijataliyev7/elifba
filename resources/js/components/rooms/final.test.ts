@@ -14,6 +14,7 @@ import dominoStopped from '../../../../tests/Fixtures/rooms/state.domino.stopped
 import over from '../../../../tests/Fixtures/rooms/state.match.over.json';
 import raceOver from '../../../../tests/Fixtures/rooms/state.over.json';
 import { standingGroups } from './standing-groups';
+import { domino101 } from '@/components/rooms/domino/variant';
 
 /*
  * The final of a room game (docs/frontend.md rule 15 "The final", ADR
@@ -297,7 +298,7 @@ describe('a domino game’s final (ADR 038 decision 50)', () => {
         expect(finalSpent(RoomState.parse(dominoStopped))).toEqual([]);
 
         const state = RoomState.parse(dominoOver);
-        const game = state.domino;
+        const game = domino101(state);
 
         if (game === null || game.phase !== 'over') {
             throw new Error('over has a result');

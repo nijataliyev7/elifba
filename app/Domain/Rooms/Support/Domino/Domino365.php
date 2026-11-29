@@ -5,6 +5,7 @@ namespace App\Domain\Rooms\Support\Domino;
 use App\Domain\Rooms\Enums\RoomHandEnding;
 use App\Domain\Rooms\Enums\RoomOpenerWhy;
 use App\Domain\Rooms\Enums\RoomTable;
+use InvalidArgumentException;
 use LogicException;
 
 /**
@@ -201,7 +202,7 @@ final class Domino365 implements DominoVariant
      * ADR 039 reading 14: the boneyard is never closed — a seat without a
      * play draws though only a double, or nothing, could still fit (T16).
      */
-    public function closed(DominoHand $hand): bool
+    public function closed(RoomTable $table, array $line, ?int $phone, array $arms): bool
     {
         return false;
     }
@@ -210,15 +211,11 @@ final class Domino365 implements DominoVariant
      * T6, as R5: at `pairs`, when neither opponent of the seat that played
      * the hand's first tile holds a tile with one of its numbers, the hand
      * is void — its first tile's play stands and nothing of it is counted
-     * (reading 5).
+     * (reading 5; decision 33: a tile, not a play).
      */
-    public function void(DominoHand $hand): bool
+    public function void(RoomTable $table, int $opener, DominoTile $first, array $tiles): bool
     {
-        if (count($hand->line) !== 1 || $hand->first === null) {
-            return false;
-        }
-
-        return Domino101::unanswered($hand->table, $hand->opener, $hand->line[$hand->first]['tile'], $hand->tiles);
+        return Domino101::unanswered($table, $opener, $first, $tiles);
     }
 
     /** T8: the first double closed on both its sides is the telephone. */
@@ -235,17 +232,21 @@ final class Domino365 implements DominoVariant
      * double has a mark of its own, and so has an empty arm beside a plain
      * end of the telephone's number.
      */
-    public function mark(DominoHand $hand, string $end): int|string
+    public function marks(array $line, ?int $phone, array $arms): array
     {
-        $tile = DominoRules::atEnd($hand->line, $hand->phone, $hand->arms, $end);
-        $number = $hand->ends()[$end] ?? -1;
+        $marks = [];
 
-        return match (true) {
-            $tile === null => 'arm',
-            count($hand->line) === 1 && $tile->isDouble() => 'one',
-            $tile->isDouble() => "double {$number}",
-            default => $number,
-        };
+        foreach (DominoRules::ends($line, $phone, $arms) as $end => $number) {
+            $tile = DominoRules::atEnd($line, $phone, $arms, $end);
+            $marks[$end] = match (true) {
+                $tile === null => 'arm',
+                count($line) === 1 && $tile->isDouble() => 'one',
+                $tile->isDouble() => "double {$number}",
+                default => $number,
+            };
+        }
+
+        return $marks;
     }
 
     /**
@@ -264,29 +265,35 @@ final class Domino365 implements DominoVariant
      * the doubles fall freely, and a double never shuts one). Nothing is
      * refused for tiles the seat cannot see (reading 11).
      */
-    public function allows(DominoHand $hand, array $held, DominoTile $tile, string $end): true|string
+    public function allows(array $line, ?int $phone, array $arms, int $held, DominoTile $tile, string $end): true|string
     {
-        if (count($held) <= 1) {
+        if ($held <= 1) {
             return true;
         }
 
-        $after = DominoRules::lay($hand->line, $hand->phone, $hand->arms, $tile, $end, true);
         $five = DominoTile::of('5-5');
-        $at = DominoRules::atEnd($hand->line, $hand->phone, $hand->arms, $end);
+        $after = null;
 
-        if ($at === $five) {
-            $phoned = $hand->phone === null && $after['phone'] !== null && $after['line'][$after['phone']]['tile'] === $five;
+        if (DominoRules::atEnd($line, $phone, $arms, $end) === $five) {
+            $after = DominoRules::lay($line, $phone, $arms, $tile, $end, true);
+            $phoned = $phone === null && $after['phone'] !== null && $after['line'][$after['phone']]['tile'] === $five;
 
-            foreach ($hand->ends() as $other => $number) {
-                if (! $phoned && $number === 5 && DominoRules::atEnd($hand->line, $hand->phone, $hand->arms, $other) !== $five) {
+            foreach (DominoRules::ends($line, $phone, $arms) as $other => $number) {
+                if (! $phoned && $number === 5 && DominoRules::atEnd($line, $phone, $arms, $other) !== $five) {
                     return self::FIVE;
                 }
             }
         }
 
-        if (! $tile->isDouble()
-            && ! self::shut($hand->line, $hand->phone, $hand->arms)
-            && self::shut($after['line'], $after['phone'], $after['arms'])
+        if ($tile->isDouble()) {
+            return true;
+        }
+
+        // The table shut after the play is asked first: it seldom is, and then nothing else need be.
+        $after ??= DominoRules::lay($line, $phone, $arms, $tile, $end, true);
+
+        if (self::shut($after['line'], $after['phone'], $after['arms'])
+            && ! self::shut($line, $phone, $arms)
             && ! self::scores(DominoRules::sum($after['line'], $after['phone'], $after['arms']))) {
             return self::CLOSING;
         }
@@ -305,13 +312,13 @@ final class Domino365 implements DominoVariant
      * the order of the list itself (decision 10 says only that every set
      * is listed); this is the judge's.
      */
-    public function together(DominoHand $hand): array
+    public function together(array $line, ?int $phone, array $arms, array $legal): array
     {
-        if ($hand->turn === null || $hand->line === []) {
+        if ($line === []) {
             return [];
         }
 
-        $doubles = array_values(array_filter($hand->legal(), static fn (array $play): bool => $play['tile']->isDouble()));
+        $doubles = array_values(array_filter($legal, static fn (array $play): bool => $play['tile']->isDouble()));
 
         if (count($doubles) < 2) {
             return [];
@@ -322,13 +329,13 @@ final class Domino365 implements DominoVariant
 
         foreach (self::choices($doubles) as $choice) {
             usort($choice, static fn (array $a, array $b): int => $order[$a['end']] <=> $order[$b['end']]);
-            $line = ['line' => $hand->line, 'phone' => $hand->phone, 'arms' => $hand->arms];
+            $after = ['line' => $line, 'phone' => $phone, 'arms' => $arms];
 
             foreach ($choice as ['tile' => $tile, 'end' => $end]) {
-                $line = DominoRules::lay($line['line'], $line['phone'], $line['arms'], $tile, $end, true);
+                $after = DominoRules::lay($after['line'], $after['phone'], $after['arms'], $tile, $end, true);
             }
 
-            if (self::scores(DominoRules::sum($line['line'], $line['phone'], $line['arms']))) {
+            if (self::scores(DominoRules::sum($after['line'], $after['phone'], $after['arms']))) {
                 $plays[] = $choice;
             }
         }
@@ -348,23 +355,22 @@ final class Domino365 implements DominoVariant
      * nothing (reading 5). A play of exactly 35 wins the game at once
      * (T26).
      */
-    public function points(DominoHand $hand): array
+    public function points(array $line, ?int $phone, array $arms, int $hand, bool $void): array
     {
-        // ADR 039 reading 10 has the doubles that fall on a shut table «score
-        // nothing»; T10 scores every play whose sum is a multiple of five
-        // above zero, and a `5-5` or a `0-0` there can make one. T10 is the
-        // rule (decision 12: the text of decisions 4–5 decides): the sum decides.
-        if ($hand->ending === RoomHandEnding::Void) {
+        // Decision 29: the doubles that fall on a shut table score what T10
+        // gives — the sum decides, a `5-5` or a `0-0` there can make one.
+        if ($void) {
             return ['points' => 0, 'lined' => false, 'wins' => false];
         }
 
-        if (count($hand->line) === 1) {
-            return $hand->number > 1 && $hand->line[0]['tile'] === DominoTile::of('5-5')
+        if (count($line) === 1) {
+            return $hand > 1 && $line[0]['tile'] === DominoTile::of('5-5')
                 ? ['points' => self::OPENING, 'lined' => true, 'wins' => false]
                 : ['points' => 0, 'lined' => false, 'wins' => false];
         }
 
-        $points = self::scores($hand->sum()) ? $hand->sum() : 0;
+        $sum = DominoRules::sum($line, $phone, $arms);
+        $points = self::scores($sum) ? $sum : 0;
 
         return ['points' => $points, 'lined' => false, 'wins' => $points === self::KNOCKOUT];
     }
@@ -391,10 +397,9 @@ final class Domino365 implements DominoVariant
      * counts compared exact. A void hand counts nothing: its tiles and
      * counts stand as facts (reading 5).
      */
-    public function count(DominoHand $hand): array
+    public function count(RoomTable $table, ?RoomHandEnding $ending, ?int $by, array $tiles): array
     {
-        $table = $hand->table;
-        $left = array_map($this->pips(...), $hand->tiles);
+        $left = array_map($this->pips(...), $tiles);
         $counts = array_map(
             static fn (int $side): int => array_sum(array_map(static fn (int $seat): int => $left[$seat], $table->seatsOf($side))),
             range(0, $table->sides() - 1),
@@ -402,9 +407,9 @@ final class Domino365 implements DominoVariant
 
         $nobody = ['winner' => null, 'tied' => false, 'left' => $left, 'counts' => $counts, 'gain' => 0, 'bank' => 0];
 
-        switch ($hand->ending) {
+        switch ($ending) {
             case RoomHandEnding::Finished:
-                $winner = $table->sideOf($hand->by ?? throw new LogicException('A finished hand has a finisher.'));
+                $winner = $table->sideOf($by ?? throw new LogicException('A finished hand has a finisher.'));
 
                 return [...$nobody, 'winner' => $winner, 'gain' => self::rounded(array_sum($counts) - $counts[$winner])];
             case RoomHandEnding::Blocked:
@@ -425,6 +430,54 @@ final class Domino365 implements DominoVariant
     public function ledger(int $sides): DominoTally
     {
         return DominoTally::start($sides, self::TARGET, self::LINE, self::KNOCKOUT, self::DOUBLE);
+    }
+
+    /**
+     * T3: under `three_two` nothing — no other seat can hold the tile that
+     * lies; under `lowest_double` nobody was dealt `3-2` nor a lower
+     * double of `1-1` … `6-6`; under `blank_double` neither `3-2` nor any
+     * of them; under `lowest_tile` none of those, nor `0-0`, nor a lower
+     * tile (reading 1). A later hand's opener opens by right: nothing.
+     */
+    public function undealt(RoomOpenerWhy $why, DominoTile $first): array
+    {
+        $threeTwo = DominoTile::of('3-2');
+
+        return array_values(array_filter(DominoTile::all(), static fn (DominoTile $tile): bool => match ($why) {
+            RoomOpenerWhy::LowestDouble => $tile === $threeTwo || ($tile->isDouble() && $tile->high > 0 && $tile->high < $first->high),
+            RoomOpenerWhy::BlankDouble => $tile === $threeTwo || ($tile->isDouble() && $tile->high > 0),
+            RoomOpenerWhy::LowestTile => $tile === $threeTwo || $tile->isDouble() || Domino101::lower($tile, $first),
+            default => false,
+        }));
+    }
+
+    /**
+     * Decision 44: what the account would write — resumed from the view's
+     * balances and pot —: every play's points whole, a `5-5` opening
+     * through the 300 line (T23, T24), then a won hand's bonus and the pot
+     * through it, a tied hand's pips to the pot (T20–T22, T25); nothing
+     * more for a knockout or the game's end. By side, what was written.
+     */
+    public function weigh(array $sides, int $bank, array $plays, ?RoomHandEnding $ending, ?array $count): array
+    {
+        $balances = array_map(static fn (array $side): int => is_int($side['balance'] ?? null) ? $side['balance'] : throw new InvalidArgumentException('A side has its balance.'), $sides);
+        $start = DominoTally::resume($balances, $bank, self::TARGET, self::LINE, self::KNOCKOUT, self::DOUBLE);
+        $tally = $start;
+
+        foreach ($plays as ['side' => $side, 'points' => $points, 'lined' => $lined]) {
+            [$tally] = $tally->scored($side, $points, $lined);
+        }
+
+        if ($ending !== null && $count !== null) {
+            $tally = $tally->after($ending, $count['winner'], $ending === RoomHandEnding::Tied ? $count['bank'] : $count['gain']);
+        }
+
+        return array_map(static fn (int $after, int $before): int => $after - $before, $tally->balances(), $balances);
+    }
+
+    public function computer(): string
+    {
+        return 'domino_365';
     }
 
     /**

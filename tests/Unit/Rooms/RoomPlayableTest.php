@@ -88,6 +88,29 @@ it('offers «101», with its turns, two to four of them from 1, each shorter tha
         ->and(app(ContentRepository::class)->roomLevel(RoomMechanic::Domino101, 2)->answerMs)->toBe(0);
 });
 
+it('builds «Telefon 365» and offers it only while it is offered, with its turns, each shorter than the one before', function (): void {
+    // Y10 builds it, Y10P draws and lists it (ADR 039 decisions 17, 40–41): until then no instance offers it.
+    expect(RoomMechanic::Domino365->offered())->toBeFalse()
+        ->and(RoomPlayable::plays(RoomMechanic::Domino365))->toBeFalse()
+        ->and(playableOf(RoomGameKind::Domino))->toBe([RoomMechanic::Domino101])
+        ->and(array_values(array_filter(RoomMechanic::cases(), static fn (RoomMechanic $mechanic): bool => ! $mechanic->offered())))->toBe([RoomMechanic::Domino365]);
+
+    $turns = array_map(static fn (int $difficulty): ?int => app(ContentRepository::class)->roomLevel(RoomMechanic::Domino365, $difficulty)->turnMs, playableDifficulties(RoomMechanic::Domino365));
+
+    // 60, 30 and 15 seconds, as «101»'s (decision 17); no clock, no rounds, and a new room takes 2.
+    expect(playableDifficulties(RoomMechanic::Domino365))->toBe([1, 2, 3])
+        ->and($turns)->toBe([60_000, 30_000, 15_000])
+        ->and(app(ContentRepository::class)->roomLevel(RoomMechanic::Domino365, 2)->clockMs)->toBeNull()
+        ->and(RoomMechanic::Domino365->family())->toBe(RoomMechanic::Domino101->family())
+        ->and(RoomMechanic::Domino365->kind())->toBe(RoomGameKind::Domino)
+        ->and(Config::integer('elifba.rooms.defaults.difficulty'))->toBe(2);
+
+    Config::set('elifba.rooms.domino.offered_365', true);
+
+    expect(RoomPlayable::plays(RoomMechanic::Domino365))->toBeTrue()
+        ->and(playableOf(RoomGameKind::Domino))->toBe([RoomMechanic::Domino101, RoomMechanic::Domino365]);
+});
+
 it('has a builder for every race, and none for a board game or a domino game', function (): void {
     foreach (RoomMechanic::cases() as $mechanic) {
         if ($mechanic->kind() === RoomGameKind::Race) {

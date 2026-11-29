@@ -2,7 +2,6 @@
 
 namespace App\Domain\Rooms\Support\Domino;
 
-use App\Domain\Rooms\Enums\RoomOpenerWhy;
 use App\Domain\Rooms\Enums\RoomTable;
 use LogicException;
 use Random\Randomizer;
@@ -15,19 +14,25 @@ use Random\Randomizer;
  * counts and the hand's plays, draws and passes by seat — so a guess can
  * hold nothing the seat could not know.
  *
- * What the view tells of the tiles another seat held:
+ * The game's rules are the view's (`DominoView::$rules`, ADR 039
+ * decisions 42–43): the line is laid with its telephone and arms, a draw
+ * takes the rules' size and keeps their reserve, and every question below
+ * is asked of them. What the view tells of the tiles another seat held:
  *
- * - a seat that passed held no tile with a number open at either end
- *   (R14); a seat that drew held none before it drew (R12), nor after each
- *   of its draws but the last — and after the last it held one, the tile
- *   it played next, or none when it passed;
+ * - a seat that passed held no play the rules allow (R14; ADR 039 reading
+ *   13); a seat that drew held none before it drew (R12, T16), nor after
+ *   each of its draws but the last — and after the last it held one, the
+ *   tile it played next, or none when it passed. In «101» that is no tile
+ *   with a number open at an end; in «Telefon 365» a tile that fits an end
+ *   and may not go there (T13, T14) may have been held, so where the line
+ *   bars one the seat is void of the tiles it could have played, not of
+ *   their numbers;
  * - a tile a seat played was in its hand from when it was dealt or drawn
  *   until it played it, and so had none of the numbers it was void of in
  *   between;
- * - R6: no seat was dealt a double lower than the one the hand opened
- *   with; R7: no seat was dealt a double of `1-1` … `6-6`, nor a tile
- *   lower than the one it opened with;
- * - R5: at `pairs`, an opponent of the seat that played the first tile
+ * - the tiles no seat was dealt by what the hand opened with
+ *   (`DominoVariant::undealt()`: R6 and R7; T3);
+ * - R5, T6: at `pairs`, an opponent of the seat that played the first tile
  *   held a tile that fits it, or the hand would be void.
  *
  * R4 — a deal some seat holds five doubles or five of a number in is dealt
@@ -46,7 +51,8 @@ use Random\Randomizer;
  * the boneyard in the order drawn —, from which the judge playing the same
  * plays shows the seat exactly what it saw (the engine's test holds it).
  *
- * @phpstan-type Place array{seat: int, at: int, avoid: int, dealt: bool}
+ * @phpstan-type Place array{seat: int, at: int, avoid: int, forbid: int, dealt: bool}
+ * @phpstan-type Voided array{at: int, numbers: int, tiles: int}
  * @phpstan-type Deal array{hands: list<list<DominoTile>>, boneyard: list<DominoTile>, dealt: list<list<DominoTile>>, stock: list<DominoTile>}
  */
 final class DominoUnseen
@@ -62,7 +68,7 @@ final class DominoUnseen
 
     /**
      * @param  list<DominoTile>  $tiles  the tiles the seat has not seen, in the order of `DominoTile::all()`
-     * @param  list<Place>  $places  every place in another seat's hand now that an unseen tile fills, the most bound first
+     * @param  list<Place>  $places  every place in another seat's hand now that an unseen tile fills, the most bound first — `avoid` the numbers it has none of, `forbid` the tiles it is none of
      * @param  array<string, true>  $barred  the tiles no seat was dealt (R6, R7)
      * @param  array<int, array<int, list<DominoTile>>>  $known  by seat, then by an acquisition's time, the tiles known to have come in it
      * @param  list<list<DominoTile>>  $held  every seat's tiles now: the seat's own, the others' empty
@@ -84,15 +90,19 @@ final class DominoUnseen
     public static function of(DominoView $view): self
     {
         $table = $view->table;
+        $rules = $view->rules;
         $seats = $table->seats();
 
         /** @var list<list<array{at: int, size: int}>> $acquired */
         $acquired = array_fill(0, $seats, [['at' => 0, 'size' => RoomTable::HAND]]);
-        /** @var list<list<array{at: int, numbers: int}>> $voids */
+        /** @var list<list<Voided>> $voids */
         $voids = array_fill(0, $seats, []);
         /** @var list<list<array{at: int, tile: DominoTile}>> $known */
         $known = array_fill(0, $seats, []);
+        $held = array_fill(0, $seats, RoomTable::HAND);
         $line = [];
+        $phone = null;
+        $arms = [];
         $stock = $table->boneyard();
         $first = null;
         $opener = null;
@@ -103,30 +113,31 @@ final class DominoUnseen
 
             if ($event['kind'] === 'play' && $event['tile'] !== null) {
                 $known[$seat][] = ['at' => $at, 'tile' => $event['tile']];
+                $held[$seat]--;
 
                 if ($line === []) {
                     $first = $event['tile'];
                     $opener = $seat;
                 }
 
-                $line = DominoRules::place($line, $event['tile'], $event['end']);
+                ['line' => $line, 'phone' => $phone, 'arms' => $arms] = DominoRules::lay($line, $phone, $arms, $event['tile'], $event['end'], $rules->arms());
             } elseif ($event['kind'] === 'pass') {
-                $voids[$seat][] = ['at' => $at, 'numbers' => self::numbers(DominoRules::ends($line))];
+                $voids[$seat][] = ['at' => $at, ...self::void($rules, $line, $phone, $arms, $held[$seat])];
             } elseif ($event['kind'] === 'draw') {
-                // R12: void before the draw and after each pair but the last.
-                $numbers = self::numbers(DominoRules::ends($line));
-                $voids[$seat][] = ['at' => $at, 'numbers' => $numbers];
+                // R12, T16: void before the draw and after each step but the last.
+                $voids[$seat][] = ['at' => $at, ...self::void($rules, $line, $phone, $arms, $held[$seat])];
                 $left = $event['count'];
 
                 for ($step = 1; $left > 0; $step++) {
-                    $size = min(Domino101::DRAW, $stock - Domino101::RESERVE, $left);
+                    $size = min($rules->drawSize(), $stock - $rules->reserve(), $left);
                     $size = $size > 0 ? $size : $left;
                     $acquired[$seat][] = ['at' => $at + 2 * $step - 1, 'size' => $size];
                     $stock -= $size;
                     $left -= $size;
+                    $held[$seat] += $size;
 
                     if ($left > 0) {
-                        $voids[$seat][] = ['at' => $at + 2 * $step, 'numbers' => $numbers];
+                        $voids[$seat][] = ['at' => $at + 2 * $step, ...self::void($rules, $line, $phone, $arms, $held[$seat])];
                     }
                 }
             }
@@ -140,7 +151,15 @@ final class DominoUnseen
             $known[$view->seat][] = ['at' => self::NOW, 'tile' => $tile];
         }
 
-        $barred = self::barred($view, $first ?? self::opening($view));
+        $opening = $first ?? self::opening($view);
+        $barred = [];
+
+        if ($opening !== null && $view->why !== null) {
+            foreach ($rules->undealt($view->why, $opening) as $tile) {
+                $barred[$tile->name()] = true;
+            }
+        }
+
         $places = [];
         $byTime = [];
 
@@ -158,7 +177,7 @@ final class DominoUnseen
 
         $seen = [];
 
-        foreach ([...$view->tiles, ...array_column($view->line, 'tile')] as $tile) {
+        foreach ([...$view->tiles, ...array_column($view->line, 'tile'), ...array_column(array_merge([], ...array_values($view->arms)), 'tile')] as $tile) {
             $seen[$tile->name()] = true;
         }
 
@@ -300,6 +319,7 @@ final class DominoUnseen
     private function fits(array $place, DominoTile $tile): bool
     {
         return (self::numbers([$tile->high, $tile->low]) & $place['avoid']) === 0
+            && (self::bit($tile) & $place['forbid']) === 0
             && ! ($place['dealt'] && isset($this->barred[$tile->name()]));
     }
 
@@ -341,23 +361,25 @@ final class DominoUnseen
      * left without one when a way exists.
      *
      * @param  list<array{at: int, size: int}>  $acquired
-     * @param  list<array{at: int, numbers: int}>  $voids
+     * @param  list<Voided>  $voids
      * @param  list<array{at: int, tile: DominoTile}>  $known
      * @param  array<string, true>  $barred
-     * @return array{0: list<array{at: int, avoid: int, dealt: bool}>, 1: array<int, list<DominoTile>>}
+     * @return array{0: list<array{at: int, avoid: int, forbid: int, dealt: bool}>, 1: array<int, list<DominoTile>>}
      */
     private static function assign(array $acquired, array $voids, array $known, array $barred): array
     {
-        $avoid = static function (int $from, int $until) use ($voids): int {
+        $avoid = static function (int $from, int $until) use ($voids): array {
             $numbers = 0;
+            $tiles = 0;
 
             foreach ($voids as $void) {
                 if ($void['at'] > $from && $void['at'] < $until) {
                     $numbers |= $void['numbers'];
+                    $tiles |= $void['tiles'];
                 }
             }
 
-            return $numbers;
+            return [$numbers, $tiles];
         };
 
         $latest = [];
@@ -383,8 +405,10 @@ final class DominoUnseen
             $byTime[$acquisition['at']] = array_map(static fn (int $index): DominoTile => $known[$index]['tile'], $taken);
             $left = array_values(array_diff($left, $taken));
 
+            [$numbers, $tiles] = $avoid($acquisition['at'], self::NOW);
+
             for ($place = count($taken); $place < $acquisition['size']; $place++) {
-                $free[] = ['at' => $acquisition['at'], 'avoid' => $avoid($acquisition['at'], self::NOW), 'dealt' => $slot === 0];
+                $free[] = ['at' => $acquisition['at'], 'avoid' => $numbers, 'forbid' => $tiles, 'dealt' => $slot === 0];
             }
         }
 
@@ -416,46 +440,54 @@ final class DominoUnseen
     /**
      * Whether a tile can have come in an acquisition at `$from` and stayed
      * until `$until`: it has none of the numbers the seat was void of in
-     * between, and was not barred from the deal.
+     * between, is none of the tiles it was void of, and was not kept from
+     * the deal.
      *
-     * @param  callable(int, int): int  $avoid
+     * @param  callable(int, int): array{0: int, 1: int}  $avoid
      * @param  array<string, true>  $barred
      */
     private static function may(int $from, int $until, DominoTile $tile, callable $avoid, array $barred): bool
     {
-        return $from < $until
-            && (self::numbers([$tile->high, $tile->low]) & $avoid($from, $until)) === 0
-            && ! ($from === 0 && isset($barred[$tile->name()]));
+        if ($from >= $until || ($from === 0 && isset($barred[$tile->name()]))) {
+            return false;
+        }
+
+        [$numbers, $tiles] = $avoid($from, $until);
+
+        return (self::numbers([$tile->high, $tile->low]) & $numbers) === 0 && (self::bit($tile) & $tiles) === 0;
     }
 
     /**
-     * The tiles no seat was dealt, by what the hand opened with: under R6
-     * every lower double, under R7 every double of `1-1` … `6-6` and every
-     * lower tile; under R8 nothing.
+     * What a seat holding `$held` tiles was void of when it drew or passed
+     * on this line — it held no play the rules allow (R11, R14; ADR 039
+     * reading 13): the numbers open at the ends when every tile that fits
+     * one may go there, as always in «101»; otherwise each tile it could
+     * have played.
      *
-     * @return array<string, true>
+     * @param  list<array{tile: DominoTile, left: int, right: int}>  $line
+     * @param  array<string, list<array{tile: DominoTile, near: int, far: int}>>  $arms
+     * @return array{numbers: int, tiles: int}
      */
-    private static function barred(DominoView $view, ?DominoTile $first): array
+    private static function void(DominoVariant $rules, array $line, ?int $phone, array $arms, int $held): array
     {
-        $barred = [];
+        $ends = DominoRules::ends($line, $phone, $arms);
+        // Every end by its own name: two that show one number may be refused apart (T13).
+        $each = array_combine(array_keys($ends), array_keys($ends));
+        $playable = 0;
+        $barred = false;
 
-        if ($first === null) {
-            return $barred;
-        }
+        foreach (DominoTile::all() as $tile) {
+            $fits = DominoRules::endsFor($tile, $ends, $each);
+            $allowed = array_filter($fits, static fn (string $end): bool => $rules->allows($line, $phone, $arms, $held, $tile, $end) === true);
 
-        foreach (DominoTile::all() as $name => $tile) {
-            $lower = match ($view->why) {
-                RoomOpenerWhy::LowestDouble => $tile->isDouble() && $tile->high > 0 && $tile->high < $first->high,
-                RoomOpenerWhy::LowestTile => ($tile->isDouble() && $tile->high > 0) || Domino101::lower($tile, $first),
-                default => false,
-            };
-
-            if ($lower) {
-                $barred[$name] = true;
+            if ($allowed !== []) {
+                $playable |= self::bit($tile);
+            } elseif ($fits !== []) {
+                $barred = true;
             }
         }
 
-        return $barred;
+        return $barred ? ['numbers' => 0, 'tiles' => $playable] : ['numbers' => self::numbers($ends), 'tiles' => 0];
     }
 
     /** The tile the seat must open with when the hand's first tile is its to play under R6 or R7. */
@@ -465,15 +497,25 @@ final class DominoUnseen
     }
 
     /**
-     * How bound a place is: the numbers it avoids, and one more when it was
-     * dealt under R6 or R7.
+     * How bound a place is: the numbers it avoids, the tiles it is none
+     * of, and one more when it was dealt while some tile was kept from the
+     * deal.
      *
-     * @param  array{at: int, avoid: int, dealt: bool}  $place
+     * @param  array{at: int, avoid: int, forbid: int, dealt: bool}  $place
      * @param  array<string, true>  $barred
      */
     private static function bound(array $place, array $barred): int
     {
-        return substr_count(decbin($place['avoid']), '1') + ($place['dealt'] && $barred !== [] ? 1 : 0);
+        return substr_count(decbin($place['avoid']), '1') + substr_count(decbin($place['forbid']), '1') + ($place['dealt'] && $barred !== [] ? 1 : 0);
+    }
+
+    /** A tile as a bit, by its place in the tiles' one order (`DominoTile::all()`). */
+    private static function bit(DominoTile $tile): int
+    {
+        static $index = null;
+        $index ??= array_flip(array_keys(DominoTile::all()));
+
+        return 1 << $index[$tile->name()];
     }
 
     /**

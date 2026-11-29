@@ -327,7 +327,8 @@ it('holds the study\'s 25 results and every line of the account in the oracle\'s
         }
     }
 
-    $kinds = array_map(static fn (RoomLedgerLine $line): string => $line->value, RoomLedgerLine::cases());
+    // `capped` is «Telefon 365»'s line, which «101» never writes (ADR 039 decision 35).
+    $kinds = array_map(static fn (RoomLedgerLine $line): string => $line->value, array_values(array_filter(RoomLedgerLine::cases(), static fn (RoomLedgerLine $line): bool => $line !== RoomLedgerLine::Capped)));
 
     sort($kinds);
     ksort($lines);

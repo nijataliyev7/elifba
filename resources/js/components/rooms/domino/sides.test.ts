@@ -9,6 +9,7 @@ import {
     sidePlayers,
     viewerSide,
 } from './sides';
+import { domino101 } from '@/components/rooms/domino/variant';
 
 /*
  * A domino game's sides on a page (docs/frontend.md rule 15 "Domino" →
@@ -22,11 +23,12 @@ const fixtures = import.meta.glob<unknown>(
 );
 
 function domino(name: string): RoomDomino {
-    const found = RoomState.parse(
+    const parsed = RoomState.parse(
         fixtures[
             `../../../../../tests/Fixtures/rooms/state.domino.${name}.json`
         ],
-    ).domino;
+    );
+    const found = domino101(parsed);
 
     if (found === null) {
         throw new Error(`${name} has no domino`);

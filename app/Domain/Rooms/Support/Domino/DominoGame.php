@@ -323,9 +323,10 @@ final class DominoGame
 
     /**
      * What one seat has seen of the hand open or last (decision 54): its
-     * own tiles, the line, every seat's count of tiles and the boneyard's,
-     * every play, give, draw and pass by seat, the account — and no tile it
-     * has not seen.
+     * own tiles, the line with its telephone and arms, every seat's count
+     * of tiles and the boneyard's, every play, give, draw and pass by seat,
+     * its own plays in its turn, the account and the game's rules — and no
+     * tile it has not seen.
      */
     public function view(int $seat): DominoView
     {
@@ -354,6 +355,11 @@ final class DominoGame
             legal: $turn === $seat ? $this->legal() : [],
             sides: $this->ledger->sides,
             bank: $this->ledger->bank,
+            phone: $hand?->phone,
+            arms: $hand === null ? [] : $hand->arms,
+            sum: $hand === null ? 0 : $hand->sum(),
+            together: $turn === $seat ? $this->together() : [],
+            rules: $this->variant,
         );
     }
 

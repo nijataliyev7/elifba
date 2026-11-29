@@ -338,7 +338,7 @@ it('asks for a game\'s kind in one place on the server', function (): void {
         }
 
         if (! str_starts_with($file, 'app/Domain/Rooms/Support/Drivers/')
-            && preg_match('/[=!]==\s*RoomMechanic::(Draughts|Domino101)|RoomMechanic::(Draughts|Domino101)\s*([=!]==|=>)|instanceof\s+(RaceDriver|BoardDriver|DominoDriver)|\b(RaceDriver|BoardDriver|DominoDriver)::class/', $code) === 1) {
+            && preg_match('/[=!]==\s*RoomMechanic::(Draughts|Domino101|Domino365)|RoomMechanic::(Draughts|Domino101|Domino365)\s*([=!]==|=>)|instanceof\s+(RaceDriver|BoardDriver|DominoDriver)|\b(RaceDriver|BoardDriver|DominoDriver)::class/', $code) === 1) {
             $compares[] = $file;
         }
     }
@@ -355,19 +355,21 @@ it('asks for a game\'s kind in one place on the server', function (): void {
 });
 
 it('asks which rules a domino game plays by in one place, its driver', function (): void {
-    // ADR 038 decision 2: `DominoDriver::variantOf()` gives the game's `DominoVariant`;
-    // nothing else in Rooms but the rules themselves names «101»'s.
+    // ADR 038 decision 2, ADR 039 decision 46: `DominoDriver::variantOf()` gives the game's
+    // `DominoVariant` and `shapeOf()` its state's shape; nothing else in Rooms but the rules
+    // themselves names «101»'s or «Telefon 365»'s, nor either shape's class by the mechanic.
     $names = [];
 
     foreach (phpFilesUnder(app_path('Domain/Rooms')) as $path) {
         $file = str_replace(base_path().'/', '', $path);
 
-        if (! str_starts_with($file, 'app/Domain/Rooms/Support/Domino/') && preg_match('/(?<!::)\bDomino101\b/', (string) file_get_contents($path)) === 1) {
+        if (! str_starts_with($file, 'app/Domain/Rooms/Support/Domino/') && preg_match('/(?<!::)\bDomino(101|365)\b/', (string) file_get_contents($path)) === 1) {
             $names[] = $file;
         }
     }
 
-    expect($names)->toBe(['app/Domain/Rooms/Support/Drivers/DominoDriver.php']);
+    expect($names)->toBe(['app/Domain/Rooms/Support/Drivers/DominoDriver.php'])
+        ->and((string) file_get_contents(app_path('Domain/Rooms/Data/RoomStateData.php')))->toContain('DominoDriver::shapeOf(')->toContain('DominoDriver::dominoFromArray(');
 });
 
 it('sells a letter by the round\'s question, never by the mechanic\'s name', function (): void {
@@ -398,7 +400,7 @@ const PAGE_KIND_PATTERN = '/\bkind\s*[!=]==?\s*[\'"`](race|board|domino)[\'"`]|[
     .'|\bcase\s+[\'"`](race|board|domino)[\'"`]\s*:|\bkind:\s*[\'"`](race|board|domino)[\'"`]|\bkindOf\(|\bRoom(Race|Board|Domino)Mechanic\.(safeParse|parse|options|enum|Enum|extract|exclude)\b'
     .'|\bstate\??\.(match|domino)\b|(?<![\w$])(?<!rooms\.)match\??\.(phase|ply|sides|position|legal|offer|can_offer|result|last|moves|turn|since_ms|flag_ms|starts_ms)\b'
     .'|(?<![\w$])(?<!rooms\.)domino\??\.(phase|ply|sides|seats|hand|turn|since_ms|flag_ms|starts_ms|line|first|ends|boneyard|last|mine|sheet|result|bank)\b'
-    .'|[\'"`](draughts|domino_101)[\'"`]/';
+    .'|[\'"`](draughts|domino_101|domino_365)[\'"`]/';
 
 /**
  * The page files under `$js` that look at a game's kind (`PAGE_KIND_PATTERN`):
@@ -452,6 +454,39 @@ it('asks for a game\'s kind in one place per concern on the page side', function
     ]);
 });
 
+it('asks which domino game a state holds in one function of the pages, and names neither domino mechanic elsewhere (ADR 039 decision 46)', function (): void {
+    // `dominoOf()` narrows the state's `domino` by `game.mechanic`; `domino101()` is «101»'s, the
+    // one the pages draw until Y10P. The contract names the mechanics, and a game's drawing has a
+    // case per mechanic; nothing else names either, or narrows the shape itself.
+    $js = resource_path('js');
+    $named = [];
+    $narrowed = [];
+
+    foreach (File::allFiles($js) as $file) {
+        $path = str_replace($js.'/', '', $file->getPathname());
+
+        if (! in_array($file->getExtension(), ['ts', 'tsx'], true) || str_ends_with($path, '.test.ts')) {
+            continue;
+        }
+
+        $code = (string) file_get_contents($file->getPathname());
+
+        if (preg_match('/[\'"`]domino_(101|365)[\'"`]/', $code) === 1) {
+            $named[] = $path;
+        }
+
+        if (preg_match('/[\'"`](phone|scored|sum|arms)[\'"`]\s+in\b/', $code) === 1) {
+            $narrowed[] = $path;
+        }
+    }
+
+    sort($named);
+
+    expect($named)->toBe(['components/rooms/domino/variant.ts', 'components/rooms/game-drawing.tsx', 'rooms/contract.ts'])
+        ->and($narrowed)->toBe(['components/rooms/domino/variant.ts'])
+        ->and((string) file_get_contents("{$js}/components/rooms/domino/variant.ts"))->toContain('export function dominoOf(')->toContain('game.mechanic');
+});
+
 it('sees a page look at a game\'s kind in every form it may be written, and not in a translation key', function (): void {
     foreach ([
         "if (game.kind === 'domino') {}",
@@ -465,6 +500,7 @@ it('sees a page look at a game\'s kind in every form it may be written, and not 
         "if (live.domino.phase === 'play') {}",
         'const sides = match?.sides;',
         'if (game.mechanic === `domino_101`) {}',
+        "if (game.mechanic === 'domino_365') {}",
         'if (game.mechanic === "draughts") {}',
         'const kind = kindOf(mechanic);',
     ] as $code) {
@@ -716,8 +752,9 @@ it('keeps the voice library inside the room\'s voice module', function (): void 
 it('lets the domino computer read what its seat has seen and nothing else', function (): void {
     // ADR 038 decisions 9, 54: `DominoEngine`, and the deals it guesses, name no
     // game, hand, deal, act, seed, row or framework service — only the view, the
-    // tiles, the judge's pure rules and the enums.
-    $domino = ['DominoEngine', 'DominoUnseen', 'DominoView', 'DominoTile', 'DominoRules', 'Domino101'];
+    // tiles, the judge's pure rules and the enums; and from Y10 (ADR 039 decisions
+    // 42–44) no game's rules by name: they ask the view's, a `DominoVariant`.
+    $domino = ['DominoEngine', 'DominoUnseen', 'DominoView', 'DominoTile', 'DominoRules', 'DominoVariant'];
     $enums = ['RoomComputerLevel', 'RoomHandEnding', 'RoomOpenerWhy', 'RoomTable'];
 
     foreach (['DominoEngine', 'DominoUnseen'] as $class) {

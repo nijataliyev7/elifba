@@ -7,6 +7,7 @@ use App\Domain\Rooms\Enums\RoomDominoPhase;
 use App\Domain\Rooms\Enums\RoomGamePhase;
 use App\Domain\Rooms\Enums\RoomMatchPhase;
 use App\Domain\Rooms\Enums\RoomStatus;
+use App\Domain\Rooms\Support\Drivers\DominoDriver;
 use InvalidArgumentException;
 
 /**
@@ -48,6 +49,12 @@ use InvalidArgumentException;
  * its `match`, built for its viewer (`RoomDominoData`); `domino` is over
  * exactly when its game is. Every other state has `domino: null`.
  *
+ * Version 11 (Y10, ADR 039 decision 18) has a second domino game: a game
+ * of «Telefon 365» has its `domino` in a shape of its own
+ * (`RoomDomino365Data`), a game of «101» `RoomDominoData` as version 10
+ * had it; which shape a game's is, the driver says (`DominoDriver::
+ * shapeOf()`, ADR 039 decision 46).
+ *
  * @phpstan-import-type RoomSummaryArray from RoomSummaryData
  * @phpstan-import-type RoomViewerArray from RoomViewerData
  * @phpstan-import-type RoomPlayerArray from RoomPlayerData
@@ -63,7 +70,7 @@ use InvalidArgumentException;
  */
 final readonly class RoomStateData
 {
-    public const int VERSION = 10;
+    public const int VERSION = 11;
 
     /**
      * @param  list<RoomPlayerData>  $players
@@ -82,7 +89,7 @@ final readonly class RoomStateData
         public ?RoomSetupData $setup = null,
         public ?RoomTauntsData $taunts = null,
         public ?RoomVoiceData $voice = null,
-        public ?RoomDominoData $domino = null,
+        public RoomDominoData|RoomDomino365Data|null $domino = null,
     ) {
         $live = $game?->phase === RoomGamePhase::Live;
         $board = $game?->kind() === RoomGameKind::Board;
@@ -106,6 +113,10 @@ final readonly class RoomStateData
 
         if (($game?->kind() === RoomGameKind::Domino) !== ($domino !== null)) {
             throw new InvalidArgumentException('A domino game has its domino, and nothing else has one.');
+        }
+
+        if ($game !== null && $domino !== null && ! is_a($domino, DominoDriver::shapeOf($game->mechanic))) {
+            throw new InvalidArgumentException('A domino game has the shape of the game it plays.');
         }
 
         if ($domino !== null && $live === ($domino->phase === RoomDominoPhase::Over)) {
@@ -153,20 +164,22 @@ final readonly class RoomStateData
         }
 
         /** @var RoomStateArray $data */
+        $game = $data['game'] === null ? null : RoomGameData::fromArray($data['game']);
+
         return new self(
             revision: $data['revision'],
             server_ms: $data['server_ms'],
             room: RoomSummaryData::fromArray($data['room']),
             me: RoomViewerData::fromArray($data['me']),
             players: array_map(RoomPlayerData::fromArray(...), $data['players']),
-            game: $data['game'] === null ? null : RoomGameData::fromArray($data['game']),
+            game: $game,
             round: $data['round'] === null ? null : RoomRoundData::fromArray($data['round']),
             match: $data['match'] === null ? null : RoomMatchData::fromArray($data['match']),
             ranking: array_map(RoomRankedPlayerData::fromArray(...), $data['ranking']),
             setup: $data['setup'] === null ? null : RoomSetupData::fromArray($data['setup']),
             taunts: $data['taunts'] === null ? null : RoomTauntsData::fromArray($data['taunts']),
             voice: $data['voice'] === null ? null : RoomVoiceData::fromArray($data['voice']),
-            domino: $data['domino'] === null ? null : RoomDominoData::fromArray($data['domino']),
+            domino: $data['domino'] === null ? null : DominoDriver::dominoFromArray(($game ?? throw new InvalidArgumentException('A domino game has its game.'))->mechanic, $data['domino']),
         );
     }
 

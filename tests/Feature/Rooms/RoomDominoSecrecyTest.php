@@ -11,6 +11,7 @@ use App\Domain\Rooms\Enums\RoomTable;
 use App\Domain\Rooms\Models\Room;
 use App\Domain\Rooms\Models\RoomAct;
 use App\Domain\Rooms\Models\RoomGame;
+use App\Domain\Rooms\Support\Domino\Domino365;
 use App\Domain\Rooms\Support\Domino\DominoGame;
 use App\Domain\Rooms\Support\Domino\DominoTile;
 use App\Domain\Rooms\Support\RoomClock;
@@ -41,6 +42,12 @@ use Tests\Support\Rooms;
  * tile at all in the channel or the log. A play of a tile another seat
  * holds, of a tile in the boneyard and of a tile already played get one
  * and the same refusal.
+ *
+ * From Y10 (ADR 039 decision 26's row) the same for games of «Telefon 365»:
+ * the table is the row and the telephone's arms, a seat's own part holds
+ * its plays of several doubles and its barred ends — made of the table and
+ * its own tiles alone —, the seat to move lays doubles together when it
+ * may, and a barred tile and doubles out of order get the one refusal too.
  */
 
 beforeEach(function (): void {
@@ -91,6 +98,10 @@ function secrecyAllowed(DominoGame $truth, ?int $seat): array
 
     $allowed = array_map(static fn (array $placed): string => $placed['tile']->name(), $hand->line);
 
+    foreach ($hand->arms as $arm) {
+        array_push($allowed, ...array_map(static fn (array $armed): string => $armed['tile']->name(), $arm));
+    }
+
     if ($seat !== null) {
         array_push($allowed, ...DominoTile::names($hand->tiles[$seat]));
     }
@@ -112,19 +123,28 @@ function secrecyAllowed(DominoGame $truth, ?int $seat): array
  * whether it is away. Held to the value, not to the names in it, so no
  * other seat's tile reaches a seat in an encoding a name does not show.
  *
- * @return array{seat: int, tiles: list<string>, drawn: list<string>, legal: list<array{tile: string, ends: list<string>}>|null, may_yield: bool, away: bool}
+ * In «Telefon 365» also its plays of several doubles and its barred ends,
+ * in its own turn alone (ADR 039 decision 18).
+ *
+ * @return array<string, mixed>
  */
-function secrecyMine(DominoGame $truth, int $seat): array
+function secrecyMine(DominoGame $truth, int $seat, bool $telefon = false): array
 {
     $hand = $truth->hand();
     $turn = $truth->turn() === $seat;
     $legal = $turn ? $truth->legal() : [];
+    $together = $turn ? $truth->together() : [];
+    $barred = $turn ? $truth->barred() : [];
 
     return [
         'seat' => $seat,
         'tiles' => $hand === null ? [] : DominoTile::names($hand->tiles[$seat]),
         'drawn' => $hand === null ? [] : DominoTile::names($hand->drawn[$seat] ?? []),
         'legal' => $legal === [] ? null : array_map(static fn (array $play): array => ['tile' => $play['tile']->name(), 'ends' => $play['ends']], $legal),
+        ...($telefon ? [
+            'together' => $together === [] ? null : array_map(static fn (array $play): array => array_map(static fn (array $pair): array => ['tile' => $pair['tile']->name(), 'end' => $pair['end']], $play), $together),
+            'barred' => $barred === [] ? null : array_map(static fn (array $bar): array => ['tile' => $bar['tile']->name(), 'end' => $bar['end'], 'why' => $bar['why']], $barred),
+        ] : []),
         'may_yield' => $turn && $truth->mayGive(),
         'away' => $truth->away($seat),
     ];
@@ -137,9 +157,9 @@ function secrecyMine(DominoGame $truth, int $seat): array
  * @param  list<User>  $seated  in the order of the seats
  * @return array{game: RoomGame, viewers: list<array{name: string, account: User, seat: int|null, screen: bool}>}
  */
-function secrecyGame(RoomTable $table, User $host, bool $hostSits, array $seated, User $watcher, int $seed): array
+function secrecyGame(RoomTable $table, User $host, bool $hostSits, array $seated, User $watcher, int $seed, RoomMechanic $mechanic = RoomMechanic::Domino101): array
 {
-    $room = Rooms::open($host, plays: $hostSits, mechanic: RoomMechanic::Domino101);
+    $room = Rooms::open($host, plays: $hostSits, mechanic: $mechanic);
 
     foreach ([...$seated, $watcher] as $account) {
         if ($account->isNot($host)) {
@@ -149,7 +169,7 @@ function secrecyGame(RoomTable $table, User $host, bool $hostSits, array $seated
     }
 
     $seats = array_map(static fn (User $account): string => $room->rowOf($account)->id, $seated);
-    app(ChooseRoomGame::class)->handle($room, new RoomGameSetupData(RoomMechanic::Domino101, 2, null, null, null, null, $table, $seats));
+    app(ChooseRoomGame::class)->handle($room, new RoomGameSetupData($mechanic, 2, null, null, null, null, $table, $seats));
     $game = app(StartRoomGame::class)->handle($room->refresh());
     $game->forceFill(['seed' => $seed])->save();
     $viewers = [];
@@ -205,7 +225,7 @@ function secrecyCheck(RoomGame $game, array $viewers, array $answers, string $wh
             $mine = $state['domino']['mine'];
 
             expect(array_values(array_diff($mine['drawn'], $mine['tiles'])))->toBe([], "{$viewer['name']} {$when}: mine draws only its own tiles")
-                ->and($mine)->toBe(secrecyMine($truth, $viewer['seat']), "{$viewer['name']} {$when}: mine is its seat's own part, and nothing more");
+                ->and($mine)->toBe(secrecyMine($truth, $viewer['seat'], $game->mechanic === RoomMechanic::Domino365), "{$viewer['name']} {$when}: mine is its seat's own part, and nothing more");
         }
 
         // The page's props: the screen's page, or the room's page.
@@ -267,10 +287,21 @@ function secrecyRefusals(RoomGame $game, DominoGame $truth, array $bySeat): arra
     ]);
     $answers = [];
 
-    foreach ($tries as $tile) {
+    $paths = array_map(static fn (string $tile): array => $hand->line === [] ? [$tile] : [$tile, 'left'], $tries);
+
+    // «Telefon 365»: a barred tile at its end, and doubles laid out of the order of the ends.
+    foreach (array_slice($truth->barred(), 0, 1) as $bar) {
+        $paths[] = [$bar['tile']->name(), $bar['end']];
+    }
+
+    foreach (array_slice($truth->together(), 0, 1) as $play) {
+        $paths[] = array_merge(...array_map(static fn (array $pair): array => [$pair['tile']->name(), $pair['end']], array_reverse($play)));
+    }
+
+    foreach ($paths as $path) {
         $answers[] = test()->actingAs($bySeat[$seat])->postJson(route('rooms.acts.store', $game->room), [
             'event_id' => strtolower((string) Str::ulid()), 'game_id' => $game->id, 'kind' => 'play', 'ply' => $truth->ply,
-            'path' => $hand->line === [] ? [$tile] : [$tile, 'left'],
+            'path' => $path,
         ])->assertUnprocessable();
     }
 
@@ -326,7 +357,10 @@ function secrecyPlay(RoomGame $game, array $viewers, callable $stop): DominoGame
 
         test()->travelTo(RoomClock::at((int) $truth->sinceMs() + 1_000));
         $refusals = secrecyRefusals($game, $truth, $bySeat);
-        $receipt = DominoRooms::play($bySeat[(int) $truth->turn()], $game)->assertOk()->assertJsonPath('status', 'accepted');
+        // The seat to move lays doubles together when its own part offers it a play of several.
+        $together = DominoRooms::peek($bySeat[(int) $truth->turn()], $game->room)['mine']['together'][0] ?? null;
+        $path = $together === null ? null : array_merge(...array_map(static fn (array $pair): array => [$pair['tile'], $pair['end']], $together));
+        $receipt = DominoRooms::play($bySeat[(int) $truth->turn()], $game, $path)->assertOk()->assertJsonPath('status', 'accepted');
         $acts++;
 
         expect(array_keys($receipt->json()))->toBe(['status', 'revision']);
@@ -478,4 +512,57 @@ it('sends no viewer a tile it may not know through a computer\'s seat, flags, an
 
     expect($past[0]['games'][0])->toMatchArray(['mechanic' => 'domino_101', 'table' => 'three', 'computer' => 3])
         ->and($past[0]['games'][0]['balances'])->toHaveCount(3);
+});
+
+it('sends no viewer of «Telefon 365» a tile it may not know at four seats, to a watcher, a host who does not sit and the screen', function (): void {
+    [$resad, $aygun, $tural, $leyla, $kamal, $nigar] = User::factory()->player()->count(6)->create()->all();
+    ['game' => $game, 'viewers' => $viewers] = secrecyGame(RoomTable::Pairs, $nigar, false, [$resad, $aygun, $tural, $leyla], $kamal, 1_357_924_680, RoomMechanic::Domino365);
+
+    $truth = secrecyPlay($game, $viewers, static fn (DominoGame $truth): bool => $truth->hand()?->number === 2 && count($truth->hand()->line) >= 3);
+
+    test()->actingAs($nigar)->deleteJson(route('rooms.game.destroy', $game->room))->assertNoContent();
+    secrecyCheck($game, $viewers, [], 'once the host ended it');
+
+    expect($truth->hands)->toHaveCount(2)
+        ->and(collect($truth->hands)->contains(static fn ($hand): bool => $hand->phone !== null))->toBeTrue()
+        ->and(DominoRooms::truth($game)->sheet())->toBeNull();
+});
+
+it('sends no viewer of «Telefon 365» a tile it may not know at two seats with a boneyard, the host sitting, through two doubles, barred tiles and three hands', function (): void {
+    [$resad, $aygun, $tural] = User::factory()->player()->count(3)->create()->all();
+    ['game' => $game, 'viewers' => $viewers] = secrecyGame(RoomTable::Two, $resad, true, [$resad, $aygun], $tural, 1_468_035_822, RoomMechanic::Domino365);
+    $seen = ['together' => false, 'barred' => false];
+
+    $truth = secrecyPlay($game, $viewers, static function (DominoGame $truth) use (&$seen): bool {
+        $seen['together'] = $seen['together'] || $truth->together() !== [];
+        $seen['barred'] = $seen['barred'] || $truth->barred() !== [];
+
+        return $truth->hand()?->number === 4;
+    });
+
+    expect($truth->hands)->toHaveCount(4)
+        ->and($seen)->toBe(['together' => true, 'barred' => true])
+        ->and(collect($truth->hands)->sum(static fn ($hand): int => collect($hand->events)->where('kind', 'draw')->count()))->toBeGreaterThan(0);
+});
+
+it('sends no viewer of «Telefon 365» a tile it may not know when a knockout ends the game inside a hand', function (): void {
+    [$resad, $aygun, $tural, $leyla, $kamal] = User::factory()->player()->count(5)->create()->all();
+    ['game' => $game, 'viewers' => $viewers] = secrecyGame(RoomTable::Pairs, $resad, true, [$resad, $aygun, $tural, $leyla], $kamal, 214, RoomMechanic::Domino365);
+    $rules = new Domino365;
+    $whole = DominoRooms::script($rules, RoomTable::Pairs, 214, 1_000, $game->started_ms, DominoRooms::greedy($rules, [0, 1]));
+    $knock = array_pop($whole['acts']);
+    array_pop($whole['movers']);
+    DominoRooms::write($game, $whole);
+    $this->travelTo(RoomClock::at($whole['last_ms'] + 500));
+    secrecyCheck($game, $viewers, [], 'before the 35');
+
+    $truth = DominoRooms::truth($game);
+    $bySeat = [$resad, $aygun, $tural, $leyla];
+    $this->travelTo(RoomClock::at((int) $truth->sinceMs() + 1_000));
+    $receipt = DominoRooms::play($bySeat[(int) $truth->turn()], $game, $knock?->path)->assertOk()->assertJsonPath('status', 'accepted');
+    secrecyCheck($game, $viewers, [$receipt], 'after the 35');
+
+    $over = DominoRooms::truth($game);
+
+    expect([$over->phase, $over->knockout, $over->sheet()])->toBe([RoomDominoPhase::Over, true, null]);
 });

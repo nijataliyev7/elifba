@@ -9,6 +9,7 @@ import {
     viewerSeat,
     yourPlay,
 } from './turn';
+import { domino101 } from '@/components/rooms/domino/variant';
 
 /*
  * A domino game's turns (docs/frontend.md rule 15 "Domino", ADR 038
@@ -30,7 +31,7 @@ function state(name: string) {
 }
 
 function domino(name: string): RoomDomino {
-    const found = state(name).domino;
+    const found = domino101(state(name));
 
     if (found === null) {
         throw new Error(`${name} has no domino`);
@@ -157,7 +158,7 @@ describe('a turn’s steps', () => {
         };
 
         for (const name of NAMES) {
-            const found = state(name).domino;
+            const found = domino101(state(name));
 
             if (name === 'chosen') {
                 expect(found).toBeNull();
@@ -243,10 +244,11 @@ describe('whose turn it is', () => {
             // The screen has no viewer, though it reads with the host's account.
             const viewer = name === 'screen' ? null : found.me.player_id;
 
-            expect(
-                found.domino !== null && yourPlay(found.domino, viewer),
-                name,
-            ).toBe(turns[name]);
+            const mine = domino101(found);
+
+            expect(mine !== null && yourPlay(mine, viewer), name).toBe(
+                turns[name],
+            );
         }
     });
 

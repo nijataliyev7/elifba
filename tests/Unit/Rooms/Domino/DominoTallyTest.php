@@ -70,12 +70,10 @@ test('ADR 039 T24 — a hand\'s bonus, the pot and the 5-5 opening never take a 
     [$none, $zero] = telefonTally([300, 0])->scored(0, Domino365::OPENING, true);
 
     expect(Telefon::balances($short))->toBe([300, 40])
-        ->and(telefonLines($short))->toBe(['gained 0 10'])
-        ->and($short->capped)->toBe(15)
+        ->and(telefonLines($short))->toBe(['gained 0 10', 'capped 0 15'])
         ->and($short->sides[0]['lined'])->toBeTrue()
         ->and(Telefon::balances($lined))->toBe([300, 40])
-        ->and(telefonLines($lined))->toBe([])
-        ->and($lined->capped)->toBe(25)
+        ->and(telefonLines($lined))->toBe(['capped 0 25'])
         ->and([$five, Telefon::balances($opening)])->toBe([5, [300, 0]])
         ->and([$zero, Telefon::balances($none)])->toBe([0, [300, 0]]);
 });
@@ -91,8 +89,7 @@ test('ADR 039 T25 — the pot goes to the winner of the next hand that has one, 
         ->and([$void->bank, $void->lines])->toBe([115, []])
         ->and(telefonLines($won))->toBe(['gained 1 15', 'bank_taken 1 115'])
         ->and(Telefon::balances($won))->toBe([20, 160])
-        ->and($won->bank)->toBe(0)
-        ->and($won->capped)->toBe(0);
+        ->and($won->bank)->toBe(0);
 });
 
 test('ADR 039 T26 — a play that scores exactly 35 ends the game at once: its side has won', function (): void {
@@ -137,8 +134,7 @@ test('ADR 039 T28 — a double win: at the end every other side\'s balance is 22
 test('ADR 039 reading 18 — the bonus is written first, then the pot, each as far as 300; what the line holds back goes to nobody, and the pot is empty after all the same', function (): void {
     $won = telefonTally([280, 100])->after(RoomHandEnding::Tied, null, 30)->after(RoomHandEnding::Finished, 0, 15);
 
-    expect(telefonLines($won))->toBe(['gained 0 15', 'bank_taken 0 5'])
-        ->and($won->capped)->toBe(25)
+    expect(telefonLines($won))->toBe(['gained 0 15', 'bank_taken 0 5', 'capped 0 25'])
         ->and(Telefon::balances($won))->toBe([300, 100])
         ->and($won->bank)->toBe(0)
         ->and(array_sum(Telefon::balances($won)))->toBe(400);
@@ -172,7 +168,7 @@ it('orders the sides by balance and gives each its dense place (ADR 038 decision
         ['side' => 2, 'place' => 2],
         ['side' => 3, 'place' => 3],
     ])->and(telefonTally([0, 0])->anyOpen())->toBeTrue()
-        ->and(RoomLedgerLine::tryFrom('capped'))->toBeNull();
+        ->and(RoomLedgerLine::tryFrom('capped'))->toBe(RoomLedgerLine::Capped);
 });
 
 /*
@@ -220,19 +216,17 @@ function telefonFixtureStudyScores(): array
 it('folds the oracle\'s sequence to the same account after every event (ADR 039 T23–T28, readings 18–21, decision 18)', function (int $index): void {
     $sequence = TelefonOracle::fixture('account')['sequences'][$index];
     $tally = (new Domino365)->ledger($sequence['sides']);
-    $winner = null;
     $ending = null;
 
     foreach ($sequence['events'] as $at => $event) {
         $won = $tally->winner();
         [$tally, $written] = TelefonOracle::fold($tally, $event);
-        $winner = $event['hand']['winner'] ?? $winner;
 
         if ($won === null && $tally->winner() !== null) {
             $ending = isset($event['scored']) ? 'knockout' : 'target';
         }
 
-        expect(Domino::canon([...TelefonOracle::account($tally, $winner, $ending), ...($written ?? [])]))
+        expect(Domino::canon([...TelefonOracle::account($tally, $ending), ...($written ?? [])]))
             ->toBe(Domino::canon($sequence['after'][$at]), "account.json {$sequence['id']} · after event ".($at + 1));
     }
 })->with(telefonFixtureSequences());

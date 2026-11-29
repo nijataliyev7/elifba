@@ -246,4 +246,9 @@ final readonly class DominoLedger implements DominoAccount
     {
         return max(0, $this->target - $this->sides[$side]['balance']);
     }
+
+    public function balances(): array
+    {
+        return array_map(static fn (array $side): int => $side['balance'], $this->sides);
+    }
 }

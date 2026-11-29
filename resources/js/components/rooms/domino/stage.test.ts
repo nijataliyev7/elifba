@@ -19,6 +19,7 @@ import {
     tableArrival,
 } from './stage';
 import { PLAY_LANDS_MS } from './turn';
+import { domino101 } from '@/components/rooms/domino/variant';
 
 /*
  * Where and when a domino page draws its parts (docs/frontend.md rule 15
@@ -33,13 +34,13 @@ const fixtures = import.meta.glob<unknown>(
 function domino(name: string): RoomDomino {
     const found =
         fixtures[`../../../../../tests/Fixtures/rooms/state.${name}.json`];
-    const parsed = RoomState.parse(found);
+    const parsed = domino101(RoomState.parse(found));
 
-    if (parsed.domino === null) {
+    if (parsed === null) {
         throw new Error(`${name} has no domino`);
     }
 
-    return parsed.domino;
+    return parsed;
 }
 
 describe('the phone at 375 × 667 (d1.10)', () => {

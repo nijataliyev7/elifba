@@ -2,6 +2,8 @@
 
 namespace App\Domain\Content\Enums;
 
+use Illuminate\Support\Facades\Config;
+
 /**
  * The rules of an adults' room round (docs/architecture.md §12 "Room
  * games", ADR 023). The rules are code in `Rooms` (a builder in
@@ -16,6 +18,9 @@ namespace App\Domain\Content\Enums;
  * case of a race has a builder and a level of it is checked in full. D3
  * adds `draughts`, a board game (ADR 034): its rules are
  * `Rooms\Support\Draughts`, its level is a clock, and it builds no rounds.
+ * Y5 adds `domino_101` and Y10 `domino_365`, domino games (ADR 038, ADR
+ * 039): their rules are `Rooms\Support\Domino`, their level is a turn's
+ * time, and they build no rounds.
  */
 enum RoomMechanic: string
 {
@@ -68,6 +73,15 @@ enum RoomMechanic: string
      */
     case Domino101 = 'domino_101';
 
+    /**
+     * «Telefon 365»: the second local domino game on «101»'s core — points
+     * from the ends in fives, a telephone with two arms, hands played to
+     * 365 (Y10, ADR 039). A domino game: no rounds, no answer; its level is
+     * a turn's time. Built and not offered until Y10P draws it
+     * (`offered()`, ADR 039 decision 41).
+     */
+    case Domino365 = 'domino_365';
+
     public function family(): RoomFamily
     {
         return match ($this) {
@@ -75,8 +89,21 @@ enum RoomMechanic: string
             self::NextInSequence, self::OddOneOut => RoomFamily::Logic,
             self::Anagram, self::Spelling => RoomFamily::Words,
             self::Draughts => RoomFamily::Board,
-            self::Domino101 => RoomFamily::Domino,
+            self::Domino101, self::Domino365 => RoomFamily::Domino,
         };
+    }
+
+    /**
+     * Whether a room offers the game: every one but «Telefon 365», which Y10
+     * builds without its pages and offers only while
+     * `elifba.rooms.domino.offered_365` is on — off in every instance, on in
+     * the tests that play it — until Y10P draws it and removes this (ADR 039
+     * decision 41, as «101» was in Y5). `Rooms\Support\RoomPlayable` and the
+     * welcome page's section ask it.
+     */
+    public function offered(): bool
+    {
+        return $this !== self::Domino365 || Config::boolean('elifba.rooms.domino.offered_365');
     }
 
     /** A race of rounds or a board game: the family's (ADR 034 decision 1). */
@@ -108,7 +135,7 @@ enum RoomMechanic: string
     {
         return match ($this) {
             self::RecallOrder => [RoomItemKind::Digit, RoomItemKind::Letter, RoomItemKind::Word, RoomItemKind::Shape],
-            self::RecallCells, self::NextInSequence, self::OddOneOut, self::Anagram, self::Spelling, self::Draughts, self::Domino101 => [],
+            self::RecallCells, self::NextInSequence, self::OddOneOut, self::Anagram, self::Spelling, self::Draughts, self::Domino101, self::Domino365 => [],
         };
     }
 }

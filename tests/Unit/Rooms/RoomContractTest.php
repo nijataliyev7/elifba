@@ -104,6 +104,13 @@ it('has every phase\'s fixture, the answer and the receipt', function (): void {
         'state.domino.watch', 'state.domino.screen', 'state.domino.away',
         'state.domino.sheet.finished', 'state.domino.sheet.blocked', 'state.domino.sheet.tied', 'state.domino.sheet.void',
         'state.domino.over', 'state.domino.stopped', 'act.play', 'act.yield', 'act.back',
+        // Y10 (ADR 039 decision 18): «Telefon 365» chosen, its countdown, a seat that may lay two doubles, two doubles
+        // laid, a one-armed telephone to a watcher and the screen, a barred tile, a finished, a capped and a tied
+        // sheet, its end at 365, a double win, a knockout and its stop.
+        'state.domino365.chosen', 'state.domino365.countdown', 'state.domino365.play', 'state.domino365.doubles',
+        'state.domino365.watch', 'state.domino365.screen', 'state.domino365.barred',
+        'state.domino365.sheet.finished', 'state.domino365.sheet.capped', 'state.domino365.sheet.tied',
+        'state.domino365.over', 'state.domino365.double', 'state.domino365.knockout', 'state.domino365.stopped',
     ]);
 });
 
@@ -174,7 +181,7 @@ it('has no solution in any state before the reveal', function (): void {
 
 it('says the choice of the next game in every open room\'s state, and nothing else in it', function (): void {
     // A domino game's choice has its own test below (Y5).
-    foreach (array_filter(array_keys(roomPayloads()), static fn (string $name): bool => str_starts_with($name, 'state.') && ! str_starts_with($name, 'state.domino.')) as $name) {
+    foreach (array_filter(array_keys(roomPayloads()), static fn (string $name): bool => str_starts_with($name, 'state.') && ! str_starts_with($name, 'state.domino')) as $name) {
         $state = roomFixture($name);
         $setup = $state['setup'];
         $game = $state['game'];
@@ -361,8 +368,8 @@ it('says the room\'s voice at v 5, each player\'s standing only while it is on, 
     foreach (array_filter(array_keys(roomPayloads()), static fn (string $name): bool => str_starts_with($name, 'state.')) as $name) {
         $state = roomFixture($name);
 
-        expect($state['v'])->toBe(10, $name)
-            ->and(RoomStateData::VERSION)->toBe(10)
+        expect($state['v'])->toBe(11, $name)
+            ->and(RoomStateData::VERSION)->toBe(11)
             ->and(array_key_last($state))->toBe('voice', $name);
 
         foreach ($state['players'] as $player) {
@@ -401,7 +408,7 @@ it('says the room\'s voice at v 5, each player\'s standing only while it is on, 
 
 it('carries a board game\'s match in its game\'s state, shaped by its phase, and refuses one out of place', function (): void {
     // A domino game's state has its own test below (Y5).
-    foreach (array_filter(array_keys(roomPayloads()), static fn (string $name): bool => str_starts_with($name, 'state.') && ! str_starts_with($name, 'state.domino.')) as $name) {
+    foreach (array_filter(array_keys(roomPayloads()), static fn (string $name): bool => str_starts_with($name, 'state.') && ! str_starts_with($name, 'state.domino')) as $name) {
         $state = roomFixture($name);
         $board = ($state['game']['kind'] ?? null) === 'board';
 
@@ -511,7 +518,10 @@ it('carries a domino game\'s domino in its game\'s state, shaped by its phase, a
             // Played once the game is over with this very choice: the table, the players in their seats, the computer.
             expect($state['setup']['played'])->toBe($state['game']['phase'] === 'over' && $state['setup']['table'] === $state['game']['table']
                 && $state['setup']['seats'] === array_column($state['domino']['seats'], 'player_id') && $state['setup']['computer'] === $state['game']['computer'], $name);
-            expect(array_keys($state['domino']))->toBe(['phase', 'starts_ms', 'seats', 'sides', 'bank', 'hand', 'ply', 'turn', 'since_ms', 'flag_ms', 'line', 'first', 'ends', 'boneyard', 'last', 'mine', 'sheet', 'result'], $name)
+            // «101»'s keys exactly as v 10 had them; «Telefon 365»'s its own (ADR 039 decisions 13, 18).
+            expect(array_keys($state['domino']))->toBe($state['game']['mechanic'] === 'domino_365'
+                ? ['phase', 'starts_ms', 'seats', 'sides', 'bank', 'hand', 'ply', 'turn', 'since_ms', 'flag_ms', 'line', 'first', 'phone', 'arms', 'ends', 'sum', 'scored', 'boneyard', 'last', 'mine', 'sheet', 'result']
+                : ['phase', 'starts_ms', 'seats', 'sides', 'bank', 'hand', 'ply', 'turn', 'since_ms', 'flag_ms', 'line', 'first', 'ends', 'boneyard', 'last', 'mine', 'sheet', 'result'], $name)
                 ->and($state['domino']['phase'] === 'over')->toBe($state['game']['phase'] === 'over', $name)
                 ->and([$state['round'], $state['match']])->toBe([null, null], $name);
         }
@@ -565,6 +575,61 @@ it('carries a domino game\'s domino in its game\'s state, shaped by its phase, a
         ->and(fn () => RoomStateData::fromArray([...$play, 'setup' => [...$play['setup'], 'seats' => [null, null]]]))->toThrow(InvalidArgumentException::class);
 });
 
+it('carries a game of «Telefon 365» in a shape of its own, tied to its mechanic, and refuses a key of either shape in the other (ADR 039 decisions 18, 45, 46)', function (): void {
+    $names = array_values(array_filter(array_keys(roomPayloads()), static fn (string $name): bool => str_starts_with($name, 'state.domino365.')));
+
+    expect($names)->toHaveCount(14);
+
+    foreach ($names as $name) {
+        $state = roomFixture($name);
+
+        expect(RoomStateData::fromArray($state)->toArray())->toBe($state, $name)
+            ->and($state['setup']['mechanic'])->toBe('domino_365', $name)
+            ->and($state['game']['mechanic'] ?? 'domino_365')->toBe('domino_365', $name)
+            ->and($state['game']['target'] ?? 365)->toBe(365, $name);
+
+        if ($state['domino'] !== null) {
+            expect(array_keys($state['domino']['arms']))->toBe(['up', 'down'], $name)
+                ->and(array_column($state['domino']['scored'], 'side'))->toBe(range(0, count($state['domino']['sides']) - 1), $name)
+                ->and($state['domino']['sum'])->toBe(array_sum(array_column($state['domino']['ends'], 'counts')), $name)
+                ->and($state['domino']['boneyard']['reserve'])->toBe(1, $name);
+        }
+    }
+
+    $play = roomFixture('state.domino365.play');
+    $sheet = roomFixture('state.domino365.sheet.capped');
+    $hundred = roomFixture('state.domino.play');
+    $roundTrips = static fn (array $state): bool => rescue(static fn (): bool => RoomStateData::fromArray($state)->toArray() === $state, false, false);
+
+    // A key of one game's shape in the other's never comes back out: strict both ways.
+    expect($roundTrips($play))->toBeTrue()
+        ->and($roundTrips([...$play, 'domino' => [...$play['domino'], 'open' => true]]))->toBeFalse()
+        ->and($roundTrips([...$hundred, 'domino' => [...$hundred['domino'], 'phone' => null]]))->toBeFalse()
+        ->and($roundTrips([...$hundred, 'domino' => [...$hundred['domino'], 'sum' => 0]]))->toBeFalse()
+        ->and($roundTrips([...$play, 'domino' => array_diff_key($play['domino'], ['scored' => true])]))->toBeFalse()
+        // The mechanic says which shape: «101»'s with the other's mechanic, and the other way round, fails.
+        ->and($roundTrips([...$hundred, 'game' => [...$hundred['game'], 'mechanic' => 'domino_365']]))->toBeFalse()
+        ->and($roundTrips([...$play, 'game' => [...$play['game'], 'mechanic' => 'domino_101']]))->toBeFalse()
+        // «101»'s values stay v 10's: no `capped` line, no opener `three_two`.
+        ->and($roundTrips([...$sheet, 'domino' => [...$sheet['domino'], 'sheet' => [...$sheet['domino']['sheet'], 'lines' => [['side' => 0, 'line' => 'opened', 'points' => 13]]]]]))->toBeFalse()
+        ->and(fn () => RoomStateData::fromArray([...$hundred, 'domino' => [...$hundred['domino'], 'last' => [...$hundred['domino']['last'], 'end' => 'up']]]))->toThrow(InvalidArgumentException::class);
+
+    // What the shape holds to, as the zod schemas do.
+    $refused = static function (array $state, array $domino, string $why): void {
+        expect(fn () => RoomStateData::fromArray([...$state, 'domino' => [...$state['domino'], ...$domino]]))
+            ->toThrow(InvalidArgumentException::class, $why);
+    };
+
+    $refused($play, ['sum' => $play['domino']['sum'] + 5], 'sum');
+    $refused($play, ['arms' => ['up' => [['tile' => '6-1', 'near' => 6, 'far' => 1]], 'down' => []]], 'Only a telephone has arms');
+    $refused($play, ['boneyard' => [...$play['domino']['boneyard'], 'closed' => true]], 'never closed');
+    $refused($play, ['scored' => array_reverse($play['domino']['scored'])], 'order of the sides');
+    $refused($sheet, ['sheet' => [...$sheet['domino']['sheet'], 'gain' => $sheet['domino']['sheet']['pips'] + 5]], 'rounded up');
+    $refused(roomFixture('state.domino365.knockout'), ['sheet' => $sheet['domino']['sheet']], 'No hand follows');
+    $watch = roomFixture('state.domino365.watch');
+    $refused($watch, ['mine' => [...$play['domino']['mine'], 'seat' => ($watch['domino']['turn'] + 1) % 2]], 'Plays are offered');
+});
+
 it('takes a domino act of each kind as the device sends it, and refuses one of another form', function (): void {
     foreach (['act.play', 'act.yield', 'act.back'] as $name) {
         $act = roomFixture($name);
@@ -578,10 +643,13 @@ it('takes a domino act of each kind as the device sends it, and refuses one of a
         expect(fn () => RoomActData::fromArray([...$named, ...$wrong]))->toThrow(InvalidArgumentException::class);
     }
 
-    // The form, never the judge: a tile not written the one way, an end of no name, a third item.
-    foreach ([['6-5', 'left', 'right'], ['5-6'], ['6-5', 'up'], ['7-1'], []] as $path) {
+    // The form, never the judge: a tile not written the one way, an end of no name, a third item, a
+    // pair without its end, five pairs (ADR 039 decision 46: an end is one of four, a play two to four pairs).
+    foreach ([['6-5', 'left', 'right'], ['5-6'], ['6-5', 'middle'], ['7-1'], [], ['6-6', 'left', '5-5'], ['6-6', 'up', '5-5', null], ['6-6', 'left', '5-5', 'right', '4-4', 'up', '3-3', 'down', '2-2', 'left']] as $path) {
         expect(fn () => RoomActData::validate([...$named, 'kind' => 'play', 'ply' => 3, 'path' => $path]))->toThrow(ValidationException::class);
     }
 
-    expect(RoomActData::validate([...$named, 'kind' => 'play', 'ply' => 3, 'path' => ['0-0']])->path)->toBe(['0-0']);
+    expect(RoomActData::validate([...$named, 'kind' => 'play', 'ply' => 3, 'path' => ['0-0']])->path)->toBe(['0-0'])
+        ->and(RoomActData::validate([...$named, 'kind' => 'play', 'ply' => 3, 'path' => ['6-5', 'up']])->path)->toBe(['6-5', 'up'])
+        ->and(RoomActData::validate([...$named, 'kind' => 'play', 'ply' => 3, 'path' => ['6-6', 'left', '5-5', 'down']])->path)->toBe(['6-6', 'left', '5-5', 'down']);
 });

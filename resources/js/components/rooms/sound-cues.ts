@@ -23,6 +23,7 @@ import type {
     RoomState,
 } from '@/rooms/contract';
 import type { RoomSoundName, RoomSpeaker } from '@/rooms/sound';
+import { domino101 } from '@/components/rooms/domino/variant';
 
 /*
  * When a room game sounds (ADR 025 "Sound", ADR 028, docs/frontend.md rule
@@ -504,7 +505,7 @@ function hearScreen(
             ...quiet,
             cues: [
                 ...endCues(state.match),
-                ...dominoEndCues(state.domino),
+                ...dominoEndCues(domino101(state)),
                 ...finalCues(state, pace),
             ],
             players,
@@ -514,8 +515,10 @@ function hearScreen(
     const round = state.round;
 
     if (round === null) {
-        if (state.domino !== null) {
-            return hearDomino(state.domino, now, quiet);
+        const domino = domino101(state);
+
+        if (domino !== null) {
+            return hearDomino(domino, now, quiet);
         }
 
         return state.match === null
@@ -613,7 +616,10 @@ function hearPhone(
         };
     }
 
-    const domino = state?.game?.phase === 'live' ? state.domino : null;
+    const domino =
+        state !== null && state.game?.phase === 'live'
+            ? domino101(state)
+            : null;
 
     if (domino !== null && domino.phase === 'play') {
         // The seat whose turn began plays its own `turn` and feels it once, as the steps before it end (ADR 038 decision 90).

@@ -210,7 +210,8 @@ it('shows rooms only when the switch is on', function (): void {
         ];
     }
 
-    expect(array_merge(...array_column($families, 'mechanics')))->toHaveCount(count(RoomMechanic::cases()));
+    // Every game a room offers: all but «Telefon 365» until Y10P draws it (ADR 039 decision 41).
+    expect(array_merge(...array_column($families, 'mechanics')))->toHaveCount(count(array_filter(RoomMechanic::cases(), static fn (RoomMechanic $mechanic): bool => $mechanic->offered())));
 
     $this->withSession(['locale' => 'en'])
         ->get(route('home'))

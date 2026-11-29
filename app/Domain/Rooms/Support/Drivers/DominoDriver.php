@@ -2,9 +2,16 @@
 
 namespace App\Domain\Rooms\Support\Drivers;
 
+use App\Domain\Content\Enums\RoomMechanic;
 use App\Domain\Content\Support\ContentRepository;
 use App\Domain\Rooms\Actions\PlayComputerMove;
 use App\Domain\Rooms\Data\RoomActData;
+use App\Domain\Rooms\Data\RoomDomino365Data;
+use App\Domain\Rooms\Data\RoomDomino365LastData;
+use App\Domain\Rooms\Data\RoomDomino365MineData;
+use App\Domain\Rooms\Data\RoomDomino365ResultData;
+use App\Domain\Rooms\Data\RoomDomino365SheetData;
+use App\Domain\Rooms\Data\RoomDomino365SideData;
 use App\Domain\Rooms\Data\RoomDominoData;
 use App\Domain\Rooms\Data\RoomDominoHandData;
 use App\Domain\Rooms\Data\RoomDominoLastData;
@@ -26,10 +33,15 @@ use App\Domain\Rooms\Models\RoomAct;
 use App\Domain\Rooms\Models\RoomGame;
 use App\Domain\Rooms\Models\RoomPlayer;
 use App\Domain\Rooms\Support\Domino\Domino101;
+use App\Domain\Rooms\Support\Domino\Domino365;
+use App\Domain\Rooms\Support\Domino\DominoAccount;
 use App\Domain\Rooms\Support\Domino\DominoAct;
 use App\Domain\Rooms\Support\Domino\DominoDeal;
 use App\Domain\Rooms\Support\Domino\DominoEngine;
 use App\Domain\Rooms\Support\Domino\DominoGame;
+use App\Domain\Rooms\Support\Domino\DominoHand;
+use App\Domain\Rooms\Support\Domino\DominoLedger;
+use App\Domain\Rooms\Support\Domino\DominoTally;
 use App\Domain\Rooms\Support\Domino\DominoTile;
 use App\Domain\Rooms\Support\Domino\DominoVariant;
 use App\Domain\Rooms\Support\RoomPointsRule;
@@ -44,6 +56,7 @@ use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\Config;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
+use InvalidArgumentException;
 use LogicException;
 use WeakMap;
 
@@ -62,10 +75,14 @@ use WeakMap;
  *   replayed from the game's start facts, its acts and the seed
  *   (`DominoGame`), never stored; a replay is remembered within one request
  *   at most, for the same game, moment, presence and acts. Which rules the
- *   game plays by is asked here alone (`variantOf()`: «101»).
- * - It has one close, its end: each player of the side that reached the
- *   target earns `MATCH_WIN`, `DRY_WIN` after a dry win, present or not; a
- *   game stopped by the host or a close gives nothing.
+ *   game plays by — «101» or «Telefon 365» — and which shape its part of
+ *   the state has are asked here alone, by its mechanic (`variantOf()`,
+ *   `shapeOf()`; ADR 039 decisions 1, 46).
+ * - It has one close, its end: each player of the side that won earns
+ *   `MATCH_WIN`, `DRY_WIN` after a dry win of «101» or a double win of
+ *   «Telefon 365» — a knockout is a win like any other —, present or not;
+ *   a game stopped by the host or a close gives nothing (ADR 039 decision
+ *   15).
  * - A seat's player taunts a player of another side, from the start of the
  *   countdown to the end, paying from what the game would give: `MATCH_WIN`.
  * - Its part of the state is built for its viewer: a seat's own tiles reach
@@ -76,8 +93,9 @@ use WeakMap;
  * - An act of a seat: `play` and `yield` from the seat to move, in its
  *   turn, at the game's ply and before its flag — `late` otherwise —, a
  *   play the judge does not take refused with one answer whatever was
- *   wrong with it (422, `rooms.domino.illegal`); `back` from a seat that is
- *   away.
+ *   wrong with it (422, `rooms.domino.illegal`) — its `path` one tile or
+ *   several doubles at the ends, read as the replay reads a stored one
+ *   (`DominoGame::played()`); `back` from a seat that is away.
  * - A presence that changed never ends the game: a seat whose player left
  *   is played for by the server, and a player who comes back while away is
  *   back (a `back` written for it).
@@ -93,13 +111,54 @@ final class DominoDriver extends RoomGameDriver
     /** The level a seat played for its player is played at (ADR 038 decision 55). */
     public const RoomComputerLevel STAND_IN = RoomComputerLevel::Medium;
 
-    /** @var WeakMap<RoomGame, array{key: string, game: DominoGame}>|null */
+    /** @var WeakMap<RoomGame, array{key: string, game: DominoGame<DominoAccount>}>|null */
     private ?WeakMap $replays = null;
 
-    /** Which rules a domino game plays by (ADR 038 decision 2): today always «101». */
+    /**
+     * Which rules a domino game plays by (ADR 038 decision 2, ADR 039
+     * decision 1): by its mechanic.
+     *
+     * @return DominoVariant<DominoAccount>
+     */
     public static function variantOf(RoomGame $game): DominoVariant
     {
-        return new Domino101;
+        return self::rulesOf($game->mechanic)[0];
+    }
+
+    /**
+     * The class of the state's `domino` for a game of this mechanic (ADR
+     * 039 decisions 18, 46): «101»'s shape, or «Telefon 365»'s.
+     *
+     * @return class-string<RoomDominoData|RoomDomino365Data>
+     */
+    public static function shapeOf(RoomMechanic $mechanic): string
+    {
+        return self::rulesOf($mechanic)[1];
+    }
+
+    /**
+     * The state's `domino` of a game of this mechanic, from an array.
+     *
+     * @param  array<string, mixed>  $data
+     */
+    public static function dominoFromArray(RoomMechanic $mechanic, array $data): RoomDominoData|RoomDomino365Data
+    {
+        return self::shapeOf($mechanic) === RoomDomino365Data::class ? RoomDomino365Data::fromArray($data) : RoomDominoData::fromArray($data);
+    }
+
+    /**
+     * A domino mechanic's rules and the shape of its state, the one place
+     * that tells the two games apart.
+     *
+     * @return array{0: DominoVariant<DominoAccount>, 1: class-string<RoomDominoData|RoomDomino365Data>}
+     */
+    private static function rulesOf(RoomMechanic $mechanic): array
+    {
+        return match ($mechanic) {
+            RoomMechanic::Domino101 => [new Domino101, RoomDominoData::class],
+            RoomMechanic::Domino365 => [new Domino365, RoomDomino365Data::class],
+            default => throw new InvalidArgumentException("{$mechanic->value} is no domino game."),
+        };
     }
 
     public function choiceRules(bool $kept = false): array
@@ -202,43 +261,49 @@ final class DominoDriver extends RoomGameDriver
     public function part(Room $room, RoomGame $game, Collection $rows, ?RoomPlayer $mine, int $nowMs, bool $screen = false): array
     {
         $domino = $this->replay($game, $nowMs, $room->isOpen() ? null : $nowMs);
-        $table = $domino->table;
-        $seats = self::seats($game);
-        $hand = $domino->hand();
         $own = $screen || $mine === null ? null : self::seatOf($game, $mine->id);
-        $standing = $domino->ledger->standing();
-        $places = array_column($standing, 'place', 'side');
         $over = $domino->phase === RoomDominoPhase::Over;
+        $places = array_column($domino->ledger->standing(), 'place', 'side');
+        $result = $over ? $this->result($game, $domino, $nowMs, $places) : null;
 
-        return ['live' => ! $over, 'round' => null, 'match' => null, 'domino' => new RoomDominoData(
+        return ['live' => ! $over, 'round' => null, 'match' => null, 'domino' => self::shapeOf($game->mechanic) === RoomDomino365Data::class
+            ? self::telefon($game, $domino, $own, $result)
+            : self::hundredOne($game, $domino, $own, $result),
+        ];
+    }
+
+    /**
+     * A game of «101» as its viewer may see it (ADR 038 decision 38), as
+     * `v: 10` had it.
+     *
+     * @param  DominoGame<DominoAccount>  $domino
+     * @param  array{ending: string, winner: int|null, dry: bool, standing: list<array{player_id: string|null, seat: int, side: int, points: int, place: int|null}>, spent: list<RoomSpentData>}|null  $result
+     */
+    private static function hundredOne(RoomGame $game, DominoGame $domino, ?int $own, ?array $result): RoomDominoData
+    {
+        $ledger = $domino->ledger instanceof DominoLedger ? $domino->ledger : throw new LogicException('A game of «101» keeps a ledger.');
+        $table = $domino->table;
+        $hand = $domino->hand();
+
+        return new RoomDominoData(
             phase: $domino->phase,
             starts_ms: $domino->startsMs,
-            seats: array_map(static fn (int $seat): RoomDominoSeatData => new RoomDominoSeatData(
-                $seat,
-                $seats[$seat],
-                $table->sideOf($seat),
-                $hand === null ? 0 : count($hand->tiles[$seat]),
-                $domino->standing($seat),
-            ), array_keys($seats)),
-            sides: array_map(static function (array $place) use ($domino, $table): RoomDominoSideData {
-                $side = $domino->ledger->sides[$place['side']];
+            seats: self::seatsOf($game, $domino),
+            sides: array_map(static function (array $place) use ($ledger, $table): RoomDominoSideData {
+                $side = $ledger->sides[$place['side']];
 
                 return new RoomDominoSideData($place['side'], $table->seatsOf($place['side']), $side['balance'], $side['open'], $side['waiting'], $side['tries'], $place['place']);
-            }, $standing),
-            bank: $domino->ledger->bank,
-            hand: $hand === null ? null : new RoomDominoHandData($hand->number, $hand->opensMs, $hand->opener, $hand->why),
+            }, $ledger->standing()),
+            bank: $ledger->bank,
+            hand: self::handOf($hand),
             ply: $domino->ply,
             turn: $domino->turn(),
             since_ms: $domino->sinceMs(),
             flag_ms: $domino->flagMs(),
-            line: $hand === null ? [] : array_map(static fn (array $placed): array => ['tile' => $placed['tile']->name(), 'left' => $placed['left'], 'right' => $placed['right']], $hand->line),
+            line: self::lineOf($hand),
             first: $hand?->first,
             ends: $hand === null ? [] : array_map(static fn (string $end, int $number): array => ['end' => $end, 'number' => $number], array_keys($hand->ends()), array_values($hand->ends())),
-            boneyard: [
-                'tiles' => $hand === null ? 0 : count($hand->boneyard),
-                'reserve' => $domino->reserve(),
-                'closed' => $hand !== null && $hand->closed(),
-            ],
+            boneyard: self::boneyardOf($domino),
             last: $hand?->last === null ? null : new RoomDominoLastData(
                 $hand->last['seat'],
                 $hand->last['kind'],
@@ -249,8 +314,132 @@ final class DominoDriver extends RoomGameDriver
             ),
             mine: $own === null ? null : self::mine($domino, $own),
             sheet: self::sheet($domino),
-            result: $over ? $this->result($game, $domino, $nowMs, $places) : null,
-        )];
+            result: $result === null ? null : new RoomDominoResultData($result['ending'], $result['winner'], $result['dry'], $result['standing'], $result['spent']),
+        );
+    }
+
+    /**
+     * A game of «Telefon 365» as its viewer may see it (ADR 039 decisions
+     * 18, 45): «101»'s parts, with the sides at the 300 line, the
+     * telephone and its arms, what each end counts and their sum, what
+     * each side was written from the ends in the hand, the latest play's
+     * tiles and points, the seat's plays of several doubles and its barred
+     * ends.
+     *
+     * @param  DominoGame<DominoAccount>  $domino
+     * @param  array{ending: string, winner: int|null, dry: bool, standing: list<array{player_id: string|null, seat: int, side: int, points: int, place: int|null}>, spent: list<RoomSpentData>}|null  $result
+     */
+    private static function telefon(RoomGame $game, DominoGame $domino, ?int $own, ?array $result): RoomDomino365Data
+    {
+        $tally = $domino->ledger instanceof DominoTally ? $domino->ledger : throw new LogicException('A game of «Telefon 365» keeps a tally.');
+        $table = $domino->table;
+        $hand = $domino->hand();
+        $counts = $hand?->counts() ?? [];
+        $armed = static fn (string $arm): array => array_map(static fn (array $armed): array => ['tile' => $armed['tile']->name(), 'near' => $armed['near'], 'far' => $armed['far']], $hand?->arms[$arm] ?? []);
+
+        return new RoomDomino365Data(
+            phase: $domino->phase,
+            starts_ms: $domino->startsMs,
+            seats: self::seatsOf($game, $domino),
+            sides: array_map(static function (array $place) use ($tally, $table): RoomDomino365SideData {
+                $side = $tally->sides[$place['side']];
+
+                return new RoomDomino365SideData($place['side'], $table->seatsOf($place['side']), $side['balance'], $side['lined'], $place['place']);
+            }, $tally->standing()),
+            bank: $tally->bank,
+            hand: self::handOf($hand),
+            ply: $domino->ply,
+            turn: $domino->turn(),
+            since_ms: $domino->sinceMs(),
+            flag_ms: $domino->flagMs(),
+            line: self::lineOf($hand),
+            first: $hand?->first,
+            phone: $hand?->phone,
+            arms: [DominoTile::UP => $armed(DominoTile::UP), DominoTile::DOWN => $armed(DominoTile::DOWN)],
+            ends: $hand === null ? [] : array_map(static fn (string $end, int $number): array => ['end' => $end, 'number' => $number, 'counts' => $counts[$end] ?? 0], array_keys($hand->ends()), array_values($hand->ends())),
+            sum: $hand?->sum() ?? 0,
+            scored: self::scoredOf($table, $hand),
+            boneyard: self::boneyardOf($domino),
+            last: $hand?->last === null ? null : new RoomDomino365LastData(
+                $hand->last['seat'],
+                $hand->last['kind'],
+                array_map(static fn (array $pair): array => ['tile' => $pair['tile']->name(), 'end' => $pair['end']], $hand->laid['pairs'] ?? []),
+                $hand->laid['points'] ?? 0,
+                $hand->last['stoodIn'],
+                $hand->last['then'],
+            ),
+            mine: $own === null ? null : self::telefonMine($domino, $own),
+            sheet: self::telefonSheet($domino),
+            result: $result === null ? null : new RoomDomino365ResultData(
+                $domino->knockout ? RoomDomino365ResultData::KNOCKOUT : ($result['winner'] === null ? RoomDomino365ResultData::STOPPED : RoomDomino365ResultData::TARGET),
+                $result['winner'],
+                $result['dry'],
+                $result['standing'],
+                $result['spent'],
+            ),
+        );
+    }
+
+    /**
+     * Every seat of the game: its player, side, how many tiles it holds
+     * and how it stands.
+     *
+     * @param  DominoGame<DominoAccount>  $domino
+     * @return list<RoomDominoSeatData>
+     */
+    private static function seatsOf(RoomGame $game, DominoGame $domino): array
+    {
+        $seats = self::seats($game);
+        $hand = $domino->hand();
+
+        return array_map(static fn (int $seat): RoomDominoSeatData => new RoomDominoSeatData(
+            $seat,
+            $seats[$seat],
+            $domino->table->sideOf($seat),
+            $hand === null ? 0 : count($hand->tiles[$seat]),
+            $domino->standing($seat),
+        ), array_keys($seats));
+    }
+
+    private static function handOf(?DominoHand $hand): ?RoomDominoHandData
+    {
+        return $hand === null ? null : new RoomDominoHandData($hand->number, $hand->opensMs, $hand->opener, $hand->why);
+    }
+
+    /**
+     * The row, from its left end to its right.
+     *
+     * @return list<array{tile: string, left: int, right: int}>
+     */
+    private static function lineOf(?DominoHand $hand): array
+    {
+        return $hand === null ? [] : array_map(static fn (array $placed): array => ['tile' => $placed['tile']->name(), 'left' => $placed['left'], 'right' => $placed['right']], $hand->line);
+    }
+
+    /**
+     * @param  DominoGame<DominoAccount>  $domino
+     * @return array{tiles: int, reserve: int, closed: bool}
+     */
+    private static function boneyardOf(DominoGame $domino): array
+    {
+        $hand = $domino->hand();
+
+        return [
+            'tiles' => $hand === null ? 0 : count($hand->boneyard),
+            'reserve' => $domino->reserve(),
+            'closed' => $hand !== null && $hand->closed(),
+        ];
+    }
+
+    /**
+     * What each side was written from the ends in the hand, in the order of
+     * the sides — every side 0 before a hand (ADR 039 decision 45).
+     *
+     * @return list<array{side: int, points: int}>
+     */
+    private static function scoredOf(RoomTable $table, ?DominoHand $hand): array
+    {
+        return array_map(static fn (int $side): array => ['side' => $side, 'points' => $hand === null ? 0 : $hand->scored[$side]], range(0, $table->sides() - 1));
     }
 
     /**
@@ -354,7 +543,7 @@ final class DominoDriver extends RoomGameDriver
         $level = $domino->standing($seat) === RoomSeatStanding::Computer ? ($game->computer ?? RoomSeats::ALONE) : self::STAND_IN;
         $choice = DominoEngine::choose($domino->view($seat), $level, RoomSeed::computer($game->id, $domino->ply));
 
-        return ['kind' => RoomActKind::Play, 'path' => $choice['end'] === null ? [$choice['tile']->name()] : [$choice['tile']->name(), $choice['end']]];
+        return ['kind' => RoomActKind::Play, 'path' => DominoEngine::path($choice)];
     }
 
     /** The turn's time, the table, the computer's level and the balances the game ended with, by side. */
@@ -366,7 +555,7 @@ final class DominoDriver extends RoomGameDriver
             'turn_ms' => (int) $game->turn_ms,
             'table' => self::table($game)->value,
             'computer' => $game->computer?->value,
-            'balances' => array_map(static fn (array $side): int => $side['balance'], $domino->ledger->sides),
+            'balances' => $domino->ledger->balances(),
         ];
     }
 
@@ -375,6 +564,8 @@ final class DominoDriver extends RoomGameDriver
      * host's end — or `$endedMs`, an end the reader knows of before it is
      * written — and each seat's presence now, remembered for the same game,
      * moment, presence and acts.
+     *
+     * @return DominoGame<DominoAccount>
      */
     private function replay(RoomGame $game, int $nowMs, ?int $endedMs = null): DominoGame
     {
@@ -441,25 +632,26 @@ final class DominoDriver extends RoomGameDriver
 
     /**
      * Whether the judge takes a play of the seat to move as a device posted
-     * it: `[tile]` for a hand's first tile, else `[tile, end]`, a tile the
-     * seat holds that fits that end.
+     * it, read as the replay reads a stored one (`DominoGame::played()`):
+     * `[tile]` for a hand's first tile, `[tile, end]` for a tile the seat
+     * holds at an end listed for it, or two to four doubles at their ends,
+     * one of the seat's plays of several (ADR 039 decision 9).
      *
+     * @param  DominoGame<DominoAccount>  $domino
      * @param  list<string>  $path
      */
     private static function takes(DominoGame $domino, array $path, int $nowMs): bool
     {
         $hand = $domino->hand();
-        $tile = DominoTile::tryOf($path[0] ?? '');
-        $end = $path[1] ?? null;
 
-        if ($hand === null || $tile === null || count($path) !== ($hand->line === [] ? 1 : 2) || ($end !== null && ! DominoTile::isEnd($end))) {
-            return false;
-        }
-
-        return $hand->play($tile, $end, $nowMs, false) !== null;
+        return $hand !== null && DominoGame::played($hand, DominoAct::play($domino->ply, $path, $nowMs, false)) !== null;
     }
 
-    /** A seat's own part: its tiles, what it drew, and its plays in its own turn. */
+    /**
+     * A seat's own part: its tiles, what it drew, and its plays in its own turn.
+     *
+     * @param  DominoGame<DominoAccount>  $domino
+     */
     private static function mine(DominoGame $domino, int $seat): RoomDominoMineData
     {
         $hand = $domino->hand();
@@ -476,7 +668,80 @@ final class DominoDriver extends RoomGameDriver
         );
     }
 
-    /** The sheet of the hand that just ended, in the phases `sheet` and `over`. */
+    /**
+     * A seat's own part of a game of «Telefon 365»: its tiles, what it drew,
+     * and in its own turn its plays — one tile at each end listed, the
+     * plays of several doubles, each end a tile fits and may not go to —,
+     * all of the table and its own tiles (ADR 039 decisions 18, 45).
+     *
+     * @param  DominoGame<DominoAccount>  $domino
+     */
+    private static function telefonMine(DominoGame $domino, int $seat): RoomDomino365MineData
+    {
+        $hand = $domino->hand();
+        $turn = $domino->turn() === $seat;
+        $legal = $turn ? $domino->legal() : [];
+        $together = $turn ? $domino->together() : [];
+        $barred = $turn ? $domino->barred() : [];
+
+        return new RoomDomino365MineData(
+            seat: $seat,
+            tiles: $hand === null ? [] : DominoTile::names($hand->tiles[$seat]),
+            drawn: $hand === null ? [] : DominoTile::names($hand->drawn[$seat] ?? []),
+            legal: $legal === [] ? null : array_map(static fn (array $play): array => ['tile' => $play['tile']->name(), 'ends' => $play['ends']], $legal),
+            together: $together === [] ? null : array_map(static fn (array $play): array => array_map(static fn (array $pair): array => ['tile' => $pair['tile']->name(), 'end' => $pair['end']], $play), $together),
+            barred: $barred === [] ? null : array_map(static fn (array $bar): array => ['tile' => $bar['tile']->name(), 'end' => $bar['end'], 'why' => $bar['why']], $barred),
+            may_yield: $turn && $domino->mayGive(),
+            away: $domino->away($seat),
+        );
+    }
+
+    /**
+     * The sheet of the hand of «Telefon 365» that just ended, in the phases
+     * `sheet` and `over`: «101»'s, with what each side was written from the
+     * ends in it and the pips its bonus — or a tied hand's pot — was
+     * rounded up from (ADR 039 decisions 18, 45). A knockout has none.
+     *
+     * @param  DominoGame<DominoAccount>  $domino
+     */
+    private static function telefonSheet(DominoGame $domino): ?RoomDomino365SheetData
+    {
+        $hand = $domino->sheet();
+
+        if ($hand === null) {
+            return null;
+        }
+
+        $count = $hand->count ?? throw new LogicException('A hand that is over has its count.');
+        $next = $domino->next();
+        $winner = $count['winner'];
+        $pips = match (true) {
+            $winner !== null => array_sum($count['counts']) - $count['counts'][$winner],
+            $count['tied'] => array_sum($count['left']),
+            default => 0,
+        };
+
+        return new RoomDomino365SheetData(
+            hand: $hand->number,
+            ending: $hand->ending ?? throw new LogicException('A hand that is over has its ending.'),
+            by: $hand->by ?? throw new LogicException('A hand that is over has the seat that ended it.'),
+            winner: $winner,
+            left: array_map(static fn (int $seat): array => ['seat' => $seat, 'tiles' => DominoTile::names($hand->tiles[$seat]), 'pips' => $count['left'][$seat]], array_keys($hand->tiles)),
+            counts: array_map(static fn (int $side, int $pips): array => ['side' => $side, 'pips' => $pips], array_keys($count['counts']), $count['counts']),
+            gain: $count['gain'],
+            pips: $pips,
+            scored: self::scoredOf($domino->table, $hand),
+            lines: $domino->lines[$hand->number] ?? [],
+            next: $next === null ? null : ['seat' => $next[0] ?? throw new LogicException('A hand of «Telefon 365» always names its next opener.'), 'why' => $next[1]],
+            until_ms: $domino->untilMs(),
+        );
+    }
+
+    /**
+     * The sheet of the hand that just ended, in the phases `sheet` and `over`.
+     *
+     * @param  DominoGame<DominoAccount>  $domino
+     */
     private static function sheet(DominoGame $domino): ?RoomDominoSheetData
     {
         $hand = $domino->sheet();
@@ -508,9 +773,11 @@ final class DominoDriver extends RoomGameDriver
      * below 0, and its side's place, none for a game stopped — the winning
      * side first, then by place and seat; and those taunts.
      *
+     * @param  DominoGame<DominoAccount>  $domino
      * @param  array<int, int>  $places  each side's dense place by balance
+     * @return array{ending: string, winner: int|null, dry: bool, standing: list<array{player_id: string|null, seat: int, side: int, points: int, place: int|null}>, spent: list<RoomSpentData>}
      */
-    private function result(RoomGame $game, DominoGame $domino, int $nowMs, array $places): RoomDominoResultData
+    private function result(RoomGame $game, DominoGame $domino, int $nowMs, array $places): array
     {
         $spent = RoomTauntCost::spent($game, $nowMs);
         $points = RoomRanking::net(self::outcomePoints($game, $domino), $spent);
@@ -526,24 +793,26 @@ final class DominoDriver extends RoomGameDriver
 
         usort($rows, static fn (array $a, array $b): int => [$a['side'] !== $domino->winner, $a['place'] ?? 0, $a['seat']] <=> [$b['side'] !== $domino->winner, $b['place'] ?? 0, $b['seat']]);
 
-        return new RoomDominoResultData(
-            $won ? RoomDominoResultData::TARGET : RoomDominoResultData::STOPPED,
-            $domino->winner,
-            $domino->dry(),
-            $rows,
-            array_values(array_map(
+        return [
+            'ending' => $won ? RoomDominoResultData::TARGET : RoomDominoResultData::STOPPED,
+            'winner' => $domino->winner,
+            'dry' => $domino->dry(),
+            'standing' => $rows,
+            'spent' => array_values(array_map(
                 static fn (string $player): RoomSpentData => new RoomSpentData($player, $spent[$player]),
                 array_filter(self::seats($game), static fn (?string $player): bool => $player !== null && ($spent[$player] ?? 0) > 0),
             )),
-        );
+        ];
     }
 
     /**
-     * What the game gives each player (ADR 038 decisions 30–31): `MATCH_WIN`
-     * to each player of the side that reached the target, `DRY_WIN` after a
-     * dry win; nothing to anyone else, to a computer's seat or in a game
-     * without a result.
+     * What the game gives each player (ADR 038 decisions 30–31, ADR 039
+     * decision 15): `MATCH_WIN` to each player of the side that won — by
+     * the target or a knockout —, `DRY_WIN` after a dry or a double win;
+     * nothing to anyone else, to a computer's seat or in a game without a
+     * result.
      *
+     * @param  DominoGame<DominoAccount>  $domino
      * @return array<string, int>
      */
     private static function outcomePoints(RoomGame $game, DominoGame $domino): array

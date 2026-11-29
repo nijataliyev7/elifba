@@ -358,24 +358,19 @@ final class TelefonOracle
     /**
      * The account in the fixtures' shape: every side's balance and whether
      * it stands at the 300 line, the pot, the lines the last hand wrote —
-     * with what the line kept of the winner's bonus and pot as `capped`
-     * after them (`DominoTally::$capped`, decision 18's order) —, whether
-     * the game is over, its winner, a double win and how it ended:
-     * `knockout` when a play won it, `target` when a hand did.
+     * what the line kept of the winner's bonus and pot the `capped` line
+     * after them (decision 18's order, decision 35) —, whether the game is
+     * over, its winner, a double win and how it ended: `knockout` when a
+     * play won it, `target` when a hand did.
      *
-     * @param  int|null  $winner  the side that won the last hand, whose the capped points were
      * @return array<string, mixed>
      */
-    public static function account(DominoTally $tally, ?int $winner, ?string $ending): array
+    public static function account(DominoTally $tally, ?string $ending): array
     {
         $lines = array_map(
             static fn (array $line): array => ['side' => $line['side'], 'line' => $line['line']->value, 'points' => $line['points']],
             $tally->lines,
         );
-
-        if ($tally->capped > 0) {
-            $lines[] = ['side' => $winner, 'line' => 'capped', 'points' => $tally->capped];
-        }
 
         return [
             'sides' => array_map(static fn (array $side): array => ['balance' => $side['balance'], 'lined' => $side['lined']], $tally->sides),

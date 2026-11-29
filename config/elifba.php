@@ -150,6 +150,16 @@ return [
                 3 => ['deals' => 40],
             ],
 
+            // «Telefon 365» (§12 "Telefon 365", ADR 039 decisions 20, 44):
+            // «Orta» plays the play that scores most at once, then «101»'s
+            // order; «Çətin» plays each of its plays out in `deals` deals of
+            // the tiles it has not seen and weighs each hand by what the
+            // account would write. A count set from a bench of its choices
+            // (Y10), never a time.
+            'domino_365' => [
+                3 => ['deals' => 20],
+            ],
+
             // Its move is stored no sooner than this after its turn began
             // (ADR 036 decision 8), so a page draws the player's own move
             // before the answer arrives.
@@ -162,8 +172,12 @@ return [
         // began, the same time whatever the seat holds; a seat is away
         // after `away_after` turns in a row were played for it; a game
         // copies `sheet_ms`, the pause on a hand's sheet before the next
-        // hand opens, as `room_games.reveal_ms` at its start.
+        // hand opens, as `room_games.reveal_ms` at its start. `offered_365`
+        // offers «Telefon 365» (`RoomMechanic::offered()`) before Y10P draws
+        // it: false here, true only in the tests that play it; Y10P removes
+        // the key (ADR 039 decision 41).
         'domino' => [
+            'offered_365' => false,
             'think_ms' => 1_200,
             'away_after' => 2,
             'sheet_ms' => 10_000,

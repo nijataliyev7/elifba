@@ -22,12 +22,9 @@ use InvalidArgumentException;
  * pot as written — each only when it is above zero (reading 18); a tied
  * hand's `bank_added`; a void hand's none. A play writes no line.
  *
- * What the 300 line kept of a won hand's bonus and pot is `capped`, the
- * last hand's. Decision 18 makes it a third line, `capped`, of
- * `RoomLedgerLine` (decision 12) — but `DominoLedgerTest` holds that every
- * case of that enum is a line of «101»'s fixtures, and decision 13 holds
- * that test unchanged in Y9; so the line waits for Y10's state, and until
- * then the amount stands here.
+ * What the 300 line kept of a won hand's bonus and pot is the third line,
+ * `capped`, with the winner's side, after the other two — written to
+ * nobody (ADR 039 decisions 18, 35; until Y10 an amount of its own).
  *
  * @phpstan-import-type Line from DominoAccount
  *
@@ -38,14 +35,12 @@ final readonly class DominoTally implements DominoAccount
     /**
      * @param  list<Side>  $sides  in the order of the sides
      * @param  list<Line>  $lines  what the last hand changed, in order
-     * @param  int  $capped  what the 300 line kept of the last hand's bonus and pot (T24)
      * @param  int|null  $won  the side that has won the game
      */
     private function __construct(
         public array $sides,
         public int $bank,
         public array $lines,
-        public int $capped,
         private ?int $won,
         private int $target,
         private int $line,
@@ -63,7 +58,21 @@ final readonly class DominoTally implements DominoAccount
      */
     public static function start(int $sides, int $target, int $line, int $knockout, int $double): self
     {
-        return new self(array_fill(0, $sides, ['balance' => 0, 'lined' => false]), 0, [], 0, null, $target, $line, $knockout, $double);
+        return new self(array_fill(0, $sides, ['balance' => 0, 'lined' => false]), 0, [], null, $target, $line, $knockout, $double);
+    }
+
+    /**
+     * The account as a seat's view has it — each side's balance and the pot
+     * —, with nobody to have won: what the computer's «Çətin» writes a hand
+     * it plays out to (ADR 039 decision 44).
+     *
+     * @param  list<int>  $balances  each side's, in the order of the sides
+     */
+    public static function resume(array $balances, int $bank, int $target, int $line, int $knockout, int $double): self
+    {
+        $start = self::start(count($balances), $target, $line, $knockout, $double);
+
+        return $start->with(array_map($start->side(...), $balances), $bank, [], null);
     }
 
     /**
@@ -76,16 +85,15 @@ final readonly class DominoTally implements DominoAccount
      */
     public function scored(int $side, int $points, bool $lined): array
     {
-        // ADR 039 is silent on what the 300 line keeps of a `5-5` opening:
-        // decision 18's `capped` line names the bonus and the pot. Here it is
-        // no line and no `capped`; the hand's `laid` says what was written.
+        // What the 300 line keeps of a `5-5` opening is no line (ADR 039
+        // decision 34): the hand's `laid` says what was written.
         $balance = $this->balance($side);
         $written = $lined ? min($points, $this->room($balance)) : $points;
         $sides = $this->sides;
         $sides[$side] = $this->side($balance + $written);
         $won = $this->won ?? ($points === $this->knockout ? $side : null);
 
-        return [$this->with($sides, $this->bank, [], 0, $won), $written];
+        return [$this->with($sides, $this->bank, [], $won), $written];
     }
 
     /**
@@ -97,8 +105,8 @@ final readonly class DominoTally implements DominoAccount
     {
         return match ($ending) {
             RoomHandEnding::Finished, RoomHandEnding::Blocked => $this->win($winner ?? throw new InvalidArgumentException('A won hand has a winner.'), $points, $ending === RoomHandEnding::Finished),
-            RoomHandEnding::Tied => $this->with($this->sides, $this->bank + $points, $points > 0 ? [['side' => null, 'line' => RoomLedgerLine::BankAdded, 'points' => $points]] : [], 0, $this->won),
-            RoomHandEnding::Void => $this->with($this->sides, $this->bank, [], 0, $this->won),
+            RoomHandEnding::Tied => $this->with($this->sides, $this->bank + $points, $points > 0 ? [['side' => null, 'line' => RoomLedgerLine::BankAdded, 'points' => $points]] : [], $this->won),
+            RoomHandEnding::Void => $this->with($this->sides, $this->bank, [], $this->won),
         };
     }
 
@@ -160,10 +168,16 @@ final readonly class DominoTally implements DominoAccount
         return max(0, $this->target - $this->balance($side));
     }
 
+    public function balances(): array
+    {
+        return array_map(static fn (array $side): int => $side['balance'], $this->sides);
+    }
+
     /**
      * A side won a hand with a bonus of `$gain` (T20, T21): the bonus is
      * written first, then the pot, each only as far as the 300 line, and
-     * what the line kept of either is written to nobody; the pot is empty
+     * what the line kept of either is written to nobody — the `capped`
+     * line, the winner's, after the other two —; the pot is empty
      * after it all the same (T24, T25, reading 18). After a hand a seat
      * finished, the game is over when some side stands at 365 or more and
      * one side alone has the highest balance (T27, reading 20); after a
@@ -179,7 +193,7 @@ final readonly class DominoTally implements DominoAccount
         $kept = $gain - $bonus + $this->bank - $pot;
         $lines = [];
 
-        foreach ([[RoomLedgerLine::Gained, $bonus], [RoomLedgerLine::BankTaken, $pot]] as [$line, $points]) {
+        foreach ([[RoomLedgerLine::Gained, $bonus], [RoomLedgerLine::BankTaken, $pot], [RoomLedgerLine::Capped, $kept]] as [$line, $points]) {
             if ($points > 0) {
                 $lines[] = ['side' => $side, 'line' => $line, 'points' => $points];
             }
@@ -188,7 +202,7 @@ final readonly class DominoTally implements DominoAccount
         $sides = $this->sides;
         $sides[$side] = $this->side($balance);
 
-        return $this->with($sides, 0, $lines, $kept, $finished ? $this->top($sides) : $this->won);
+        return $this->with($sides, 0, $lines, $finished ? $this->top($sides) : $this->won);
     }
 
     /**
@@ -232,8 +246,8 @@ final readonly class DominoTally implements DominoAccount
      * @param  list<Side>  $sides
      * @param  list<Line>  $lines
      */
-    private function with(array $sides, int $bank, array $lines, int $capped, ?int $won): self
+    private function with(array $sides, int $bank, array $lines, ?int $won): self
     {
-        return new self($sides, $bank, $lines, $capped, $won, $this->target, $this->line, $this->knockout, $this->double);
+        return new self($sides, $bank, $lines, $won, $this->target, $this->line, $this->knockout, $this->double);
     }
 }

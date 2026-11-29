@@ -5,6 +5,7 @@ namespace App\Domain\Rooms\Support\Drivers;
 use App\Domain\Content\Enums\RoomGameKind;
 use App\Domain\Content\Enums\RoomMechanic;
 use App\Domain\Rooms\Data\RoomActData;
+use App\Domain\Rooms\Data\RoomDomino365Data;
 use App\Domain\Rooms\Data\RoomDominoData;
 use App\Domain\Rooms\Data\RoomGameSetupData;
 use App\Domain\Rooms\Data\RoomMatchData;
@@ -123,7 +124,7 @@ abstract class RoomGameDriver
      *
      * @param  Collection<int, RoomPlayer>  $rows  the room's players not removed, in order
      * @param  bool  $screen  the big screen's read, with the host's account: nobody's phone, so no player's own purchase (ADR 037 decision 13) and no seat's own tiles (ADR 038 decision 6)
-     * @return array{live: bool, round: RoomRoundData|null, match: RoomMatchData|null, domino: RoomDominoData|null}
+     * @return array{live: bool, round: RoomRoundData|null, match: RoomMatchData|null, domino: RoomDominoData|RoomDomino365Data|null}
      */
     abstract public function part(Room $room, RoomGame $game, Collection $rows, ?RoomPlayer $mine, int $nowMs, bool $screen = false): array;
 
