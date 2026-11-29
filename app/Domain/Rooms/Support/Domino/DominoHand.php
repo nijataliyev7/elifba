@@ -262,9 +262,11 @@ final class DominoHand
      * — exactly one of `together()`, its tiles in the order of the ends.
      * Null when the judge does not take it. Each tile goes to the line in
      * the order given, the telephone named at the play that covers a
-     * double's second side (T8); then the hand is finished, void, or what
-     * follows by itself is folded in, and the play's points are asked of
-     * the variant (T10, T11), counted once, after the last tile.
+     * double's second side (T8); the play's points are asked of the
+     * variant (T10, T11), counted once, after the last tile; then the hand
+     * is void, stops at a play that wins the game — nothing follows it and
+     * nobody is to move, its last tile or not (T26, ADR 039 decision 28) —,
+     * is finished, or what follows by itself is folded in.
      *
      * @param  list<Pair>  $pairs
      */
@@ -308,10 +310,21 @@ final class DominoHand
         $next->drawn = [];
         $then = [];
 
-        if ($next->tiles[$seat] === []) {
-            $next->finish(RoomHandEnding::Finished, $seat, $atMs);
-        } elseif ($this->line === [] && $this->variant->void($next)) {
+        if ($next->tiles[$seat] !== [] && $this->line === [] && $this->variant->void($next)) {
             $next->finish(RoomHandEnding::Void, $seat, $atMs);
+        }
+
+        $score = $this->variant->points($next);
+
+        if ($next->ending !== null) {
+            // Void: nothing follows.
+        } elseif ($score['wins']) {
+            // ADR 039 T26, reading 19, as amended (Y9): the play ends the game at
+            // once — nothing follows it by itself, nobody is to move, and the hand
+            // is neither finished nor counted, though it was the seat's last tile.
+            $next->turn = null;
+        } elseif ($next->tiles[$seat] === []) {
+            $next->finish(RoomHandEnding::Finished, $seat, $atMs);
         } else {
             $follow = DominoRules::follow(
                 $next->tiles,
@@ -345,7 +358,6 @@ final class DominoHand
             }
         }
 
-        $score = $this->variant->points($next);
         $next->scored[$this->table->sideOf($seat)] += $score['points'];
         $next->laid = ['pairs' => $pairs, 'points' => $score['points'], 'lined' => $score['lined']];
         $next->last = ['seat' => $seat, 'kind' => 'play', 'tile' => $pairs[0]['tile'], 'end' => $pairs[0]['end'], 'stoodIn' => $stoodIn, 'then' => $then];

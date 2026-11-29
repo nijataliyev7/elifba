@@ -25,7 +25,7 @@ use App\Domain\Rooms\Enums\RoomOpenerWhy;
  * @template-covariant TAccount of DominoAccount = DominoLedger
  *
  * @phpstan-type Count array{winner: int|null, tied: bool, left: list<int>, counts: list<int>, gain: int, bank: int}
- * @phpstan-type Score array{points: int, lined: bool}
+ * @phpstan-type Score array{points: int, lined: bool, wins: bool}
  * @phpstan-type Laid array{tile: DominoTile, end: string}
  */
 interface DominoVariant
@@ -101,8 +101,9 @@ interface DominoVariant
     public function together(DominoHand $hand): array;
 
     /**
-     * What the play that led to this hand scores, and whether the 300 line
-     * holds it (ADR 039 T10, T11, T24).
+     * What the play that led to this hand scores, whether the 300 line
+     * holds it (ADR 039 T10, T11, T24), and whether it wins the game at
+     * once (T26): then nothing follows it by itself.
      *
      * @return Score
      */

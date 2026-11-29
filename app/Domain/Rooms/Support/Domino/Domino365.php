@@ -345,7 +345,8 @@ final class Domino365 implements DominoVariant
      * `5-5` opening a later hand scores 10, through the 300 line (reading
      * 2: every hand after hand 1; reading 7: no other first tile scores,
      * though its pips be five or ten). A void hand's first tile scores
-     * nothing (reading 5).
+     * nothing (reading 5). A play of exactly 35 wins the game at once
+     * (T26).
      */
     public function points(DominoHand $hand): array
     {
@@ -354,18 +355,18 @@ final class Domino365 implements DominoVariant
         // above zero, and a `5-5` or a `0-0` there can make one. T10 is the
         // rule (decision 12: the text of decisions 4–5 decides): the sum decides.
         if ($hand->ending === RoomHandEnding::Void) {
-            return ['points' => 0, 'lined' => false];
+            return ['points' => 0, 'lined' => false, 'wins' => false];
         }
 
         if (count($hand->line) === 1) {
             return $hand->number > 1 && $hand->line[0]['tile'] === DominoTile::of('5-5')
-                ? ['points' => self::OPENING, 'lined' => true]
-                : ['points' => 0, 'lined' => false];
+                ? ['points' => self::OPENING, 'lined' => true, 'wins' => false]
+                : ['points' => 0, 'lined' => false, 'wins' => false];
         }
 
-        $sum = $hand->sum();
+        $points = self::scores($hand->sum()) ? $hand->sum() : 0;
 
-        return ['points' => self::scores($sum) ? $sum : 0, 'lined' => false];
+        return ['points' => $points, 'lined' => false, 'wins' => $points === self::KNOCKOUT];
     }
 
     /** T19, as R16: the sum of the tiles' pips — but `0-0` alone counts 10. */

@@ -67,6 +67,10 @@ test('ADR 039 reading 19 — a knockout wins for the side that scored the 35, wh
         ->and($game->overMs)->toBe($acts[15]->actedMs)
         ->and($hand?->laid['points'] ?? null)->toBe(35)
         ->and($hand?->over())->toBeFalse()
+        // Nothing follows the 35 by itself: nobody draws or passes, nobody is to move (decision 28).
+        ->and($hand?->last['then'] ?? null)->toBe([])
+        ->and($hand?->turn)->toBeNull()
+        ->and($hand?->count)->toBeNull()
         ->and($game->sheet())->toBeNull()
         ->and($game->next())->toBeNull()
         ->and($game->turn())->toBeNull()

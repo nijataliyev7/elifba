@@ -278,7 +278,7 @@ final class Domino101 implements DominoVariant
      */
     public function points(DominoHand $hand): array
     {
-        return ['points' => 0, 'lined' => false];
+        return ['points' => 0, 'lined' => false, 'wins' => false];
     }
 
     /** R16: the sum of the tiles' pips — but `0-0` alone counts 10. */
