@@ -539,9 +539,9 @@ it('names the family of each game the setup offers and what each level holds', f
 
     $setup = pagesProps($this->actingAs($this->resad)->get(route('rooms.show', $room)))['catalog'];
 
-    // Y6 lists «101» (ADR 038 decision 73).
-    expect(array_column($setup['mechanics'], 'mechanic'))->toBe(['recall_order', 'recall_cells', 'next_in_sequence', 'odd_one_out', 'anagram', 'spelling', 'draughts', 'domino_101'])
-        ->and(array_column($setup['mechanics'], 'family'))->toBe(['memory', 'memory', 'logic', 'logic', 'words', 'words', 'board', 'domino']);
+    // Y6 lists «101» (ADR 038 decision 73), Y10P «Telefon 365» (ADR 039 decision 41).
+    expect(array_column($setup['mechanics'], 'mechanic'))->toBe(['recall_order', 'recall_cells', 'next_in_sequence', 'odd_one_out', 'anagram', 'spelling', 'draughts', 'domino_101', 'domino_365'])
+        ->and(array_column($setup['mechanics'], 'family'))->toBe(['memory', 'memory', 'logic', 'logic', 'words', 'words', 'board', 'domino', 'domino']);
 
     foreach ($setup['mechanics'] as $offer) {
         $mechanic = RoomMechanic::from($offer['mechanic']);

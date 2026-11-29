@@ -172,11 +172,14 @@ export type SheetView365 = Omit<SheetView, 'lines'> & {
  * side's points from the ends, the bonus with its rounding in the state's
  * numbers (`pips` → `gain`, decision 45: a page sums nothing), and the
  * account's lines — the bonus written, the pot taken or added, what the
- * 300 line kept.
+ * 300 line kept. With `sideNameOf` each side's points from the ends are
+ * said with its name («Yerdən: Rəşad 35 · Aygün 20»), so three and four
+ * sides are told apart.
  */
 export function sheetView365(
     domino: Pick<RoomDomino365, 'sheet'>,
     nameOf: (seat: number) => string,
+    sideNameOf?: (side: number) => string,
 ): SheetView365 | null {
     const sheet = domino.sheet;
 
@@ -191,7 +194,15 @@ export function sheetView365(
         scored: {
             key: 'rooms.domino.sheet.scored',
             params: {
-                counts: sheet.scored.map((row) => row.points).join(' : '),
+                counts:
+                    sideNameOf === undefined
+                        ? sheet.scored.map((row) => row.points).join(' : ')
+                        : sheet.scored
+                              .map(
+                                  (row) =>
+                                      `${sideNameOf(row.side)} ${row.points}`,
+                              )
+                              .join(' · '),
             },
         },
         bonus:

@@ -1,3 +1,4 @@
+import { Check, Lock } from 'lucide-react';
 import { useState } from 'react';
 import type { UIEvent } from 'react';
 import { HAND_ACROSS } from '@/components/rooms/domino/places';
@@ -29,6 +30,13 @@ const GAP_PX = 5;
  * (`handPlaces()`), so a tile that moves between the rows — a hand of
  * eight drawing, the viewer's own play — keeps its node and never enters
  * again. One row is 108px: 10 above the tiles, 92, 6 under them.
+ *
+ * «Telefon 365» (docs/frontend.md rule 15 "Telefon 365", ADR 039
+ * decisions 51 and 52): a tile barred at every end it fits («qıfıl»,
+ * `locked`) stands unlit with a small lock on its corner and its name
+ * saying why, and a tap on it is the page's — it posts nothing, and the
+ * line says why; while several doubles are chosen (`ticks`) the doubles
+ * that may go are lit, each with a tick box, filled when it is ticked.
  */
 export function DominoHand({
     tiles,
@@ -40,6 +48,9 @@ export function DominoHand({
     drawAt = null,
     dealt = false,
     dimmed = false,
+    locked,
+    lockedName,
+    ticks = null,
 }: {
     tiles: string[];
     /** The tiles `mine.legal` offers. */
@@ -55,6 +66,12 @@ export function DominoHand({
     dealt?: boolean;
     /** Under the away card: every tile dimmed. */
     dimmed?: boolean;
+    /** «Telefon 365»: the tiles barred at every end they fit, in the viewer's own turn. */
+    locked?: Set<string>;
+    /** A locked tile's name, saying why («6-5 — xalsız bağlamaq olmaz»). */
+    lockedName?: (tile: string) => string;
+    /** «Telefon 365»: the doubles ticked while several are chosen; null outside the choice. */
+    ticks?: Set<string> | null;
 }) {
     const { t } = useTranslation();
     const { places, across } = handPlaces(tiles);
@@ -99,6 +116,9 @@ export function DominoHand({
                     {places.map(({ tile: name, row, column }, index) => {
                         const lights = turn && lit.has(name);
                         const arriving = drawAt !== null && fresh.has(name);
+                        const lock =
+                            turn && !lights && (locked?.has(name) ?? false);
+                        const ticked = ticks?.has(name) ?? false;
 
                         return (
                             <button
@@ -106,16 +126,32 @@ export function DominoHand({
                                 type="button"
                                 data-tile={name}
                                 data-lit={lights ? '' : undefined}
+                                data-locked={lock ? '' : undefined}
+                                data-ticked={
+                                    ticks !== null && lights
+                                        ? String(ticked)
+                                        : undefined
+                                }
                                 aria-label={
                                     lights
                                         ? t('rooms.domino.tile', { tile: name })
-                                        : name
+                                        : lock && lockedName !== undefined
+                                          ? lockedName(name)
+                                          : name
                                 }
                                 aria-disabled={lights ? undefined : true}
                                 aria-pressed={
-                                    lights ? picked === name : undefined
+                                    lights
+                                        ? ticks !== null
+                                            ? ticked
+                                            : picked === name
+                                        : undefined
                                 }
-                                onClick={lights ? () => onTap(name) : undefined}
+                                onClick={
+                                    lights || lock
+                                        ? () => onTap(name)
+                                        : undefined
+                                }
                                 className={cn(
                                     'relative aspect-[1/2] justify-self-center rounded-[7px] transition-[transform,opacity] duration-150 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/60 motion-reduce:transition-none',
                                     lights &&
@@ -150,6 +186,32 @@ export function DominoHand({
                                     tile={name}
                                     className="size-full drop-shadow-[0_1px_1px_rgb(0_0_0/0.25)]"
                                 />
+                                {lock && (
+                                    <span
+                                        aria-hidden
+                                        className="absolute -top-1.5 -right-1.5 grid size-5 place-items-center rounded-full border bg-card text-foreground shadow-sm"
+                                    >
+                                        <Lock className="size-3" />
+                                    </span>
+                                )}
+                                {ticks !== null && lights && (
+                                    <span
+                                        aria-hidden
+                                        className={cn(
+                                            'absolute -top-1.5 -right-1.5 grid size-5 place-items-center rounded-[5px] border-2 shadow-sm',
+                                            ticked
+                                                ? 'border-primary bg-primary text-primary-foreground'
+                                                : 'border-foreground/70 bg-card',
+                                        )}
+                                    >
+                                        {ticked && (
+                                            <Check
+                                                strokeWidth={3}
+                                                className="size-3.5"
+                                            />
+                                        )}
+                                    </span>
+                                )}
                             </button>
                         );
                     })}

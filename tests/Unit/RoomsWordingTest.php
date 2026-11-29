@@ -131,10 +131,11 @@ it('says «otaq» only where the thing itself is named', function (): void {
         ->and($az)->not->toHaveKey('rooms.show.title');
 });
 
-it('words the rivalry strip in exactly the strings ADR 027, ADR 034 and ADR 038 list, in both languages', function (): void {
+it('words the rivalry strip in exactly the strings ADR 027, ADR 034, ADR 038 and ADR 039 list, in both languages', function (): void {
     // ADR 027 decision 19: the strip's and the lanes' words, nothing more; ADR 034 decision 23: a match's gap in pieces;
-    // ADR 038 decision 48: a domino game's sides, its target, a closed account and the bank.
-    $keys = ['ahead', 'away', 'behind', 'label', 'leads', 'level', 'level_others', 'more', 'more_short', 'no_points', 'pieces_ahead', 'pieces_behind', 'pieces_leads', 'took_lead', 'took_lead_you', 'you', 'us', 'them', 'target', 'closed', 'waiting', 'bank'];
+    // ADR 038 decision 48: a domino game's sides, its target, a closed account and the bank; ADR 039 decision 53: «Telefon 365»'s
+    // 300 line and its pot said with the target.
+    $keys = ['ahead', 'away', 'behind', 'label', 'leads', 'level', 'level_others', 'more', 'more_short', 'no_points', 'pieces_ahead', 'pieces_behind', 'pieces_leads', 'took_lead', 'took_lead_you', 'you', 'us', 'them', 'target', 'closed', 'waiting', 'bank', 'lined', 'pot'];
 
     foreach (['az', 'en'] as $locale) {
         /** @var array<string, string> $translations */
@@ -339,14 +340,15 @@ it('words the invitation link in exactly the strings ADR 033 lists, in both lang
 
 /**
  * The privacy notice's rows in force: the latest record that rewords it —
- * ADR 038 as built in Y6, which adds a domino game's plays to the line
+ * ADR 039 as built in Y10P, which names a play of several doubles among a
+ * domino game's plays, which ADR 038 as built in Y6 added to the line
  * «Cavablar:» that ADR 037 wrote.
  *
  * @return array{az: array<string, string>, en: array<string, string>}
  */
 function roomNoticeInForce(): array
 {
-    $rows = roomWordingOf('038-domino-101.md');
+    $rows = roomWordingOf('039-domino-telefon-365.md');
     $notice = static fn (array $texts): array => array_filter($texts, static fn (string $key): bool => str_starts_with($key, 'privacy.'), ARRAY_FILTER_USE_KEY);
 
     return ['az' => $notice($rows['az']), 'en' => $notice($rows['en'])];
@@ -455,15 +457,18 @@ it('words the anagram\'s clue, shuffle and bought letter in exactly the strings 
     }
 });
 
-it('words the domino pages in exactly the keys docs/frontend.md rule 15 "Domino" lists, in both languages', function (): void {
-    // docs/frontend.md rule 15 "Domino" → "Words": the page's keys, each `a.{b,c}` a key per name, nothing more.
+it('words the domino pages in exactly the keys docs/frontend.md rule 15 "Domino" and "Telefon 365" list, in both languages', function (): void {
+    // docs/frontend.md rule 15 "Domino" → "Words", and "Telefon 365"'s words (ADR 039 decision 26): the pages' keys, each `a.{b,c}` a key per name, nothing more.
     $rule = (string) file_get_contents(base_path('docs/frontend.md'));
     $start = strpos($rule, '- **Words.** Every string is in `lang/az.json` and `lang/en.json`: `rooms.setup.families.domino`');
+    $phone = strpos($rule, '**Words** go into `lang/az.json` and `lang/en.json` in the second session: `rooms.mechanics.domino_365.');
 
-    expect($start)->not->toBeFalse('rule 15 "Domino" has its words');
+    expect($start)->not->toBeFalse('rule 15 "Domino" has its words')
+        ->and($phone)->not->toBeFalse('rule 15 "Telefon 365" has its words');
 
-    $words = substr($rule, (int) $start, (int) strpos($rule, "\n", (int) $start) - (int) $start);
-    preg_match_all('/`([a-z_.0-9]+)(?:\.\{([a-z_0-9,]+)\})?`/', $words, $matches, PREG_SET_ORDER);
+    $words = substr($rule, (int) $start, (int) strpos($rule, "\n", (int) $start) - (int) $start)
+        .substr($rule, (int) $phone, (int) strpos($rule, "\n", (int) $phone) - (int) $phone);
+    preg_match_all('/`([a-z_.0-9]+)(?:\.\{([a-z_0-9,.]+)\})?`/', $words, $matches, PREG_SET_ORDER);
     $listed = [];
 
     foreach ($matches as $match) {
@@ -477,7 +482,7 @@ it('words the domino pages in exactly the keys docs/frontend.md rule 15 "Domino"
     }
 
     $own = static fn (string $key): bool => str_starts_with($key, 'rooms.domino.') || str_starts_with($key, 'rooms.table.') || str_starts_with($key, 'rooms.turn.')
-        || $key === 'rooms.setup.families.domino' || str_starts_with($key, 'rooms.mechanics.domino_101.');
+        || $key === 'rooms.setup.families.domino' || str_starts_with($key, 'rooms.mechanics.domino_101.') || str_starts_with($key, 'rooms.mechanics.domino_365.');
 
     foreach (['az', 'en'] as $locale) {
         /** @var array<string, string> $translations */
@@ -502,7 +507,15 @@ it('words the domino pages in exactly the keys docs/frontend.md rule 15 "Domino"
 
     expect($en['rooms.setup.families.domino'])->toBe('Domino')
         ->and($az['rooms.setup.families.domino'])->toBe('Domino')
-        ->and($en['rooms.mechanics.domino_101.name'])->toBe('101');
+        ->and($en['rooms.mechanics.domino_101.name'])->toBe('101')
+        // «Telefon 365» by its name in both languages, as the glossary names it (ADR 039 decision 17).
+        ->and($az['rooms.mechanics.domino_365.name'])->toBe('Telefon 365')
+        ->and($en['rooms.mechanics.domino_365.name'])->toBe('Telefon 365');
+
+    // The strip's words of «Telefon 365» are rule 15's too (`rooms.rivalry.{lined,pot}`), in both languages.
+    foreach (['az' => $az, 'en' => $en] as $locale => $translations) {
+        expect($translations)->toHaveKeys(['rooms.rivalry.lined', 'rooms.rivalry.pot'], $locale);
+    }
 });
 
 /**
@@ -554,7 +567,7 @@ function neverSaidInRoomText(string $key, string $text): array
 function neverSaidOnDominoPages(array $translations): array
 {
     $own = static fn (string $key): bool => str_starts_with($key, 'rooms.domino.') || str_starts_with($key, 'rooms.table.') || str_starts_with($key, 'rooms.turn.')
-        || str_starts_with($key, 'rooms.rivalry.') || $key === 'rooms.setup.families.domino' || str_starts_with($key, 'rooms.mechanics.domino_101.');
+        || str_starts_with($key, 'rooms.rivalry.') || $key === 'rooms.setup.families.domino' || str_starts_with($key, 'rooms.mechanics.domino_101.') || str_starts_with($key, 'rooms.mechanics.domino_365.');
 
     $found = [];
 

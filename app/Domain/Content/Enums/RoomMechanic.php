@@ -2,8 +2,6 @@
 
 namespace App\Domain\Content\Enums;
 
-use Illuminate\Support\Facades\Config;
-
 /**
  * The rules of an adults' room round (docs/architecture.md §12 "Room
  * games", ADR 023). The rules are code in `Rooms` (a builder in
@@ -77,8 +75,7 @@ enum RoomMechanic: string
      * «Telefon 365»: the second local domino game on «101»'s core — points
      * from the ends in fives, a telephone with two arms, hands played to
      * 365 (Y10, ADR 039). A domino game: no rounds, no answer; its level is
-     * a turn's time. Built and not offered until Y10P draws it
-     * (`offered()`, ADR 039 decision 41).
+     * a turn's time. Y10P draws it and lists it (ADR 039 decision 41).
      */
     case Domino365 = 'domino_365';
 
@@ -91,19 +88,6 @@ enum RoomMechanic: string
             self::Draughts => RoomFamily::Board,
             self::Domino101, self::Domino365 => RoomFamily::Domino,
         };
-    }
-
-    /**
-     * Whether a room offers the game: every one but «Telefon 365», which Y10
-     * builds without its pages and offers only while
-     * `elifba.rooms.domino.offered_365` is on — off in every instance, on in
-     * the tests that play it — until Y10P draws it and removes this (ADR 039
-     * decision 41, as «101» was in Y5). `Rooms\Support\RoomPlayable` and the
-     * welcome page's section ask it.
-     */
-    public function offered(): bool
-    {
-        return $this !== self::Domino365 || Config::boolean('elifba.rooms.domino.offered_365');
     }
 
     /** A race of rounds or a board game: the family's (ADR 034 decision 1). */

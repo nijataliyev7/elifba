@@ -16,7 +16,6 @@ import type { RoomSound } from '@/components/rooms/use-room-sound';
 import type { ServerClock } from '@/rooms/clock';
 import type {
     RoomBoardGame,
-    RoomDomino,
     RoomDominoGame,
     RoomGame,
     RoomMatch,
@@ -24,7 +23,8 @@ import type {
     RoomRound,
     RoomState,
 } from '@/rooms/contract';
-import { domino101 } from '@/components/rooms/domino/variant';
+import { dominoDrawn } from '@/components/rooms/domino/variant';
+import type { DominoDrawn } from '@/components/rooms/domino/variant';
 
 /*
  * A room game's views by its kind (docs/frontend.md rule 15 "Board games",
@@ -50,7 +50,8 @@ export type LiveGame =
           kind: 'domino';
           state: RoomState;
           game: RoomDominoGame;
-          domino: RoomDomino;
+          /** «101»'s or «Telefon 365»'s state (`dominoDrawn()`, ADR 039 decision 56). */
+          drawn: DominoDrawn;
       };
 
 /** The state's live game, or null outside one. */
@@ -69,10 +70,10 @@ export function liveGame(state: RoomState | null): LiveGame | null {
         return { kind: 'board', state, game, match: state.match };
     }
 
-    const domino = domino101(state);
+    const drawn = dominoDrawn(state);
 
-    if (game.kind === 'domino' && domino !== null) {
-        return { kind: 'domino', state, game, domino };
+    if (game.kind === 'domino' && drawn !== null) {
+        return { kind: 'domino', state, game, drawn };
     }
 
     return null;
@@ -176,7 +177,7 @@ export const GAME_VIEWS: {
         Title: ({ live, motion }) =>
             createElement(DominoTitle, {
                 game: live.game,
-                domino: live.domino,
+                domino: live.drawn.domino,
                 motion: motion.round,
             }),
         Phone: ({ live, ...parts }) =>
@@ -184,14 +185,14 @@ export const GAME_VIEWS: {
                 ...parts,
                 state: live.state,
                 game: live.game,
-                domino: live.domino,
+                drawn: live.drawn,
             }),
         Screen: ({ live, ...parts }) =>
             createElement(ScreenDomino, {
                 ...parts,
                 state: live.state,
                 game: live.game,
-                domino: live.domino,
+                drawn: live.drawn,
             }),
         // A domino game the host stops ends without a result, as a match does (ADR 038 decision 30).
         stop: 'rooms.match.stop_description',
@@ -267,13 +268,13 @@ export function GameEnd({
     motion: RoomMotion;
     big?: boolean;
 }) {
-    const domino = domino101(state);
+    const drawn = dominoDrawn(state);
 
-    if (game.kind === 'domino' && domino?.phase === 'over') {
+    if (game.kind === 'domino' && drawn?.domino.phase === 'over') {
         return createElement(DominoEnd, {
             state,
             game,
-            domino,
+            drawn,
             placeLabels,
             motion,
             big,

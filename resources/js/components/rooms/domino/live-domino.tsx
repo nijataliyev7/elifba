@@ -1,27 +1,37 @@
 import { Head } from '@inertiajs/react';
 import { Bot } from 'lucide-react';
-import type { ReactNode } from 'react';
+import { useRef } from 'react';
+import type { ReactNode, RefObject } from 'react';
 import { gameLabel } from '@/components/rooms/catalog';
 import { computerOf } from '@/components/rooms/computer';
+import { useDealt, useDominoArrival } from '@/components/rooms/domino/arrival';
 import { DominoHand } from '@/components/rooms/domino/domino-hand';
 import { DominoLine } from '@/components/rooms/domino/domino-line';
 import { DominoStrip } from '@/components/rooms/domino/domino-strip';
 import { DominoTable } from '@/components/rooms/domino/domino-table';
 import type { DominoArrival } from '@/components/rooms/domino/domino-table';
 import { HandSheet } from '@/components/rooms/domino/hand-sheet';
+import { dominoSeatName } from '@/components/rooms/domino/names';
+import { pointsWords, scoredPlay } from '@/components/rooms/domino/points';
+import { PointsLabel } from '@/components/rooms/domino/points-label';
+import { sideKey } from '@/components/rooms/domino/sides';
 import {
     dealtNow,
     PHONE_PX,
     tableArrival,
 } from '@/components/rooms/domino/stage';
+import { barredWhy } from '@/components/rooms/domino/taps';
 import { DominoDefs } from '@/components/rooms/domino/tile';
 import {
     AFTER_STEPS_MS,
     turnSteps,
+    turnSteps365,
     viewerSeat,
     yourPlay,
 } from '@/components/rooms/domino/turn';
+import type { TurnSteps, TurnSteps365 } from '@/components/rooms/domino/turn';
 import { useDominoActs } from '@/components/rooms/domino/use-domino-acts';
+import type { DominoDrawn } from '@/components/rooms/domino/variant';
 import { FrameTitle, ScreenHead } from '@/components/rooms/game-head';
 import { Countdown } from '@/components/rooms/live-round';
 import { rivalOf } from '@/components/rooms/rivalry';
@@ -29,7 +39,6 @@ import { useRivalry } from '@/components/rooms/rivalry-strip';
 import type { RivalryIcons } from '@/components/rooms/rivalry-strip';
 import { TauntReaction, TauntThrow } from '@/components/rooms/taunt-parts';
 import type { TauntList } from '@/components/rooms/taunt-parts';
-import { useArrival } from '@/components/rooms/use-arrival';
 import type { RoomMotion } from '@/components/rooms/use-motion';
 import type { RoomSound } from '@/components/rooms/use-room-sound';
 import { useServerNow } from '@/components/rooms/use-server-now';
@@ -37,34 +46,98 @@ import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
 import { useTranslation } from '@/hooks/use-translation';
 import { useWakeLock } from '@/hooks/use-wake-lock';
+import type { Translate } from '@/hooks/use-translation';
 import type { ServerClock } from '@/rooms/clock';
-import type { RoomDomino, RoomDominoGame, RoomState } from '@/rooms/contract';
+import type {
+    RoomDomino,
+    RoomDomino365,
+    RoomDominoGame,
+    RoomPlayer,
+    RoomState,
+} from '@/rooms/contract';
+
+/** A turn's steps in either game (`turnSteps()`, `turnSteps365()`). */
+export function stepsOf(drawn: DominoDrawn): TurnSteps | TurnSteps365 {
+    return drawn.phoned !== null
+        ? turnSteps365(drawn.phoned)
+        : turnSteps(drawn.classic);
+}
 
 /**
- * The act a page saw arrive at `domino`'s ply (the rooms' one
- * `useArrival()`): a play flies from its seat, a «Sən aç» moves nothing;
- * null on a page opened on the position, a state more than one ply ahead
- * and a state fetched again.
+ * «Telefon 365»'s points label for the play a page saw arrive (ADR 039
+ * decision 50), over `root`: «:name +:points yerdən», «Siz …» on the
+ * player's own phone; none for a play that scored nothing, a knockout,
+ * «101», or a play the page did not see arrive.
  */
-export function useDominoArrival(
-    game: string,
-    domino: RoomDomino,
-): DominoArrival | null {
-    return useArrival(game, domino.ply, null, () =>
-        domino.last === null
-            ? null
-            : {
-                  seat: domino.last.seat,
-                  tile: domino.last.kind === 'play' ? domino.last.tile : null,
-                  key: `${game}:${domino.ply}`,
-              },
+export function ScoredLabel({
+    root,
+    drawn,
+    game,
+    players,
+    viewer,
+    arrival,
+    big = false,
+}: {
+    root: RefObject<HTMLElement | null>;
+    drawn: DominoDrawn;
+    game: RoomDominoGame;
+    players: RoomPlayer[];
+    viewer: string | null;
+    arrival: DominoArrival | null;
+    big?: boolean;
+}) {
+    const { t } = useTranslation();
+    const phoned = drawn.phoned;
+    const scored =
+        phoned === null || arrival === null ? null : scoredPlay(phoned);
+
+    if (phoned === null || scored === null) {
+        return null;
+    }
+
+    const side = phoned.sides.find((one) => one.side === scored.side);
+    const own = viewer !== null && viewerSeat(phoned, viewer) === scored.seat;
+
+    return (
+        <PointsLabel
+            key={scored.key}
+            root={root}
+            tile={scored.tile}
+            side={side === undefined ? '' : sideKey(phoned, side)}
+            words={labelWords(
+                t,
+                own,
+                () =>
+                    dominoSeatName(
+                        t,
+                        players,
+                        phoned,
+                        computerOf(game),
+                        scored.seat,
+                        !big,
+                    ),
+                scored.points,
+            )}
+            big={big}
+        />
     );
 }
 
-/** Whether the page saw the hand it shows open: its number one more than the hand it drew (the deal). */
-export function useDealt(game: string, domino: RoomDomino): boolean {
-    return (
-        useArrival(game, domino.hand?.number ?? 0, null, () => true) === true
+/** The label's words, cut round the points (`pointsWords()`). */
+function labelWords(
+    t: Translate,
+    own: boolean,
+    name: () => string,
+    points: number,
+): { before: string; number: string; after: string } {
+    const mark = '\u0000';
+
+    return pointsWords(
+        own
+            ? t('rooms.domino.points_own', { points: mark })
+            : t('rooms.domino.points', { name: name(), points: mark }),
+        mark,
+        points,
     );
 }
 
@@ -87,12 +160,18 @@ export function useDealt(game: string, domino: RoomDomino): boolean {
  * the band and the tab's title says «● Sizin növbənizdir»; a seat's phone
  * holds a wake lock while its game is live. A seat played for while its
  * player is away shows the away card over its dimmed tiles.
+ *
+ * «Telefon 365» (docs/frontend.md rule 15 "Telefon 365") on the same
+ * parts: the cross and the telephone on the table, a lock on a barred
+ * tile, the choice of several doubles in the line and the hand, a play's
+ * points rising and flying to the strip (`ScoredLabel`), which moves as
+ * they land.
  */
 export function LiveDomino({
     roomId,
     state,
     game,
-    domino,
+    drawn,
     clock,
     placeLabels,
     refresh,
@@ -106,7 +185,7 @@ export function LiveDomino({
     roomId: string;
     state: RoomState;
     game: RoomDominoGame;
-    domino: RoomDomino;
+    drawn: DominoDrawn;
     clock: ServerClock;
     placeLabels: string[];
     refresh: () => void;
@@ -118,18 +197,20 @@ export function LiveDomino({
     footer?: ReactNode;
 }) {
     const { t } = useTranslation();
+    const { domino, phoned } = drawn;
+    const root = useRef<HTMLDivElement>(null);
     const now = useServerNow(clock, true);
     const viewer = state.me.player_id;
     const seat = viewerSeat(domino, viewer);
     const turn = yourPlay(domino, viewer);
-    const arrival = useDominoArrival(game.id, domino);
+    const arrival = useDominoArrival(game.id, drawn);
     // Only in the moment the hand opens: a tile that comes later is drawn as what it is (ADR 038 "As built (Y7)").
-    const dealt = dealtNow(useDealt(game.id, domino), domino) && motion.phase;
+    const dealt = dealtNow(useDealt(game.id, drawn), domino) && motion.phase;
     const rivalry = useRivalry(state, viewer);
     const acts = useDominoActs({
         roomId,
         gameId: game.id,
-        domino,
+        drawn,
         clock,
         refresh,
         onGone,
@@ -141,11 +222,16 @@ export function LiveDomino({
         acts.posted !== null &&
         acts.posted.ply + 1 === domino.ply &&
         acts.posted.path[0] === arrival.tile;
-    const steps = arrival === null ? null : turnSteps(domino);
+    const steps = arrival === null ? null : stepsOf(drawn);
     const drawAt =
         steps?.steps.find((step) => step.kind === 'draw' && step.seat === seat)
             ?.at ?? null;
     const mine = domino.mine;
+    // The posted tiles stand on the line until the state answers: a tile, or the doubles of a play of several.
+    const pendingTiles = new Set(
+        (acts.pending ?? []).filter((_, index) => index % 2 === 0),
+    );
+    const phonedMine = phoned?.mine ?? null;
 
     useWakeLock(seat !== null && domino.phase !== 'over');
 
@@ -154,6 +240,7 @@ export function LiveDomino({
             {turn && <Head title={t('rooms.match.turn_title')} />}
             <DominoDefs />
             <div
+                ref={root}
                 data-phase={domino.phase}
                 data-ply={domino.ply}
                 data-hand={domino.hand?.number}
@@ -170,11 +257,15 @@ export function LiveDomino({
                         rivalry={rivalry}
                         state={state}
                         game={game}
-                        domino={domino}
+                        drawn={drawn}
                         viewer={viewer}
                         placeLabels={placeLabels}
                         icons={icons}
-                        moves={motion.strip}
+                        // «Telefon 365»: a state the page did not see arrive shows the balances as they are (ADR 039 decision 50).
+                        moves={
+                            motion.strip &&
+                            (phoned === null || arrival !== null)
+                        }
                     >
                         <TauntThrow
                             roomId={roomId}
@@ -199,7 +290,7 @@ export function LiveDomino({
 
                 <div className="relative flex min-h-[200px] flex-1 flex-col px-2">
                     <DominoTable
-                        domino={domino}
+                        drawn={drawn}
                         table={game.table}
                         players={state.players}
                         computer={computerOf(game)}
@@ -227,7 +318,7 @@ export function LiveDomino({
 
                 <div className="shrink-0 px-4">
                     <DominoLine
-                        domino={domino}
+                        drawn={drawn}
                         game={game}
                         players={state.players}
                         viewer={viewer}
@@ -242,6 +333,12 @@ export function LiveDomino({
                         onYield={acts.yieldOpening}
                         motion={motion.phase}
                         arrived={arrival !== null}
+                        reason={acts.reason}
+                        together={turn && acts.together}
+                        ticked={acts.ticked?.length ?? null}
+                        sendable={acts.sendable}
+                        onTogether={acts.startTogether}
+                        onSend={acts.sendTogether}
                     />
                 </div>
 
@@ -253,7 +350,7 @@ export function LiveDomino({
                                 acts.pending === null
                                     ? mine.tiles
                                     : mine.tiles.filter(
-                                          (tile) => tile !== acts.pending?.[0],
+                                          (tile) => !pendingTiles.has(tile),
                                       )
                             }
                             lit={acts.lit}
@@ -264,6 +361,20 @@ export function LiveDomino({
                             drawAt={motion.phase ? drawAt : null}
                             dealt={dealt}
                             dimmed={mine.away}
+                            locked={acts.locked}
+                            lockedName={(tile) =>
+                                t(
+                                    `rooms.domino.tile_barred.${barredWhy(phonedMine, tile) ?? 'closing'}`,
+                                    { tile },
+                                )
+                            }
+                            ticks={
+                                acts.ticked === null
+                                    ? null
+                                    : new Set(
+                                          acts.ticked.map((one) => one.tile),
+                                      )
+                            }
                         />
                         {mine.away && (
                             <div className="absolute inset-0 z-10 flex items-center justify-center px-4">
@@ -294,7 +405,7 @@ export function LiveDomino({
                     <div className="absolute inset-x-0 top-[6.25rem] bottom-0 z-30 flex flex-col justify-end">
                         <HandSheet
                             key={`sheet:${domino.sheet.hand}`}
-                            domino={domino}
+                            drawn={drawn}
                             target={game.target}
                             players={state.players}
                             computer={computerOf(game)}
@@ -308,6 +419,15 @@ export function LiveDomino({
                         />
                     </div>
                 )}
+
+                <ScoredLabel
+                    root={root}
+                    drawn={drawn}
+                    game={game}
+                    players={state.players}
+                    viewer={viewer}
+                    arrival={arrival}
+                />
             </div>
             {footer !== undefined && footer !== null && footer !== false && (
                 <div className="mx-auto w-full max-w-xl px-4 pb-6">
@@ -331,7 +451,7 @@ export function DominoTitle({
     big = false,
 }: {
     game: RoomDominoGame;
-    domino: RoomDomino;
+    domino: Pick<RoomDomino | RoomDomino365, 'hand' | 'phase'>;
     motion?: boolean;
     big?: boolean;
 }) {

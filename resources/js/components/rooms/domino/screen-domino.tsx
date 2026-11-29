@@ -1,14 +1,18 @@
+import { useRef } from 'react';
 import { computerOf } from '@/components/rooms/computer';
+import { useDominoArrival } from '@/components/rooms/domino/arrival';
 import { DominoLine } from '@/components/rooms/domino/domino-line';
 import { DominoStrip } from '@/components/rooms/domino/domino-strip';
 import { DominoTable } from '@/components/rooms/domino/domino-table';
 import { HandSheet } from '@/components/rooms/domino/hand-sheet';
 import {
     DominoTitle,
-    useDominoArrival,
+    ScoredLabel,
+    stepsOf,
 } from '@/components/rooms/domino/live-domino';
 import { DominoDefs } from '@/components/rooms/domino/tile';
-import { AFTER_STEPS_MS, turnSteps } from '@/components/rooms/domino/turn';
+import { AFTER_STEPS_MS } from '@/components/rooms/domino/turn';
+import type { DominoDrawn } from '@/components/rooms/domino/variant';
 import { Countdown } from '@/components/rooms/live-round';
 import { useRivalry } from '@/components/rooms/rivalry-strip';
 import type { RivalryIcons } from '@/components/rooms/rivalry-strip';
@@ -18,7 +22,7 @@ import type { TauntList } from '@/components/rooms/taunt-parts';
 import type { RoomMotion } from '@/components/rooms/use-motion';
 import { useServerNow } from '@/components/rooms/use-server-now';
 import type { ServerClock } from '@/rooms/clock';
-import type { RoomDomino, RoomDominoGame, RoomState } from '@/rooms/contract';
+import type { RoomDominoGame, RoomState } from '@/rooms/contract';
 
 /**
  * A live domino game on the big screen (docs/frontend.md rule 15 "Domino"
@@ -30,12 +34,13 @@ import type { RoomDomino, RoomDominoGame, RoomState } from '@/rooms/contract';
  * boneyard at one corner. Never a hand: the screen has no tiles to show,
  * whoever's account it reads with. The sheet opens over the table by
  * itself; a taunt's reaction covers the whole screen. It writes nothing
- * and moves only what it saw arrive.
+ * and moves only what it saw arrive. In «Telefon 365» a play's points
+ * rise over its tile and fly to the strip here too (`ScoredLabel`).
  */
 export function ScreenDomino({
     state,
     game,
-    domino,
+    drawn,
     clock,
     placeLabels,
     motion,
@@ -45,7 +50,7 @@ export function ScreenDomino({
 }: {
     state: RoomState;
     game: RoomDominoGame;
-    domino: RoomDomino;
+    drawn: DominoDrawn;
     clock: ServerClock;
     placeLabels: string[];
     motion: RoomMotion;
@@ -53,28 +58,31 @@ export function ScreenDomino({
     taunts: TauntList;
     tauntsHidden: boolean;
 }) {
+    const { domino, phoned } = drawn;
+    const root = useRef<HTMLElement>(null);
     const now = useServerNow(clock, true);
-    const arrival = useDominoArrival(game.id, domino);
+    const arrival = useDominoArrival(game.id, drawn);
     const rivalry = useRivalry(state, null);
 
     return (
         <section
+            ref={root}
             data-phase={domino.phase}
             data-ply={domino.ply}
             data-hand={domino.hand?.number}
             data-motion={motion.phase ? 'on' : undefined}
-            className="flex min-h-0 flex-1 flex-col gap-[2vh]"
+            className="relative flex min-h-0 flex-1 flex-col gap-[2vh]"
         >
             <DominoDefs />
             <DominoStrip
                 rivalry={rivalry}
                 state={state}
                 game={game}
-                domino={domino}
+                drawn={drawn}
                 viewer={null}
                 placeLabels={placeLabels}
                 icons={icons}
-                moves={motion.strip}
+                moves={motion.strip && (phoned === null || arrival !== null)}
                 big
             />
 
@@ -95,7 +103,7 @@ export function ScreenDomino({
                 />
                 <div className="min-w-0">
                     <DominoLine
-                        domino={domino}
+                        drawn={drawn}
                         game={game}
                         players={state.players}
                         viewer={null}
@@ -109,7 +117,7 @@ export function ScreenDomino({
 
             <div className="relative flex min-h-0 flex-1">
                 <DominoTable
-                    domino={domino}
+                    drawn={drawn}
                     table={game.table}
                     players={state.players}
                     computer={computerOf(game)}
@@ -141,7 +149,7 @@ export function ScreenDomino({
                             <div data-sheet-panel className="my-auto">
                                 <HandSheet
                                     key={`sheet:${domino.sheet.hand}`}
-                                    domino={domino}
+                                    drawn={drawn}
                                     target={game.target}
                                     players={state.players}
                                     computer={computerOf(game)}
@@ -149,7 +157,7 @@ export function ScreenDomino({
                                     now={now}
                                     rises={
                                         arrival !== null
-                                            ? turnSteps(domino).ends +
+                                            ? stepsOf(drawn).ends +
                                               AFTER_STEPS_MS
                                             : null
                                     }
@@ -160,6 +168,16 @@ export function ScreenDomino({
                     </div>
                 )}
             </div>
+
+            <ScoredLabel
+                root={root}
+                drawn={drawn}
+                game={game}
+                players={state.players}
+                viewer={null}
+                arrival={arrival}
+                big
+            />
         </section>
     );
 }

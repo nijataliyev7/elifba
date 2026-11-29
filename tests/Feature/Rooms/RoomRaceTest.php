@@ -827,8 +827,9 @@ it('offers the setup of a game to the host of an open room alone, as the server 
         ['mechanic' => 'anagram', 'family' => 'words', 'difficulties' => [1, 2, 3, 4]],
         ['mechanic' => 'spelling', 'family' => 'words', 'difficulties' => [1, 2, 3, 4]],
         ['mechanic' => 'draughts', 'family' => 'board', 'difficulties' => [1, 2, 3]],
-        // Y6 lists «101» (ADR 038 decision 73): a turn's time at each level.
+        // Y6 lists «101» (ADR 038 decision 73), Y10P «Telefon 365» (ADR 039 decision 41): a turn's time at each level.
         ['mechanic' => 'domino_101', 'family' => 'domino', 'difficulties' => [1, 2, 3]],
+        ['mechanic' => 'domino_365', 'family' => 'domino', 'difficulties' => [1, 2, 3]],
     ], 'rounds' => ['min' => 5, 'max' => 20]];
     $setup = $this->actingAs($this->host)->get(route('rooms.show', $this->room))->viewData('page')['props']['catalog'];
     expect([

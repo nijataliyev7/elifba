@@ -64,3 +64,26 @@ export function eitherDomino(
 ): RoomDomino | RoomDomino365 | null {
     return dominoOf(state)?.domino ?? null;
 }
+
+/**
+ * A domino game's state as its components draw it: the state in either
+ * game's shape, with `classic` set for «101» and `phoned` for «Telefon
+ * 365» — the other null —, so a component tells them apart by which is
+ * set and never by the mechanic's name (ADR 039 decisions 46 and 56).
+ */
+export type DominoDrawn =
+    | { domino: RoomDomino; classic: RoomDomino; phoned: null }
+    | { domino: RoomDomino365; classic: null; phoned: RoomDomino365 };
+
+/** The state's domino game as its components draw it (`DominoDrawn`), else null. */
+export function dominoDrawn(state: DominoState): DominoDrawn | null {
+    const game = dominoOf(state);
+
+    if (game === null) {
+        return null;
+    }
+
+    return game.mechanic === 'domino_365'
+        ? { domino: game.domino, classic: null, phoned: game.domino }
+        : { domino: game.domino, classic: game.domino, phoned: null };
+}

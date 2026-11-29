@@ -42,8 +42,7 @@ use Symfony\Component\HttpFoundation\Response;
 /**
  * Domino in a room — «101» and «Telefon 365» —, for feature tests (docs/
  * architecture.md §12 "Domino", "Telefon 365"; ADR 038, ADR 039). `on()`
- * turns the rooms area on and offers «Telefon 365», which no instance does
- * before Y10P draws it (ADR 039 decision 41).
+ * turns the rooms area on with a fixed key, which keys the deals.
  * A game is chosen through `ChooseRoomGame` and started through
  * `StartRoomGame`, as a host's requests would, and then given a known
  * seed, so its deals are the same on every run. A seat plays through the
@@ -74,7 +73,6 @@ final class DominoRooms
     {
         Rooms::on();
         Config::set('app.key', 'base64:'.base64_encode(str_repeat('d', 32)));
-        Config::set('elifba.rooms.domino.offered_365', true);
     }
 
     /**

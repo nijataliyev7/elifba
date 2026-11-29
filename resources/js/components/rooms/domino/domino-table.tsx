@@ -2,12 +2,18 @@ import { Bot, Flag, Timer } from 'lucide-react';
 import { useLayoutEffect, useRef, useState } from 'react';
 import type { RefObject } from 'react';
 import {
+    drawnEnds,
+    layoutArms,
+    PHONE_ARMS,
+    SCREEN_ARMS,
+} from '@/components/rooms/domino/arms';
+import type { ArmsLine, DrawnEnd } from '@/components/rooms/domino/arms';
+import {
     layoutChain,
     PHONE_CHAIN,
     SCREEN_CHAIN,
     upright,
 } from '@/components/rooms/domino/chain';
-import type { ChainLayout, ChainTile } from '@/components/rooms/domino/chain';
 import { dominoSeatName, sideTone } from '@/components/rooms/domino/names';
 import {
     othersInTurn,
@@ -24,6 +30,7 @@ import {
     PHONE_CHIP_PX,
     stepKey,
 } from '@/components/rooms/domino/stage';
+import { KNOCKOUT_MS } from '@/components/rooms/domino/points';
 import { Stepped, StepMark } from '@/components/rooms/domino/stepped';
 import type { PlayPath } from '@/components/rooms/domino/taps';
 import {
@@ -35,10 +42,18 @@ import {
 import {
     PASS_SHOWN_MS,
     stepCounts,
+    stepCounts365,
     turnSteps,
+    turnSteps365,
     viewerSeat,
 } from '@/components/rooms/domino/turn';
-import type { SteppedCount } from '@/components/rooms/domino/turn';
+import type {
+    SteppedCount,
+    TurnStep,
+    TurnStep365,
+} from '@/components/rooms/domino/turn';
+import type { AnyPlayPath } from '@/components/rooms/domino/use-domino-acts';
+import type { DominoDrawn } from '@/components/rooms/domino/variant';
 import { reducedMotion } from '@/components/rooms/motion-dom';
 import { secondsUntil } from '@/components/rooms/use-server-now';
 import { useTranslation } from '@/hooks/use-translation';
@@ -46,14 +61,58 @@ import { cn } from '@/lib/utils';
 import type {
     RoomComputerLevel,
     RoomDomino,
-    RoomDominoEnd,
+    RoomDomino365,
+    RoomDomino365End,
     RoomDominoPlaced,
     RoomPlayer,
     RoomTable,
 } from '@/rooms/contract';
 
-/** A play the page saw arrive and draws moving: its seat, its tile and its moment's key. */
-export type DominoArrival = { seat: number; tile: string | null; key: string };
+/**
+ * A play the page saw arrive and draws moving: its seat, its tile and its
+ * moment's key — in «Telefon 365» also every tile it laid (`tiles`), the
+ * doubles of a play of several flying together.
+ */
+export type DominoArrival = {
+    seat: number;
+    tile: string | null;
+    key: string;
+    tiles?: string[];
+};
+
+/** A placed tile as the table draws it, of either game's layout: «Telefon 365»'s telephone ringed («halqa»). */
+type DrawnTile = {
+    tile: string;
+    near: number;
+    far: number;
+    x: number;
+    y: number;
+    angle: number;
+    phone?: boolean;
+};
+
+/** Where a tile played at an end would lie, of either game's layout. */
+type DrawnTarget = {
+    end: RoomDomino365End;
+    x: number;
+    y: number;
+    angle: number;
+};
+
+/** A line laid out for the table: «101»'s snake (`layoutChain()`) or «Telefon 365»'s cross (`layoutArms()`). */
+export type DrawnLayout = {
+    tiles: DrawnTile[];
+    targets: DrawnTarget[];
+    unit: number;
+    viewBox: [number, number, number, number];
+};
+
+/**
+ * The knockout's stamp on the table («möhür», docs/frontend.md rule 15
+ * "Telefon 365", ADR 039 decision 54): its words — «Nokaut» large, «:name
+ * · bir gedişdə 35 xal» under it.
+ */
+export type DominoStamp = { title: string; line: string };
 
 /** The last seconds of a turn, when the seat's ring turns the wrong colour with `Timer`. */
 const URGENT_S = 5;
@@ -135,6 +194,79 @@ export function withPending(
         : [...domino.line, { tile, left: number, right: other }];
 }
 
+/**
+ * The line of «Telefon 365» with the viewer's posted play at its ends —
+ * one tile, or the doubles of a play of several —, lying as each end makes
+ * it lie, until the state answers (docs/frontend.md rule 15 "Telefon
+ * 365"). How a tile at an end lies is the drawing's, never a judgement:
+ * whether it fits, and whether a double becomes the telephone, is the
+ * server's answer.
+ */
+export function withPending365(
+    domino: Pick<RoomDomino365, 'line' | 'phone' | 'arms' | 'ends'>,
+    pending: readonly string[] | null,
+): ArmsLine {
+    if (pending === null) {
+        return domino;
+    }
+
+    if (pending.length === 1) {
+        const [a, b] = tileNumbers(pending[0]);
+
+        return {
+            line: [{ tile: pending[0], left: a, right: b }],
+            phone: null,
+            arms: { up: [], down: [] },
+        };
+    }
+
+    let line = domino.line;
+    let phone = domino.phone;
+    let up = domino.arms.up;
+    let down = domino.arms.down;
+
+    for (let index = 0; index + 1 < pending.length; index += 2) {
+        const tile = pending[index];
+        const end = pending[index + 1];
+        const [a, b] = tileNumbers(tile);
+        const number = domino.ends.find((one) => one.end === end)?.number ?? a;
+        const other = a === number ? b : a;
+
+        if (end === 'left') {
+            line = [{ tile, left: other, right: number }, ...line];
+            phone = phone === null ? null : phone + 1;
+        } else if (end === 'right') {
+            line = [...line, { tile, left: number, right: other }];
+        } else if (end === 'up') {
+            up = [...up, { tile, near: number, far: other }];
+        } else {
+            down = [...down, { tile, near: number, far: other }];
+        }
+    }
+
+    return { line, phone, arms: { up, down } };
+}
+
+/** «101»'s posted play as `withPending()` reads it: a tile alone, or at the line's left or right end. */
+function classicPath(pending: AnyPlayPath | null): PlayPath | null {
+    if (pending === null) {
+        return null;
+    }
+
+    if (pending.length === 1) {
+        return [pending[0]];
+    }
+
+    const [tile, end] = pending;
+
+    return end === 'left' || end === 'right' ? [tile, end] : null;
+}
+
+/** A drawn end's words: its target's name («Yuxarı uca · :number») or its place in the table's name («yuxarı :number»). */
+export function endWordsKey(end: DrawnEnd, target: boolean): string {
+    return `rooms.domino.${end.arm ? 'arm' : 'end'}_${target ? 'at' : 'side'}.${end.side}`;
+}
+
 /** Where the chain's box stands in the table, in px. */
 function chainBox(
     width: number,
@@ -196,9 +328,17 @@ function chainBox(
  * state fetched again draw it still, as does `prefers-reduced-motion`.
  * The viewer's own posted tile stands at its end in its side's colour
  * until the state answers (`pending`).
+ *
+ * «Telefon 365» (docs/frontend.md rule 15 "Telefon 365", ADR 039
+ * decisions 48, 49 and 54): the row, the telephone and its arms as the
+ * cross turned a quarter (`layoutArms()`, «dik»), the telephone ringed
+ * («halqa») and named so; up to four targets, each named where its end is
+ * drawn (`drawnEnds()`); a play of several doubles flying together; and on
+ * a page that saw a knockout end the game, the felt dimmed and its stamp
+ * («möhür», `stamp`) from `KNOCKOUT_MS.stamp`.
  */
 export function DominoTable({
-    domino,
+    drawn,
     table,
     players,
     computer,
@@ -210,9 +350,10 @@ export function DominoTable({
     pending = null,
     arrival = null,
     still = false,
+    stamp = null,
     className,
 }: {
-    domino: RoomDomino;
+    drawn: DominoDrawn;
     table: RoomTable;
     players: RoomPlayer[];
     computer: RoomComputerLevel | null;
@@ -221,16 +362,19 @@ export function DominoTable({
     now: number | null;
     big?: boolean;
     /** The ends a lifted tile may take: their targets are lit. */
-    targets?: RoomDominoEnd[];
-    onTarget?: (end: RoomDominoEnd) => void;
-    pending?: PlayPath | null;
+    targets?: RoomDomino365End[];
+    onTarget?: (end: RoomDomino365End) => void;
+    pending?: AnyPlayPath | null;
     /** The act the page saw arrive and draws moving; null: everything still. */
     arrival?: DominoArrival | null;
     /** The table as a game ended: no turn, no step. */
     still?: boolean;
+    /** «Telefon 365»'s knockout, on a page that saw it: the felt dims and the stamp stands. */
+    stamp?: DominoStamp | null;
     className?: string;
 }) {
     const { t } = useTranslation();
+    const { domino, classic, phoned } = drawn;
     const box = useRef<HTMLDivElement>(null);
     const chipRefs = useRef<(HTMLElement | null)[]>([]);
     const size = useBoxSize(box);
@@ -246,18 +390,32 @@ export function DominoTable({
         big,
         chips,
     );
-    const line = withPending(domino, pending);
-    const layout =
-        area.width > 0 && area.height > 0
-            ? layoutChain(line, {
+    const fits = area.width > 0 && area.height > 0;
+    const armsLayout =
+        !fits || phoned === null
+            ? null
+            : layoutArms(withPending365(phoned, pending), {
                   width: area.width,
                   height: area.height,
-                  ...(big ? SCREEN_CHAIN : PHONE_CHAIN),
-              })
-            : null;
+                  ...(big ? SCREEN_ARMS : PHONE_ARMS),
+              });
+    const layout: DrawnLayout | null = !fits
+        ? null
+        : phoned !== null
+          ? armsLayout
+          : layoutChain(withPending(classic, classicPath(pending)), {
+                width: area.width,
+                height: area.height,
+                ...(big ? SCREEN_CHAIN : PHONE_CHAIN),
+            });
     const moving = arrival !== null && !still;
-    const steps = moving ? turnSteps(domino).steps : [];
-    const counts = stepCounts(domino);
+    const steps: (TurnStep | TurnStep365)[] = !moving
+        ? []
+        : phoned !== null
+          ? turnSteps365(phoned).steps
+          : turnSteps(classic).steps;
+    const counts =
+        phoned !== null ? stepCounts365(phoned) : stepCounts(classic);
     const [landed, setLanded] = useState<string | null>(null);
     // Drawn while it flies, never once it landed: the line's own tile shows then (ADR 038 "As built (Y7)").
     const flying =
@@ -267,14 +425,79 @@ export function DominoTable({
         flies(arrival.key, landed)
             ? arrival
             : null;
-    const hidden = flying?.tile ?? null;
+    const flyingTiles =
+        flying === null || flying.tile === null
+            ? []
+            : (flying.tiles ?? [flying.tile]);
     const moment = moving ? arrival.key : '';
     const last =
-        domino.last?.kind === 'play' && pending === null
-            ? domino.last.tile
-            : null;
+        pending !== null
+            ? []
+            : phoned !== null
+              ? phoned.last?.kind === 'play'
+                  ? phoned.last.laid.map((one) => one.tile)
+                  : []
+              : classic.last?.kind === 'play'
+                ? [classic.last.tile]
+                : [];
+    const pendingTiles =
+        pending === null ? [] : pending.filter((_, index) => index % 2 === 0);
     const partner = own === null ? null : partnerOf(table, own);
     const boneyard = count < 4;
+    const ends: DrawnEnd[] =
+        phoned !== null && armsLayout !== null
+            ? drawnEnds(phoned, armsLayout)
+            : [];
+    const phoneTile =
+        phoned?.phone === null || phoned === null
+            ? null
+            : (phoned.line[phoned.phone]?.tile ?? null);
+    const label =
+        domino.line.length === 0
+            ? t('rooms.domino.line_empty')
+            : phoned === null
+              ? t('rooms.domino.line', {
+                    count: classic.line.length,
+                    left: classic.ends[0]?.number ?? 0,
+                    right: classic.ends[1]?.number ?? 0,
+                })
+              : t(
+                    phoneTile === null
+                        ? 'rooms.domino.line_365_plain'
+                        : 'rooms.domino.line_365',
+                    {
+                        count:
+                            phoned.line.length +
+                            phoned.arms.up.length +
+                            phoned.arms.down.length,
+                        tile: phoneTile ?? '',
+                        ends: ends
+                            .map((end) =>
+                                t(endWordsKey(end, false), {
+                                    number: end.number,
+                                }),
+                            )
+                            .join(', '),
+                    },
+                );
+    const targetName = (end: RoomDomino365End): string => {
+        const number = domino.ends.find((one) => one.end === end)?.number ?? 0;
+
+        if (phoned === null) {
+            return t(
+                end === 'left'
+                    ? 'rooms.domino.left_end'
+                    : 'rooms.domino.right_end',
+                { number },
+            );
+        }
+
+        const drawnEnd = ends.find((one) => one.end === end);
+
+        return drawnEnd === undefined
+            ? String(number)
+            : t(endWordsKey(drawnEnd, true), { number });
+    };
 
     const chip = (seat: number) => {
         const one = domino.seats[seat];
@@ -342,16 +565,15 @@ export function DominoTable({
                         width={area.width}
                         height={area.height}
                         last={last}
-                        pending={pending?.[0] ?? null}
-                        hidden={hidden}
+                        pending={pendingTiles}
+                        hidden={flyingTiles}
                         targets={targets}
-                        label={
-                            domino.line.length === 0
-                                ? t('rooms.domino.line_empty')
-                                : t('rooms.domino.line', {
-                                      count: domino.line.length,
-                                      left: domino.ends[0]?.number ?? 0,
-                                      right: domino.ends[1]?.number ?? 0,
+                        label={label}
+                        phoneName={
+                            phoneTile === null
+                                ? null
+                                : t('rooms.domino.phone_tile', {
+                                      tile: phoneTile,
                                   })
                         }
                     />
@@ -370,22 +592,13 @@ export function DominoTable({
                                     layout.unit;
                                 const w = Math.max(44, hx * 2 * layout.unit);
                                 const h = Math.max(44, hy * 2 * layout.unit);
-                                const number =
-                                    domino.ends.find(
-                                        (end) => end.end === target.end,
-                                    )?.number ?? 0;
 
                                 return (
                                     <button
                                         key={target.end}
                                         type="button"
                                         data-target={target.end}
-                                        aria-label={t(
-                                            target.end === 'left'
-                                                ? 'rooms.domino.left_end'
-                                                : 'rooms.domino.right_end',
-                                            { number },
-                                        )}
+                                        aria-label={targetName(target.end)}
                                         onClick={() => onTarget(target.end)}
                                         className="absolute z-10 rounded-lg outline-none focus-visible:ring-[3px] focus-visible:ring-white/80"
                                         style={{
@@ -449,20 +662,103 @@ export function DominoTable({
                 </div>
             )}
 
-            {flying !== null && layout !== null && (
-                <Fly
-                    key={flying.key}
-                    chips={chipRefs}
-                    seat={flying.seat}
-                    box={box}
-                    measured={size}
-                    layout={layout}
-                    area={area}
-                    tile={layout.tiles.find((one) => one.tile === flying.tile)}
-                    onLanded={() => setLanded(flying.key)}
-                />
-            )}
+            {flying !== null &&
+                layout !== null &&
+                flyingTiles.map((name, index) => (
+                    <Fly
+                        key={`${flying.key}:${name}`}
+                        chips={chipRefs}
+                        seat={flying.seat}
+                        box={box}
+                        measured={size}
+                        layout={layout}
+                        area={area}
+                        tile={layout.tiles.find((one) => one.tile === name)}
+                        onLanded={
+                            index === flyingTiles.length - 1
+                                ? () => setLanded(flying.key)
+                                : undefined
+                        }
+                    />
+                ))}
+
+            {stamp !== null && <Stamp stamp={stamp} big={big} />}
         </div>
+    );
+}
+
+/**
+ * The knockout's moment on the table («möhür», ADR 039 decision 54): at
+ * `KNOCKOUT_MS.stamp` the felt dims and a stamp tilted −8° stands in its
+ * middle — «Nokaut» large, who played the 35 under it —, scaling in from
+ * 1.8 as it fades in; under `prefers-reduced-motion` the dim and the stamp
+ * stand at once at that moment, neither fading nor turning in. It starts
+ * when it is drawn, which is the moment the page saw begin.
+ */
+function Stamp({ stamp, big }: { stamp: DominoStamp; big: boolean }) {
+    const dim = useRef<HTMLDivElement>(null);
+    const mark = useRef<HTMLDivElement>(null);
+
+    useLayoutEffect(() => {
+        const still = reducedMotion();
+        const timing = (duration: number): KeyframeAnimationOptions => ({
+            delay: KNOCKOUT_MS.stamp,
+            duration: still ? 1 : duration,
+            easing: still ? 'step-start' : 'ease-out',
+            fill: 'backwards',
+        });
+        const turn = 'translate(-50%, -50%) rotate(-8deg)';
+
+        dim.current?.animate([{ opacity: 0 }, { opacity: 1 }], timing(300));
+        mark.current?.animate(
+            still
+                ? [{ opacity: 0 }, { opacity: 1 }]
+                : [
+                      { opacity: 0, transform: `${turn} scale(1.8)` },
+                      { opacity: 1, transform: `${turn} scale(1)` },
+                  ],
+            timing(320),
+        );
+    }, []);
+
+    return (
+        <>
+            <div
+                ref={dim}
+                aria-hidden
+                data-knockout-dim
+                className="pointer-events-none absolute inset-0 z-30 bg-black/45"
+            />
+            <div
+                ref={mark}
+                role="status"
+                data-knockout-stamp
+                style={{ transform: 'translate(-50%, -50%) rotate(-8deg)' }}
+                className={cn(
+                    'pointer-events-none absolute top-1/2 left-1/2 z-30 flex flex-col items-center border-domino-ink text-center whitespace-nowrap text-domino-ink',
+                    big
+                        ? 'rounded-[3vh] border-[1vh] px-[6vh] py-[2vh]'
+                        : 'rounded-xl border-4 px-5 py-2',
+                )}
+            >
+                <b
+                    className={cn(
+                        'leading-none font-extrabold tracking-[0.04em]',
+                        big ? 'text-[13vh]' : 'text-4xl',
+                    )}
+                >
+                    {stamp.title}
+                </b>
+                <small
+                    className={cn(
+                        'font-semibold',
+                        big ? 'mt-[0.6vh] text-[3.4vh]' : 'mt-1 text-[13px]',
+                    )}
+                >
+                    {stamp.line}
+                </small>
+            </div>
+        </>
     );
 }
 
@@ -497,7 +793,46 @@ function TileFrame({ pending }: { pending: boolean }) {
     );
 }
 
-/** The line as one SVG: the tiles with their shadow, the last one framed and the lit targets; the ends carry no badge (ADR 038 decision 101). */
+/** The ring round the telephone («halqa», ADR 039 decision 48): a light ring and a soft glow in `--domino-target`, in the tile's own units; no filter, so no pip is lost under one. */
+function PhoneRing() {
+    return (
+        <>
+            <rect
+                x="-0.24"
+                y="-0.24"
+                width="1.48"
+                height="2.48"
+                rx="0.34"
+                fill="none"
+                style={{ stroke: 'var(--domino-target)' }}
+                strokeOpacity="0.22"
+                strokeWidth="0.22"
+            />
+            <rect
+                x="-0.2"
+                y="-0.2"
+                width="1.4"
+                height="2.4"
+                rx="0.3"
+                fill="none"
+                style={{ stroke: 'var(--domino-target)' }}
+                strokeWidth="0.1"
+            />
+        </>
+    );
+}
+
+/** One name, several, or none, as a list. */
+function named(names: string | readonly string[] | null): readonly string[] {
+    return names === null ? [] : typeof names === 'string' ? [names] : names;
+}
+
+/**
+ * The line as one SVG: the tiles with their shadow, the last play framed
+ * and the lit targets; the ends carry no badge (ADR 038 decision 101). In
+ * «Telefon 365» the telephone is ringed («halqa») and its name says it
+ * (`phoneName`).
+ */
 export function ChainSvg({
     layout,
     width,
@@ -507,16 +842,28 @@ export function ChainSvg({
     hidden,
     targets,
     label,
+    phoneName = null,
 }: {
-    layout: ChainLayout;
+    layout: DrawnLayout;
     width: number;
     height: number;
-    last: string | null;
-    pending: string | null;
-    hidden: string | null;
-    targets: RoomDominoEnd[];
+    /** The last play's tiles — one, or a play of several doubles. */
+    last: string | readonly string[] | null;
+    /** The viewer's posted tiles, framed in its side's colour until the state answers. */
+    pending: string | readonly string[] | null;
+    /** The tiles flying in: drawn once they landed. */
+    hidden: string | readonly string[] | null;
+    targets: readonly string[];
     label: string;
+    /** «Telefon 365»: the telephone's name, «:tile — telefon»; null before it lies. */
+    phoneName?: string | null;
 }) {
+    const lastTiles = named(last);
+    const pendingTiles = named(pending);
+    const hiddenTiles = named(hidden);
+    const framed = (tile: string) =>
+        lastTiles.includes(tile) || pendingTiles.includes(tile);
+
     return (
         <svg
             viewBox={layout.viewBox.join(' ')}
@@ -535,12 +882,14 @@ export function ChainSvg({
                 {layout.tiles.map((tile) => (
                     <g
                         key={tile.tile}
-                        opacity={tile.tile === hidden ? 0 : 1}
+                        opacity={hiddenTiles.includes(tile.tile) ? 0 : 1}
                         transform={`translate(${tile.x} ${tile.y}) rotate(${tile.angle}) translate(-0.5 -1)`}
                     >
                         <TileOutline />
-                        {(tile.tile === last || tile.tile === pending) && (
-                            <TileFrame pending={tile.tile === pending} />
+                        {framed(tile.tile) && (
+                            <TileFrame
+                                pending={pendingTiles.includes(tile.tile)}
+                            />
                         )}
                     </g>
                 ))}
@@ -550,12 +899,23 @@ export function ChainSvg({
                     <g
                         key={tile.tile}
                         data-tile={tile.tile}
-                        opacity={tile.tile === hidden ? 0 : 1}
+                        data-phone={tile.phone === true ? '' : undefined}
+                        opacity={hiddenTiles.includes(tile.tile) ? 0 : 1}
                         transform={`translate(${tile.x} ${tile.y}) rotate(${tile.angle}) translate(-0.5 -1)`}
                     >
+                        {tile.phone === true && (
+                            <>
+                                {phoneName !== null && (
+                                    <title>{phoneName}</title>
+                                )}
+                                <PhoneRing />
+                            </>
+                        )}
                         <TileFace near={tile.near} far={tile.far} />
-                        {(tile.tile === last || tile.tile === pending) && (
-                            <TileFrame pending={tile.tile === pending} />
+                        {framed(tile.tile) && (
+                            <TileFrame
+                                pending={pendingTiles.includes(tile.tile)}
+                            />
                         )}
                     </g>
                 ))}
@@ -616,10 +976,11 @@ function Fly({
     seat: number;
     box: RefObject<HTMLDivElement | null>;
     measured: { width: number; height: number };
-    layout: ChainLayout;
+    layout: DrawnLayout;
     area: { left: number; top: number };
-    tile: ChainTile | undefined;
-    onLanded: () => void;
+    tile: DrawnTile | undefined;
+    /** Once it landed: the last of a play's tiles tells the table. */
+    onLanded?: () => void;
 }) {
     const element = useRef<HTMLDivElement>(null);
     const shadow = useRef<HTMLDivElement>(null);
@@ -657,7 +1018,7 @@ function Fly({
             tile === undefined ||
             table === null
         ) {
-            onLanded();
+            onLanded?.();
 
             return;
         }
@@ -683,7 +1044,9 @@ function Fly({
         };
 
         under.animate(frames.shadow, timing);
-        fly.animate(frames.tile, timing).finished.then(onLanded, onLanded);
+        const done = () => onLanded?.();
+
+        fly.animate(frames.tile, timing).finished.then(done, done);
     }, [chips, seat, box, measured, layout, area, tile, unit, onLanded]);
 
     if (tile === undefined) {
@@ -753,7 +1116,7 @@ function SeatChip({
     moment: string;
     /** A step's mark stands under the chip, not over it. */
     below: boolean;
-    steps: ReturnType<typeof turnSteps>['steps'];
+    steps: (TurnStep | TurnStep365)[];
     /** How many backs it draws at most beside the count. */
     backs: number;
     /** A screen's side seat: its name over its tiles, so it stays narrow. */
@@ -962,7 +1325,7 @@ function Boneyard({
     moment,
     big = false,
 }: {
-    domino: RoomDomino;
+    domino: Pick<RoomDomino | RoomDomino365, 'boneyard' | 'hand'>;
     counts: SteppedCount;
     moving: boolean;
     moment: string;

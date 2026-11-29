@@ -1,10 +1,12 @@
 import {
     Bot,
+    CopyPlus,
     Eye,
     Flag,
     Hand,
     Hourglass,
     Lock,
+    Send,
     TriangleAlert,
     Undo2,
     Users,
@@ -14,11 +16,14 @@ import { computerOf } from '@/components/rooms/computer';
 import { lineParts, turnBeginsAt } from '@/components/rooms/domino/line';
 import type { LineIcon, LinePart } from '@/components/rooms/domino/line';
 import { dominoSeatName } from '@/components/rooms/domino/names';
+import type { BarredWhy } from '@/components/rooms/domino/taps';
+import { turnSteps365 } from '@/components/rooms/domino/turn';
+import type { DominoDrawn } from '@/components/rooms/domino/variant';
 import { secondsUntil } from '@/components/rooms/use-server-now';
 import { Button } from '@/components/ui/button';
 import { useTranslation } from '@/hooks/use-translation';
 import { cn } from '@/lib/utils';
-import type { RoomDomino, RoomDominoGame, RoomPlayer } from '@/rooms/contract';
+import type { RoomDominoGame, RoomPlayer } from '@/rooms/contract';
 
 const ICONS: Record<LineIcon, LucideIcon> = {
     hand: Hand,
@@ -41,9 +46,16 @@ const ICONS: Record<LineIcon, LucideIcon> = {
  * pops in once — after the turn's steps — when the page saw the turn
  * begin, and stands still otherwise and under reduced motion. On the
  * screen (`big`) every part, larger.
+ *
+ * «Telefon 365» (docs/frontend.md rule 15 "Telefon 365", ADR 039
+ * decisions 51 and 52): why a tile may not go to an end it fits, the tile
+ * named, with `Lock` (`reason`); in the seat's turn while `together` lists
+ * a play, a 44px `outline` «Qoşaları birlikdə qoy» beside the band; and
+ * while several doubles are chosen the band «Seçildi: :count qoşa» with a
+ * filled «Göndər» — enabled only for a play `together` lists — and «Geri».
  */
 export function DominoLine({
-    domino,
+    drawn,
     game,
     players,
     viewer,
@@ -57,8 +69,14 @@ export function DominoLine({
     motion = false,
     arrived = false,
     big = false,
+    reason = null,
+    together = false,
+    ticked = null,
+    sendable = false,
+    onTogether,
+    onSend,
 }: {
-    domino: RoomDomino;
+    drawn: DominoDrawn;
     game: RoomDominoGame;
     players: RoomPlayer[];
     viewer: string | null;
@@ -74,13 +92,26 @@ export function DominoLine({
     /** The page saw this moment's act arrive: the band waits for its steps. */
     arrived?: boolean;
     big?: boolean;
+    /** «Telefon 365»: the tile the line says why of. */
+    reason?: { tile: string; why: BarredWhy } | null;
+    /** «Telefon 365»: «Qoşaları birlikdə qoy» stands beside the band. */
+    together?: boolean;
+    /** «Telefon 365»: how many doubles are ticked while several are chosen; null outside the choice. */
+    ticked?: number | null;
+    /** «Göndər» posts the doubles ticked. */
+    sendable?: boolean;
+    onTogether?: () => void;
+    onSend?: () => void;
 }) {
     const { t } = useTranslation();
+    const { domino, classic, phoned } = drawn;
     const level = computerOf(game);
     const parts = lineParts(domino, {
         viewer,
         picking,
         failed,
+        reason,
+        ticked,
         screen: big,
         seconds:
             domino.phase === 'countdown'
@@ -91,7 +122,12 @@ export function DominoLine({
     const shown = big ? parts : parts.slice(-2);
     const icon = big ? 'size-[3vh] shrink-0' : 'size-4 shrink-0';
     const band = shown.some((part) => part.band === true);
-    const delay = arrived ? turnBeginsAt(domino) : 0;
+    const delay = !arrived
+        ? 0
+        : phoned !== null
+          ? turnSteps365(phoned).ends
+          : turnBeginsAt(classic);
+    const choosing = ticked !== null;
     // The seat's turn begins when the steps before it end (ADR 038 decision 89): the band waits for them.
     const waits = band && motion && delay > 0;
     const before = shown.filter((part) => part.band !== true);
@@ -205,7 +241,19 @@ export function DominoLine({
                     {render(shown, false)}
                 </div>
             )}
-            {picking && onUndo !== undefined && (
+            {choosing && onSend !== undefined && (
+                <Button
+                    type="button"
+                    data-together-send
+                    className="h-11 shrink-0"
+                    disabled={!sendable}
+                    onClick={onSend}
+                >
+                    <Send />
+                    {t('rooms.domino.together.send')}
+                </Button>
+            )}
+            {(picking || choosing) && onUndo !== undefined && (
                 <Button
                     type="button"
                     variant="outline"
@@ -214,6 +262,18 @@ export function DominoLine({
                 >
                     <Undo2 />
                     {t('rooms.domino.undo')}
+                </Button>
+            )}
+            {together && !picking && !choosing && onTogether !== undefined && (
+                <Button
+                    type="button"
+                    variant="outline"
+                    data-together-start
+                    className="h-11 shrink-0"
+                    onClick={onTogether}
+                >
+                    <CopyPlus />
+                    {t('rooms.domino.together.start')}
                 </Button>
             )}
             {mayYield && !picking && onYield !== undefined && (

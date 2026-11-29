@@ -132,6 +132,7 @@ export function GameStrip({
     ribbonInGap,
     big = false,
     naming,
+    at,
     children,
 }: {
     rivalry: Rivalry & { key: string };
@@ -145,6 +146,8 @@ export function GameStrip({
     big?: boolean;
     /** A domino game's names, target and bank (`StripNaming`). */
     naming?: StripNaming;
+    /** When the strip moves in its moment, ms into it (`RivalryStrip`'s `at`). */
+    at?: number;
     children?: ReactNode;
 }) {
     if (rivalry.pair === null) {
@@ -170,6 +173,7 @@ export function GameStrip({
             ribbonInGap={ribbonInGap}
             big={big}
             naming={naming}
+            at={at}
         />
     );
 
@@ -204,6 +208,8 @@ export type StripNaming = {
     you: string;
     target: number;
     bank: number;
+    /** «Telefon 365»'s pot («seka»), said with the target — «365 · Seka :count» — while it holds points, never in a row of its own (ADR 039 decision 53). */
+    pot?: number;
     /** Under a side, a closed account's words: in the gap's row on the screen, in a row of their own on a phone (`notesRow()`). */
     notes?: Record<string, ReactNode>;
 };
@@ -250,6 +256,7 @@ export function RivalryStrip({
     ribbonInGap = false,
     big = false,
     naming,
+    at,
 }: {
     pair: RivalPair;
     previous: RivalPair | null;
@@ -273,10 +280,22 @@ export function RivalryStrip({
     ribbonInGap?: boolean;
     big?: boolean;
     naming?: StripNaming;
+    /**
+     * When the strip moves in a moment it saw begin, ms into it: a
+     * reveal's by default; in «Telefon 365» as a play's label lands
+     * (`stripMovesAt()`, ADR 039 decision 50) — and under reduced motion,
+     * where nothing slides, the totals stand at the values before until
+     * then.
+     */
+    at?: number;
 }) {
     const { t } = useTranslation();
+    const slideAt = at ?? SLIDE_AT;
     const [animate] = useState(() => moves && !reducedMotion());
     const [step, setStep] = useState(animate ? 0 : 3);
+    const [held, setHeld] = useState(
+        () => moves && !animate && at !== undefined && at > 0,
+    );
 
     useEffect(() => {
         if (!animate) {
@@ -284,27 +303,44 @@ export function RivalryStrip({
         }
 
         const timers = [
-            window.setTimeout(() => setStep(1), SLIDE_AT),
-            window.setTimeout(() => setStep(2), SETTLE_AT),
-            window.setTimeout(() => setStep(3), SWAP_AT),
+            window.setTimeout(() => setStep(1), slideAt),
+            window.setTimeout(() => setStep(2), slideAt + SLIDE_MS),
+            window.setTimeout(() => setStep(3), slideAt + (SWAP_AT - SLIDE_AT)),
         ];
 
         return () => timers.forEach((timer) => window.clearTimeout(timer));
-    }, [animate]);
+    }, [animate, slideAt]);
+
+    useEffect(() => {
+        if (!held) {
+            return;
+        }
+
+        const timer = window.setTimeout(() => setHeld(false), slideAt);
+
+        return () => window.clearTimeout(timer);
+    }, [held, slideAt]);
 
     const staged = animate ? interimPair(previous, pair, ranking) : null;
     const swapped = staged !== null && step >= 3;
-    const drawn = staged !== null && !swapped ? staged : pair;
-    const before = pairBefore(drawn, results, spent);
+    const moved = staged !== null && !swapped ? staged : pair;
+    const before = pairBefore(moved, results, spent);
+    // Held (reduced motion, before `at`): the pair as it stood before the moment.
+    const drawn = held ? before : moved;
     const sliding = animate && !swapped;
     const split = sliding && step === 0 ? before.split : drawn.split;
-    const words = animate && step < 2 && previous !== null ? previous : drawn;
+    const words =
+        (animate && step < 2) || held
+            ? previous !== null
+                ? previous
+                : drawn
+            : drawn;
     const names = new Map(players.map((player) => [player.id, player]));
     const nameOf = (id: string | null) =>
         naming !== undefined
             ? naming.nameOf(id)
             : seatName(t, players, id, computer);
-    const ribbon = overtake !== null && (!animate || step >= 3);
+    const ribbon = overtake !== null && !held && (!animate || step >= 3);
     const leftTook = overtake !== null && overtake === pair.left?.player_id;
     const overGap = ribbon && !big && ribbonInGap;
     const notesAt = naming?.notes === undefined ? null : notesRow(big);
@@ -366,17 +402,32 @@ export function RivalryStrip({
                     {naming !== undefined && (
                         <span
                             data-target={naming.target}
-                            aria-label={t('rooms.rivalry.target', {
-                                count: naming.target,
-                            })}
+                            data-pot={
+                                (naming.pot ?? 0) > 0 ? naming.pot : undefined
+                            }
+                            aria-label={
+                                (naming.pot ?? 0) > 0
+                                    ? t('rooms.rivalry.pot', {
+                                          target: naming.target,
+                                          count: naming.pot ?? 0,
+                                      })
+                                    : t('rooms.rivalry.target', {
+                                          count: naming.target,
+                                      })
+                            }
                             className={cn(
-                                'shrink-0 self-center rounded-full border bg-background/70 font-bold text-muted-foreground tabular-nums',
+                                'shrink-0 self-center rounded-full border bg-background/70 font-bold whitespace-nowrap text-muted-foreground tabular-nums',
                                 big
                                     ? 'px-[1.2vh] text-[2.2vh]'
                                     : 'px-1.5 text-[11px] leading-4',
                             )}
                         >
-                            {naming.target}
+                            {(naming.pot ?? 0) > 0
+                                ? t('rooms.rivalry.pot', {
+                                      target: naming.target,
+                                      count: naming.pot ?? 0,
+                                  })
+                                : naming.target}
                         </span>
                     )}
                     <Side
@@ -402,6 +453,7 @@ export function RivalryStrip({
                     shine={animate && overtake !== null && step >= 2}
                     icons={icons}
                     big={big}
+                    at={slideAt}
                 />
 
                 <div
@@ -705,6 +757,7 @@ function Bar({
     shine,
     icons,
     big,
+    at,
 }: {
     pair: RivalPair;
     /** The pair at the totals before the round: where the count starts. */
@@ -715,6 +768,8 @@ function Bar({
     shine: boolean;
     icons: RivalryIcons | null;
     big: boolean;
+    /** When the totals start counting, ms into the moment. */
+    at: number;
 }) {
     const number = cn(
         'absolute inset-y-0 z-[1] flex items-center font-extrabold tabular-nums',
@@ -741,6 +796,8 @@ function Bar({
                             points={pair.left.points}
                             from={before.left?.points ?? pair.left.points}
                             counting={counting}
+                            at={at}
+                            side={pair.left.player_id}
                         />
                     </span>
                 )}
@@ -802,6 +859,8 @@ function Bar({
                     points={pair.left.points}
                     from={before.left?.points ?? pair.left.points}
                     counting={counting}
+                    at={at}
+                    side={pair.left.player_id}
                 />
             </span>
             <span
@@ -815,6 +874,8 @@ function Bar({
                     points={pair.right.points}
                     from={before.right?.points ?? pair.right.points}
                     counting={counting}
+                    at={at}
+                    side={pair.right.player_id}
                 />
             </span>
             {shine && (
@@ -832,19 +893,28 @@ function Total({
     points,
     from,
     counting,
+    at,
+    side,
 }: {
     points: number;
     from: number;
     counting: boolean;
+    at: number;
+    /** The row's key: where a domino play's points fly to (`data-strip-side`). */
+    side: string;
 }) {
     const shown = useCountUp(points, {
         from,
         enabled: counting,
-        delay: SLIDE_AT,
+        delay: at,
         duration: SLIDE_MS,
     });
 
-    return <span data-strip-total={points}>{shown}</span>;
+    return (
+        <span data-strip-total={points} data-strip-side={side}>
+            {shown}
+        </span>
+    );
 }
 
 /**

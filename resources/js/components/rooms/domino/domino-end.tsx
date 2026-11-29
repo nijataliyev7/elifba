@@ -1,20 +1,26 @@
-import { CircleStop, DropletOff, Trophy } from 'lucide-react';
+import { CircleStop, Crown, DropletOff, Stamp, Trophy } from 'lucide-react';
+import type { LucideIcon } from 'lucide-react';
+import { useEffect, useState } from 'react';
 import { gameSummary } from '@/components/rooms/catalog';
 import { computerOf } from '@/components/rooms/computer';
+import { useDominoArrival } from '@/components/rooms/domino/arrival';
 import { DominoTable } from '@/components/rooms/domino/domino-table';
 import { HandSheet } from '@/components/rooms/domino/hand-sheet';
 import { dominoSeatName } from '@/components/rooms/domino/names';
+import { KNOCKOUT_MS, knockoutOf } from '@/components/rooms/domino/points';
 import { viewerSide } from '@/components/rooms/domino/sides';
+import type { DominoSideRef } from '@/components/rooms/domino/sides';
+import { tableArrival } from '@/components/rooms/domino/stage';
 import { DominoDefs } from '@/components/rooms/domino/tile';
+import { viewerSeat } from '@/components/rooms/domino/turn';
+import type { DominoDrawn } from '@/components/rooms/domino/variant';
 import { EndHead } from '@/components/rooms/end-head';
 import { GameFinal } from '@/components/rooms/final-standing';
 import { StandingCard } from '@/components/rooms/start-parts';
 import type { RoomMotion } from '@/components/rooms/use-motion';
 import { useTranslation } from '@/hooks/use-translation';
 import { cn } from '@/lib/utils';
-import type { RoomDomino, RoomDominoGame, RoomState } from '@/rooms/contract';
-
-type Over = Extract<RoomDomino, { phase: 'over' }>;
+import type { RoomDominoGame, RoomState } from '@/rooms/contract';
 
 /**
  * A domino game's end (docs/frontend.md rule 15 "Domino" → "The end", ADR
@@ -27,29 +33,75 @@ type Over = Extract<RoomDomino, { phase: 'over' }>;
  * sheet, the table as it ended and the room's standing as the plain card.
  * A game the host stopped says «Oyun dayandırıldı» and has no final.
  * `big` is the screen's.
+ *
+ * «Telefon 365» (docs/frontend.md rule 15 "Telefon 365" → "The end", ADR
+ * 039 decision 54): «Nokaut» with `Stamp`, or «İkiqat qələbə» with
+ * `Crown`, in words; a game a knockout ended has no last sheet. On a page
+ * that saw it end by a knockout (`motion.phase`) the table stands first —
+ * the play of the 35 flying in from its seat, the felt dimmed and the
+ * stamp from `KNOCKOUT_MS.stamp` — and the end opens at
+ * `KNOCKOUT_MS.final`, its final and its cues that much later
+ * (`finalDelay()`); a page opened on the end shows no stamp.
  */
 export function DominoEnd({
     state,
     game,
-    domino,
+    drawn,
     placeLabels,
     motion,
     big = false,
 }: {
     state: RoomState;
     game: RoomDominoGame;
-    domino: Over;
+    drawn: DominoDrawn;
     placeLabels: string[];
     motion: RoomMotion;
     big?: boolean;
 }) {
     const { t } = useTranslation();
-    const result = domino.result;
-    const stopped = result.ending === 'stopped';
+    const { domino, classic, phoned } = drawn;
+    const knockout = phoned === null ? null : knockoutOf(phoned);
+    const [staged, setStaged] = useState(
+        () => knockout !== null && motion.phase,
+    );
+
+    useEffect(() => {
+        if (!staged) {
+            return;
+        }
+
+        const timer = window.setTimeout(
+            () => setStaged(false),
+            KNOCKOUT_MS.final,
+        );
+
+        return () => window.clearTimeout(timer);
+    }, [staged]);
+
+    if (domino.phase !== 'over') {
+        return null;
+    }
+
     const level = computerOf(game);
     const viewer = big ? null : state.me.player_id;
+
+    if (staged && knockout !== null) {
+        return (
+            <KnockoutStage
+                state={state}
+                game={game}
+                drawn={drawn}
+                viewer={viewer}
+                seat={knockout.seat}
+                big={big}
+            />
+        );
+    }
+
+    const result = domino.result;
+    const stopped = result.ending === 'stopped';
     const winner = domino.sides.find((side) => side.side === result.winner);
-    const mine = viewerSide(domino, viewer);
+    const mine = viewerSide<DominoSideRef>(domino, viewer);
     const names =
         winner === undefined
             ? ''
@@ -87,21 +139,39 @@ export function DominoEnd({
         />
     );
 
-    const dry = result.dry && (
+    // How the game was won beyond its score: «Quru qələbə» of «101»; «Nokaut», «İkiqat qələbə» of «Telefon 365».
+    const marks: { key: string; data: string; Icon: LucideIcon }[] = [
+        ...(classic?.phase === 'over' && classic.result.dry
+            ? [{ key: 'rooms.domino.dry', data: 'dry', Icon: DropletOff }]
+            : []),
+        ...(phoned?.phase === 'over' && phoned.result.ending === 'knockout'
+            ? [
+                  {
+                      key: 'rooms.domino.knockout.end',
+                      data: 'knockout',
+                      Icon: Stamp,
+                  },
+              ]
+            : []),
+        ...(phoned?.phase === 'over' && phoned.result.double
+            ? [{ key: 'rooms.domino.double', data: 'double', Icon: Crown }]
+            : []),
+    ];
+
+    const won = marks.map(({ key, data, Icon }) => (
         <p
-            data-dry
+            key={key}
+            data-dry={data === 'dry' ? '' : undefined}
+            data-won={data}
             className={cn(
                 'flex items-center gap-1.5 font-semibold',
                 big ? 'text-[max(1rem,2.6vh)]' : 'text-sm',
             )}
         >
-            <DropletOff
-                aria-hidden
-                className={big ? 'size-[2.6vh]' : 'size-4'}
-            />
-            {t('rooms.domino.dry')}
+            <Icon aria-hidden className={big ? 'size-[2.6vh]' : 'size-4'} />
+            {t(key)}
         </p>
-    );
+    ));
 
     const final = !stopped && (
         <GameFinal
@@ -114,7 +184,7 @@ export function DominoEnd({
 
     const sheet = domino.sheet !== null && (
         <HandSheet
-            domino={domino}
+            drawn={drawn}
             target={game.target}
             players={state.players}
             computer={level}
@@ -127,7 +197,7 @@ export function DominoEnd({
 
     const table = (
         <DominoTable
-            domino={domino}
+            drawn={drawn}
             table={game.table}
             players={state.players}
             computer={level}
@@ -150,7 +220,7 @@ export function DominoEnd({
                 <DominoDefs />
                 <div className="flex min-w-0 flex-col gap-[2.4vh]">
                     {head}
-                    {dry}
+                    {won}
                     {final}
                     <div className="mt-auto text-[max(0.875rem,1.8vh)]">
                         <StandingCard state={state} placeLabels={placeLabels} />
@@ -173,11 +243,67 @@ export function DominoEnd({
         >
             <DominoDefs />
             {head}
-            {dry}
+            {won}
             {final}
             {sheet}
             {table}
             <StandingCard state={state} placeLabels={placeLabels} />
         </section>
+    );
+}
+
+/**
+ * The knockout's moment before the end (ADR 039 decision 54): the table as
+ * the play of the 35 left it, that play flying in from its seat as any
+ * play — on the phone of the seat that played it, standing at its end —,
+ * the felt dimmed and the stamp «Nokaut» with who played it under it
+ * («Siz · …» on that seat's phone).
+ */
+function KnockoutStage({
+    state,
+    game,
+    drawn,
+    viewer,
+    seat,
+    big,
+}: {
+    state: RoomState;
+    game: RoomDominoGame;
+    drawn: DominoDrawn;
+    viewer: string | null;
+    seat: number;
+    big: boolean;
+}) {
+    const { t } = useTranslation();
+    const { domino } = drawn;
+    const level = computerOf(game);
+    const arrival = useDominoArrival(game.id, drawn, true);
+    const own = viewer !== null && viewerSeat(domino, viewer) === seat;
+    const name = dominoSeatName(t, state.players, domino, level, seat);
+
+    return (
+        <div
+            data-knockout-stage
+            className={cn('flex flex-col', big ? 'min-h-0 flex-1' : 'gap-3')}
+        >
+            <DominoDefs />
+            <DominoTable
+                drawn={drawn}
+                table={game.table}
+                players={state.players}
+                computer={level}
+                viewer={viewer}
+                now={null}
+                big={big}
+                arrival={tableArrival(arrival, own)}
+                stamp={{
+                    title: t('rooms.domino.knockout.stamp'),
+                    line: own
+                        ? t('rooms.domino.knockout.line_own')
+                        : t('rooms.domino.knockout.line', { name }),
+                }}
+                className={big ? 'flex-1' : 'h-[min(26rem,62svh)]'}
+            />
+        </div>
     );
 }

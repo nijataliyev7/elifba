@@ -1,7 +1,7 @@
 import type { SeatPlace } from '@/components/rooms/domino/places';
 import { handRows } from '@/components/rooms/domino/places';
 import { PLAY_MS } from '@/components/rooms/domino/turn';
-import type { RoomDomino } from '@/rooms/contract';
+import type { RoomDomino, RoomDomino365 } from '@/rooms/contract';
 
 /*
  * Where and when a domino page draws its parts (docs/frontend.md rule 15
@@ -58,7 +58,7 @@ export function tableArrival(
  */
 export function dealtNow(
     sawOpen: boolean,
-    domino: Pick<RoomDomino, 'last' | 'phase'>,
+    domino: Pick<RoomDomino | RoomDomino365, 'last' | 'phase'>,
 ): boolean {
     return sawOpen && domino.phase === 'play' && domino.last === null;
 }

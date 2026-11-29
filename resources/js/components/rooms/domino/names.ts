@@ -1,6 +1,7 @@
 import { seatKey, seatName } from '@/components/rooms/computer';
 import { firstName } from '@/components/rooms/domino/places';
 import { sideKey, viewerSide } from '@/components/rooms/domino/sides';
+import type { DominoSideRef } from '@/components/rooms/domino/sides';
 import type { Translate } from '@/hooks/use-translation';
 import type {
     RoomComputerLevel,
@@ -17,7 +18,8 @@ import type {
  * the server cased them.
  */
 
-type Seats = Pick<RoomDomino, 'seats' | 'sides'>;
+/** What naming reads of either game: its seats and its sides (a side of «Telefon 365» is «101»'s but for its account). */
+type Seats = Pick<RoomDomino, 'seats'> & { sides: DominoSideRef[] };
 
 /** A seat's name: its player's full name, or its first one (`short`), or the computer's with its level. */
 export function dominoSeatName(

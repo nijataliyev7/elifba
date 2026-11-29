@@ -7,7 +7,8 @@ import type { RoomMechanic } from '@/rooms/contract';
  * drawing"): a small picture of its round in the tokens — a row of tiles,
  * a grid with lit cells, a rising row with a dashed place, three alike and
  * one apart, tiles under dashed places, four lines with one stronger, two
- * domino tiles end to end on the felt. No
+ * domino tiles end to end on the felt, a ringed telephone crossed by its
+ * row and its arms. No
  * letter, word or number, since content is data. Drawn in `em`: the font
  * size the caller gives (`text-[48px]`, `text-[6vh]`) is its side, so one
  * component serves 32px to 110px. `framed` puts it on its own `bg-muted`
@@ -200,6 +201,104 @@ function Glyph({ mechanic }: { mechanic: RoomMechanic }) {
                         [1.35, 1.4],
                     ],
                 )}
+            </svg>
+        );
+    }
+
+    if (mechanic === 'domino_365') {
+        // The telephone on the felt (ADR 039 decision 66): a double ringed («halqa»), the row up and down through it and its arms left and right («dik»).
+        const face = {
+            fill: 'var(--domino-face)',
+            stroke: 'var(--domino-edge)',
+        };
+        const divider = { stroke: 'var(--domino-divider)' };
+        const upright = (y: number) => (
+            <g transform={`translate(4.35 ${y})`}>
+                <rect
+                    width="1.3"
+                    height="2.6"
+                    rx="0.25"
+                    style={face}
+                    strokeWidth="0.1"
+                />
+                <line
+                    x1="0.25"
+                    y1="1.3"
+                    x2="1.05"
+                    y2="1.3"
+                    style={divider}
+                    strokeWidth="0.1"
+                />
+            </g>
+        );
+        const lying = (x: number) => (
+            <g transform={`translate(${x} 4.35)`}>
+                <rect
+                    width="2.6"
+                    height="1.3"
+                    rx="0.25"
+                    style={face}
+                    strokeWidth="0.1"
+                />
+                <line
+                    x1="1.3"
+                    y1="0.25"
+                    x2="1.3"
+                    y2="1.05"
+                    style={divider}
+                    strokeWidth="0.1"
+                />
+            </g>
+        );
+
+        return (
+            <svg viewBox="0 0 10 10" className="size-[0.72em]">
+                <rect
+                    width="10"
+                    height="10"
+                    rx="1.6"
+                    style={{ fill: 'var(--domino-felt)' }}
+                />
+                {upright(1.65)}
+                {upright(5.75)}
+                {lying(1)}
+                {lying(6.4)}
+                <rect
+                    x="3.45"
+                    y="4.1"
+                    width="3.1"
+                    height="1.8"
+                    rx="0.45"
+                    fill="none"
+                    style={{ stroke: 'var(--domino-target)' }}
+                    strokeWidth="0.18"
+                />
+                <g transform="translate(3.7 4.35)">
+                    <rect
+                        width="2.6"
+                        height="1.3"
+                        rx="0.25"
+                        style={face}
+                        strokeWidth="0.1"
+                    />
+                    <line
+                        x1="1.3"
+                        y1="0.25"
+                        x2="1.3"
+                        y2="1.05"
+                        style={divider}
+                        strokeWidth="0.1"
+                    />
+                    {[0.65, 1.95].map((x) => (
+                        <circle
+                            key={x}
+                            cx={x}
+                            cy="0.65"
+                            r="0.2"
+                            style={{ fill: 'var(--domino-pip)' }}
+                        />
+                    ))}
+                </g>
             </svg>
         );
     }

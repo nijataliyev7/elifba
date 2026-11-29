@@ -172,12 +172,8 @@ return [
         // began, the same time whatever the seat holds; a seat is away
         // after `away_after` turns in a row were played for it; a game
         // copies `sheet_ms`, the pause on a hand's sheet before the next
-        // hand opens, as `room_games.reveal_ms` at its start. `offered_365`
-        // offers «Telefon 365» (`RoomMechanic::offered()`) before Y10P draws
-        // it: false here, true only in the tests that play it; Y10P removes
-        // the key (ADR 039 decision 41).
+        // hand opens, as `room_games.reveal_ms` at its start.
         'domino' => [
-            'offered_365' => false,
             'think_ms' => 1_200,
             'away_after' => 2,
             'sheet_ms' => 10_000,

@@ -1,8 +1,11 @@
 import {
+    Ban,
     CircleCheck,
     Flame,
+    Hand,
     Hourglass,
     Landmark,
+    Spline,
     TrendingUp,
 } from 'lucide-react';
 import { useState } from 'react';
@@ -12,32 +15,44 @@ import {
     dominoSideName,
     sideTone,
 } from '@/components/rooms/domino/names';
-import { sheetView, toTarget } from '@/components/rooms/domino/sheet';
+import {
+    sheetView,
+    sheetView365,
+    toTarget,
+} from '@/components/rooms/domino/sheet';
+import type {
+    SheetLine,
+    SheetLine365,
+    SheetWords,
+} from '@/components/rooms/domino/sheet';
 import { sideKey } from '@/components/rooms/domino/sides';
 import { sheetColumns } from '@/components/rooms/domino/stage';
 import { TileSvg } from '@/components/rooms/domino/tile';
+import type { DominoDrawn } from '@/components/rooms/domino/variant';
 import { secondsUntil } from '@/components/rooms/use-server-now';
 import { useTranslation } from '@/hooks/use-translation';
 import { cn } from '@/lib/utils';
 import type {
     RoomComputerLevel,
-    RoomDomino,
+    RoomDomino365LedgerLine,
     RoomLedgerLine,
     RoomPlayer,
 } from '@/rooms/contract';
 
-/** A line of the account's icon: written to a balance, waiting, burnt, the bank's. */
-const LINE_ICONS: Record<RoomLedgerLine, LucideIcon> = {
-    gained: TrendingUp,
-    opened: TrendingUp,
-    released: TrendingUp,
-    bank_taken: TrendingUp,
-    waited: Hourglass,
-    burnt_rival: Flame,
-    burnt_third: Flame,
-    bank_burnt: Flame,
-    bank_added: Landmark,
-};
+/** A line of the account's icon: written to a balance, waiting, burnt, the bank's — and «Telefon 365»'s, what the 300 line kept. */
+const LINE_ICONS: Record<RoomLedgerLine | RoomDomino365LedgerLine, LucideIcon> =
+    {
+        gained: TrendingUp,
+        opened: TrendingUp,
+        released: TrendingUp,
+        bank_taken: TrendingUp,
+        waited: Hourglass,
+        burnt_rival: Flame,
+        burnt_third: Flame,
+        bank_burnt: Flame,
+        bank_added: Landmark,
+        capped: Ban,
+    };
 
 /**
  * A hand's sheet (docs/frontend.md rule 15 "Domino" → "The sheet", ADR 038
@@ -62,9 +77,16 @@ const LINE_ICONS: Record<RoomLedgerLine, LucideIcon> = {
  * On a page that saw the hand end it rises when the hand's steps are over
  * (`rises`, ms into the moment); otherwise, and under reduced motion, it is
  * there at once.
+ *
+ * «Telefon 365» (docs/frontend.md rule 15 "Telefon 365" → "The sheet", ADR
+ * 039 decision 45): after the counts, what each side scored from the ends
+ * in the hand («Yerdən: 35 : 20») and the bonus with its rounding in the
+ * state's numbers («Əldən: 12 → 15»); its account's lines — the bonus and
+ * the pot written («Seka alındı»), a tied hand's pips to the pot, what the
+ * 300 line kept —; the balances «365-ə qədər: :count»; no «gözləmə».
  */
 export function HandSheet({
-    domino,
+    drawn,
     target,
     players,
     computer,
@@ -75,7 +97,7 @@ export function HandSheet({
     still = false,
     className,
 }: {
-    domino: RoomDomino;
+    drawn: DominoDrawn;
     target: number;
     players: RoomPlayer[];
     computer: RoomComputerLevel | null;
@@ -88,23 +110,9 @@ export function HandSheet({
     className?: string;
 }) {
     const { t } = useTranslation();
+    const { domino, classic, phoned } = drawn;
     const nameOf = (seat: number) =>
         dominoSeatName(t, players, domino, computer, seat);
-    const view = sheetView(domino, nameOf);
-    const until = view?.until ?? null;
-    // How long the pause had left when the sheet was first drawn: the bar runs out from there.
-    const [total] = useState(() =>
-        until === null || now === null ? null : Math.max(1, until - now),
-    );
-
-    if (view === null) {
-        return null;
-    }
-
-    const columns = sheetColumns(big, still);
-    // The two parts of the sheet: the hand's tiles and counts, then the account; side by side on the screen's panel.
-    const part = cn('flex min-w-0 flex-col', big ? 'gap-[1.6vh]' : 'gap-3');
-
     const sideName = (side: number) => {
         const one = domino.sides.find((each) => each.side === side);
 
@@ -119,6 +127,32 @@ export function HandSheet({
                   sideKey(domino, one),
               );
     };
+    const view365 =
+        phoned !== null ? sheetView365(phoned, nameOf, sideName) : null;
+    const view = phoned !== null ? view365 : sheetView(classic, nameOf);
+    // «Telefon 365»'s own sentences: the ends' points and the bonus.
+    const own: SheetWords[] =
+        view365 === null
+            ? []
+            : [
+                  view365.scored,
+                  ...(view365.bonus === null ? [] : [view365.bonus]),
+              ];
+    const lines: (SheetLine | SheetLine365)[] = view?.lines ?? [];
+    const until = view?.until ?? null;
+    // How long the pause had left when the sheet was first drawn: the bar runs out from there.
+    const [total] = useState(() =>
+        until === null || now === null ? null : Math.max(1, until - now),
+    );
+
+    if (view === null) {
+        return null;
+    }
+
+    const columns = sheetColumns(big, still);
+    // The two parts of the sheet: the hand's tiles and counts, then the account; side by side on the screen's panel.
+    const part = cn('flex min-w-0 flex-col', big ? 'gap-[1.6vh]' : 'gap-3');
+
     const mark = (side: number | null) => {
         const tone = sideTone(domino, viewer, side);
 
@@ -267,10 +301,31 @@ export function HandSheet({
             </div>
 
             <div className={part}>
-                {view.lines.length > 0 && (
+                {own.length > 0 && (
+                    <ul className={cn('flex flex-col gap-1', text)}>
+                        {own.map((words, index) => {
+                            const Icon = index === 0 ? Spline : Hand;
+
+                            return (
+                                <li
+                                    key={words.key}
+                                    data-sheet-own={words.key}
+                                    className="flex items-center gap-2 font-medium"
+                                >
+                                    <Icon aria-hidden className={icon} />
+                                    <span className="min-w-0 tabular-nums">
+                                        {t(words.key, words.params)}
+                                    </span>
+                                </li>
+                            );
+                        })}
+                    </ul>
+                )}
+                {lines.length > 0 && (
                     <ol className="flex flex-col gap-1.5">
-                        {view.lines.map((line, index) => {
+                        {lines.map((line, index) => {
                             const Icon = LINE_ICONS[line.line];
+                            const burnt = 'burnt' in line && line.burnt;
 
                             return (
                                 <li
@@ -286,7 +341,7 @@ export function HandSheet({
                                         aria-hidden
                                         className={cn(
                                             icon,
-                                            line.burnt &&
+                                            burnt &&
                                                 'text-red-600 dark:text-red-400',
                                         )}
                                     />
@@ -319,9 +374,14 @@ export function HandSheet({
                             <span
                                 className={cn('text-muted-foreground', small)}
                             >
-                                {t('rooms.domino.sheet.to_target', {
-                                    count: toTarget(side.balance, target),
-                                })}
+                                {t(
+                                    phoned !== null
+                                        ? 'rooms.domino.sheet.to_target_365'
+                                        : 'rooms.domino.sheet.to_target',
+                                    {
+                                        count: toTarget(side.balance, target),
+                                    },
+                                )}
                             </span>
                         </li>
                     ))}

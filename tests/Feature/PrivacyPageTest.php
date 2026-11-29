@@ -156,6 +156,22 @@ it('has the section for rooms in both languages when the switch is on', function
     'en' => ['en', 'Games for adults', 'the section “Games for adults” below', 'when its agreement was given', 'seen only by the hosts and the players', "asks no one's age", 'write to each other', 'Settings → Profile'],
 ]);
 
+it('names a domino play of several doubles among what is stored (ADR 039 decision 26)', function (?string $locale, string $plays, string $several): void {
+    Rooms::on();
+    $request = $locale === null ? $this : $this->withSession(['locale' => $locale]);
+
+    $request->get(route('privacy'))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->component('privacy')
+            // «Telefon 365» lays two to four doubles in one play: each is a tile played, at its end (ADR 039 decision 9).
+            ->where('translations', fn ($translations): bool => str_contains($translations['privacy.rooms.stored'], $plays)
+                && str_contains($translations['privacy.rooms.stored'], $several)));
+})->with([
+    'az' => [null, 'Dominoda: hər qoyulan daş', 'bir gedişdə bir neçə qoşa'],
+    'en' => ['en', 'In dominoes: each tile played', 'several doubles laid in one play'],
+]);
+
 it('says what a taunt is, what it costs, who sees it and how it is hidden', function (?string $locale, array $contact, string $stored): void {
     Rooms::on();
     $request = $locale === null ? $this : $this->withSession(['locale' => $locale]);

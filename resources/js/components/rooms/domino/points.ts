@@ -120,3 +120,30 @@ export function knockoutOf(
         ? null
         : { seat: last.seat, side: seat.side, points: last.points };
 }
+
+/**
+ * A play's points label as the page's words say it — «:name +:points
+ * yerdən», `rooms.domino.points` or `points_own` translated with the
+ * points replaced by `mark` — cut round the points, which the label draws
+ * larger with the sign that stands right before them («+15»).
+ */
+export function pointsWords(
+    said: string,
+    mark: string,
+    points: number,
+): { before: string; number: string; after: string } {
+    const at = said.indexOf(mark);
+
+    if (at < 0) {
+        return { before: said, number: '', after: '' };
+    }
+
+    const before = said.slice(0, at);
+    const signed = before.endsWith('+');
+
+    return {
+        before: signed ? before.slice(0, -1) : before,
+        number: `${signed ? '+' : ''}${points}`,
+        after: said.slice(at + mark.length),
+    };
+}

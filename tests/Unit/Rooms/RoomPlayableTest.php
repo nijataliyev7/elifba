@@ -73,42 +73,29 @@ it('lists a board game with its clocks, two to four of them from 1, each shorter
         ->toBe([[600_000, 5_000], [300_000, 3_000], [180_000, 2_000]]);
 });
 
-it('offers «101», with its turns, two to four of them from 1, each shorter than the one before', function (): void {
-    // Y6 draws it and lists it (ADR 038 decision 73): every instance offers it.
+it('offers «101» and «Telefon 365», each with its turns, two to four of them from 1, each shorter than the one before', function (): void {
+    // Y6 draws «101» and lists it (ADR 038 decision 73); Y10P draws «Telefon 365» and lists it (ADR 039 decisions 17, 41): every instance offers both.
     expect(RoomPlayable::plays(RoomMechanic::Domino101))->toBeTrue()
-        ->and(playableOf(RoomGameKind::Domino))->toBe([RoomMechanic::Domino101]);
+        ->and(RoomPlayable::plays(RoomMechanic::Domino365))->toBeTrue()
+        ->and(playableOf(RoomGameKind::Domino))->toBe([RoomMechanic::Domino101, RoomMechanic::Domino365])
+        ->and(RoomPlayable::mechanics())->toBe(RoomMechanic::cases());
 
-    $difficulties = playableDifficulties(RoomMechanic::Domino101);
-    $turns = array_map(static fn (int $difficulty): ?int => app(ContentRepository::class)->roomLevel(RoomMechanic::Domino101, $difficulty)->turnMs, $difficulties);
+    foreach ([RoomMechanic::Domino101, RoomMechanic::Domino365] as $mechanic) {
+        $difficulties = playableDifficulties($mechanic);
+        $turns = array_map(static fn (int $difficulty): ?int => app(ContentRepository::class)->roomLevel($mechanic, $difficulty)->turnMs, $difficulties);
 
-    // 60, 30 and 15 seconds (ADR 038 decision 22); no clock, no rounds.
-    expect($difficulties)->toBe([1, 2, 3])
-        ->and($turns)->toBe([60_000, 30_000, 15_000])
-        ->and(app(ContentRepository::class)->roomLevel(RoomMechanic::Domino101, 2)->clockMs)->toBeNull()
-        ->and(app(ContentRepository::class)->roomLevel(RoomMechanic::Domino101, 2)->answerMs)->toBe(0);
-});
+        // 60, 30 and 15 seconds (ADR 038 decision 22, ADR 039 decision 17); no clock, no rounds.
+        expect($difficulties)->toBe([1, 2, 3], $mechanic->value)
+            ->and($turns)->toBe([60_000, 30_000, 15_000], $mechanic->value)
+            ->and(app(ContentRepository::class)->roomLevel($mechanic, 2)->clockMs)->toBeNull()
+            ->and(app(ContentRepository::class)->roomLevel($mechanic, 2)->answerMs)->toBe(0);
+    }
 
-it('builds «Telefon 365» and offers it only while it is offered, with its turns, each shorter than the one before', function (): void {
-    // Y10 builds it, Y10P draws and lists it (ADR 039 decisions 17, 40–41): until then no instance offers it.
-    expect(RoomMechanic::Domino365->offered())->toBeFalse()
-        ->and(RoomPlayable::plays(RoomMechanic::Domino365))->toBeFalse()
-        ->and(playableOf(RoomGameKind::Domino))->toBe([RoomMechanic::Domino101])
-        ->and(array_values(array_filter(RoomMechanic::cases(), static fn (RoomMechanic $mechanic): bool => ! $mechanic->offered())))->toBe([RoomMechanic::Domino365]);
-
-    $turns = array_map(static fn (int $difficulty): ?int => app(ContentRepository::class)->roomLevel(RoomMechanic::Domino365, $difficulty)->turnMs, playableDifficulties(RoomMechanic::Domino365));
-
-    // 60, 30 and 15 seconds, as «101»'s (decision 17); no clock, no rounds, and a new room takes 2.
-    expect(playableDifficulties(RoomMechanic::Domino365))->toBe([1, 2, 3])
-        ->and($turns)->toBe([60_000, 30_000, 15_000])
-        ->and(app(ContentRepository::class)->roomLevel(RoomMechanic::Domino365, 2)->clockMs)->toBeNull()
-        ->and(RoomMechanic::Domino365->family())->toBe(RoomMechanic::Domino101->family())
+    // «Telefon 365» is a domino game of «101»'s family, and a new room takes 2 (decision 17).
+    expect(RoomMechanic::Domino365->family())->toBe(RoomMechanic::Domino101->family())
         ->and(RoomMechanic::Domino365->kind())->toBe(RoomGameKind::Domino)
-        ->and(Config::integer('elifba.rooms.defaults.difficulty'))->toBe(2);
-
-    Config::set('elifba.rooms.domino.offered_365', true);
-
-    expect(RoomPlayable::plays(RoomMechanic::Domino365))->toBeTrue()
-        ->and(playableOf(RoomGameKind::Domino))->toBe([RoomMechanic::Domino101, RoomMechanic::Domino365]);
+        ->and(Config::integer('elifba.rooms.defaults.difficulty'))->toBe(2)
+        ->and(config('elifba.rooms.domino'))->not->toHaveKey('offered_365');
 });
 
 it('has a builder for every race, and none for a board game or a domino game', function (): void {
@@ -120,7 +107,7 @@ it('has a builder for every race, and none for a board game or a domino game', f
         }
     }
 
-    expect(RoomPlayable::mechanics())->toBe([RoomMechanic::RecallOrder, RoomMechanic::RecallCells, RoomMechanic::NextInSequence, RoomMechanic::OddOneOut, RoomMechanic::Anagram, RoomMechanic::Spelling, RoomMechanic::Draughts, RoomMechanic::Domino101]);
+    expect(RoomPlayable::mechanics())->toBe([RoomMechanic::RecallOrder, RoomMechanic::RecallCells, RoomMechanic::NextInSequence, RoomMechanic::OddOneOut, RoomMechanic::Anagram, RoomMechanic::Spelling, RoomMechanic::Draughts, RoomMechanic::Domino101, RoomMechanic::Domino365]);
 });
 
 // The validator may not reach a builder's arithmetic — whether a rule of
