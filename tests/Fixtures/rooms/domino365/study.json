@@ -1,0 +1,922 @@
+{
+    "about": "ADR 039 decision 6: the hands seen, as cases — written by hand from the study's frames (README-365.md, \"The study\"); the frames show no hand, so each deal is set to agree with them and says what it set",
+    "games": [
+        {
+            "game": "tut",
+            "table": "two",
+            "from": [0, 0],
+            "right": null,
+            "hands": [
+                {
+                    "id": "tut",
+                    "first": true,
+                    "frames": "0–8",
+                    "seen": "the history of the tutorial's six plays (frame 3) and the table after them (frame 8); A's three tiles left are shown (frame 8)",
+                    "set": "B's four tiles left and the boneyard: never shown; A, with no play, is to draw when the frames stop (the boneyard's first tile is one A can play)",
+                    "deal": {
+                        "seats": [
+                            ["3-2", "3-3", "6-6", "4-4", "5-1", "2-0", "5-2"],
+                            ["4-2", "6-3", "4-3", "1-0", "1-1", "6-1", "5-0"]
+                        ],
+                        "boneyard": [
+                            "3-1",
+                            "0-0",
+                            "2-1",
+                            "2-2",
+                            "3-0",
+                            "4-0",
+                            "4-1",
+                            "5-3",
+                            "5-4",
+                            "5-5",
+                            "6-0",
+                            "6-2",
+                            "6-4",
+                            "6-5"
+                        ]
+                    },
+                    "opener": {
+                        "seat": 0,
+                        "why": "three_two"
+                    },
+                    "rows": [
+                        {
+                            "frame": 3,
+                            "seat": 0,
+                            "path": ["3-2"],
+                            "sum": 5,
+                            "points": 0
+                        },
+                        {
+                            "frame": 3,
+                            "seat": 1,
+                            "path": ["4-2", "right"],
+                            "sum": 7,
+                            "points": 0
+                        },
+                        {
+                            "frame": 3,
+                            "seat": 0,
+                            "path": ["3-3", "left"],
+                            "sum": 10,
+                            "points": 10
+                        },
+                        {
+                            "frame": 3,
+                            "seat": 1,
+                            "path": ["6-3", "left"],
+                            "sum": 10,
+                            "points": 10
+                        },
+                        {
+                            "frame": 3,
+                            "seat": 0,
+                            "path": ["6-6", "left", "4-4", "right"],
+                            "sum": 20,
+                            "points": 20
+                        },
+                        {
+                            "frame": 3,
+                            "seat": 1,
+                            "path": ["4-3", "right"],
+                            "sum": 15,
+                            "points": 15
+                        }
+                    ],
+                    "score": [30, 25]
+                }
+            ]
+        },
+        {
+            "game": "t3",
+            "table": "two",
+            "from": [35, 35],
+            "right": {
+                "seat": 0,
+                "why": "finished"
+            },
+            "note": "the one table watched, two players; its earlier hands are not seen, so the score starts as frame 0 shows it and t3·1's opener is told its right (why unknown)",
+            "hands": [
+                {
+                    "id": "t3·1",
+                    "frames": "0–32",
+                    "seen": "from the seventh tile (frame 0); B finished (frame 27) with «+15 … əldən»",
+                    "set": "the first six tiles and who played them (A opened, the seats alternating with no draw: A played four tiles by frame 0 and B three); A's tile left, 6-6 — of the 14 tiles off the table the only one whose pips round up to 15; the boneyard's first tile 3-0, which A drew at frame 22 and played",
+                    "deal": {
+                        "seats": [
+                            ["0-0", "4-0", "4-4", "4-2", "3-3", "5-1", "6-6"],
+                            ["2-0", "1-0", "6-2", "3-2", "6-5", "5-0", "5-2"]
+                        ],
+                        "boneyard": [
+                            "3-0",
+                            "1-1",
+                            "2-1",
+                            "2-2",
+                            "3-1",
+                            "4-1",
+                            "4-3",
+                            "5-3",
+                            "5-4",
+                            "5-5",
+                            "6-0",
+                            "6-1",
+                            "6-3",
+                            "6-4"
+                        ]
+                    },
+                    "opener": {
+                        "seat": 0,
+                        "why": "finished"
+                    },
+                    "rows": [
+                        {
+                            "unseen": true,
+                            "seat": 0,
+                            "path": ["0-0"]
+                        },
+                        {
+                            "unseen": true,
+                            "seat": 1,
+                            "path": ["2-0", "left"]
+                        },
+                        {
+                            "unseen": true,
+                            "seat": 0,
+                            "path": ["4-0", "right"]
+                        },
+                        {
+                            "unseen": true,
+                            "seat": 1,
+                            "path": ["1-0", "up"]
+                        },
+                        {
+                            "unseen": true,
+                            "seat": 0,
+                            "path": ["4-4", "right"]
+                        },
+                        {
+                            "unseen": true,
+                            "seat": 1,
+                            "path": ["6-2", "left"]
+                        },
+                        {
+                            "frame": 0,
+                            "seat": 0,
+                            "path": ["4-2", "right"],
+                            "sum": 9,
+                            "points": 0
+                        },
+                        {
+                            "frame": 7,
+                            "seat": 1,
+                            "path": ["3-2", "right"],
+                            "sum": 10,
+                            "points": 10
+                        },
+                        {
+                            "frame": 10,
+                            "seat": 0,
+                            "path": ["3-3", "right"],
+                            "sum": 13,
+                            "points": 0
+                        },
+                        {
+                            "frame": 14,
+                            "seat": 1,
+                            "path": ["6-5", "left"],
+                            "sum": 12,
+                            "points": 0
+                        },
+                        {
+                            "frame": 18,
+                            "seat": 0,
+                            "path": ["5-1", "left"],
+                            "sum": 8,
+                            "points": 0
+                        },
+                        {
+                            "frame": 20,
+                            "seat": 1,
+                            "path": ["5-0", "down"],
+                            "sum": 13,
+                            "points": 0
+                        },
+                        {
+                            "frame": 22,
+                            "seat": 0,
+                            "drew": 1
+                        },
+                        {
+                            "frame": 25,
+                            "seat": 0,
+                            "path": ["3-0", "right"],
+                            "sum": 7,
+                            "points": 0
+                        },
+                        {
+                            "frame": 27,
+                            "seat": 1,
+                            "path": ["5-2", "down"],
+                            "sum": 4,
+                            "points": 0
+                        }
+                    ],
+                    "end": {
+                        "frame": 27,
+                        "ending": "finished",
+                        "by": 1,
+                        "gain": 15,
+                        "score": [35, 60]
+                    }
+                },
+                {
+                    "id": "t3·2",
+                    "frames": "41–108",
+                    "seen": "whole: twenty plays and seven tiles drawn one at a time; A finished with 5-5 (frame 101): «+35 · 25 yerdən · 10 əldən»",
+                    "set": "the order of the boneyard, each drawn tile being the one its drawer played next; B's tile left, 5-4, drawn at frame 88 with no 2, 3 or 6 and never played, whose 9 pips round up to 10",
+                    "deal": {
+                        "seats": [
+                            ["6-2", "5-3", "0-0", "4-3", "3-3", "4-2", "5-5"],
+                            ["6-1", "5-2", "3-0", "4-0", "6-0", "4-1", "5-1"]
+                        ],
+                        "boneyard": [
+                            "2-2",
+                            "3-2",
+                            "6-3",
+                            "2-0",
+                            "5-4",
+                            "2-1",
+                            "1-1",
+                            "1-0",
+                            "3-1",
+                            "4-4",
+                            "5-0",
+                            "6-4",
+                            "6-5",
+                            "6-6"
+                        ]
+                    },
+                    "opener": {
+                        "seat": 1,
+                        "why": "finished"
+                    },
+                    "rows": [
+                        {
+                            "frame": 44,
+                            "seat": 1,
+                            "path": ["6-1"],
+                            "sum": 7,
+                            "points": 0
+                        },
+                        {
+                            "frame": 45,
+                            "seat": 0,
+                            "path": ["6-2", "left"],
+                            "sum": 3,
+                            "points": 0
+                        },
+                        {
+                            "frame": 48,
+                            "seat": 1,
+                            "path": ["5-2", "left"],
+                            "sum": 6,
+                            "points": 0
+                        },
+                        {
+                            "frame": 50,
+                            "seat": 0,
+                            "path": ["5-3", "left"],
+                            "sum": 4,
+                            "points": 0
+                        },
+                        {
+                            "frame": 51,
+                            "seat": 1,
+                            "path": ["3-0", "left"],
+                            "sum": 1,
+                            "points": 0
+                        },
+                        {
+                            "frame": 53,
+                            "seat": 0,
+                            "path": ["0-0", "left"],
+                            "sum": 1,
+                            "points": 0
+                        },
+                        {
+                            "frame": 54,
+                            "seat": 1,
+                            "path": ["4-0", "left"],
+                            "sum": 5,
+                            "points": 5
+                        },
+                        {
+                            "frame": 56,
+                            "seat": 0,
+                            "path": ["4-3", "left"],
+                            "sum": 4,
+                            "points": 0
+                        },
+                        {
+                            "frame": 58,
+                            "seat": 1,
+                            "path": ["6-0", "up"],
+                            "sum": 10,
+                            "points": 10
+                        },
+                        {
+                            "frame": 60,
+                            "seat": 0,
+                            "path": ["3-3", "left"],
+                            "sum": 13,
+                            "points": 0
+                        },
+                        {
+                            "frame": 65,
+                            "seat": 1,
+                            "path": ["4-1", "right"],
+                            "sum": 16,
+                            "points": 0
+                        },
+                        {
+                            "frame": 66,
+                            "seat": 0,
+                            "path": ["4-2", "right"],
+                            "sum": 14,
+                            "points": 0
+                        },
+                        {
+                            "frame": 68,
+                            "seat": 1,
+                            "drew": 1
+                        },
+                        {
+                            "frame": 70,
+                            "seat": 1,
+                            "path": ["2-2", "right"],
+                            "sum": 16,
+                            "points": 0
+                        },
+                        {
+                            "frame": 73,
+                            "seat": 0,
+                            "drew": 1
+                        },
+                        {
+                            "frame": 76,
+                            "seat": 0,
+                            "path": ["3-2", "right"],
+                            "sum": 15,
+                            "points": 15
+                        },
+                        {
+                            "frame": 79,
+                            "seat": 1,
+                            "drew": 1
+                        },
+                        {
+                            "frame": 81,
+                            "seat": 1,
+                            "path": ["6-3", "left"],
+                            "sum": 15,
+                            "points": 15
+                        },
+                        {
+                            "frame": 83,
+                            "seat": 0,
+                            "drew": 1
+                        },
+                        {
+                            "frame": 85,
+                            "seat": 0,
+                            "path": ["2-0", "down"],
+                            "sum": 17,
+                            "points": 0
+                        },
+                        {
+                            "frames": [88, 90],
+                            "seat": 1,
+                            "drew": 2
+                        },
+                        {
+                            "frame": 93,
+                            "seat": 1,
+                            "path": ["2-1", "down"],
+                            "sum": 16,
+                            "points": 0
+                        },
+                        {
+                            "frame": 96,
+                            "seat": 0,
+                            "drew": 1
+                        },
+                        {
+                            "frame": 98,
+                            "seat": 0,
+                            "path": ["1-1", "down"],
+                            "sum": 17,
+                            "points": 0
+                        },
+                        {
+                            "frame": 99,
+                            "seat": 1,
+                            "path": ["5-1", "down"],
+                            "sum": 20,
+                            "points": 20
+                        },
+                        {
+                            "frame": 101,
+                            "seat": 0,
+                            "path": ["5-5", "down"],
+                            "sum": 25,
+                            "points": 25
+                        }
+                    ],
+                    "end": {
+                        "frame": 101,
+                        "ending": "finished",
+                        "by": 0,
+                        "gain": 10,
+                        "score": [85, 110]
+                    }
+                },
+                {
+                    "id": "t3·3",
+                    "frames": "117–164",
+                    "seen": "whole: thirteen plays; B drew three at frames 131–133 while both ends showed 1; A finished (frame 158): «+25 · 5 yerdən · 20 əldən»",
+                    "set": "B's three tiles left, 6-6, 2-2 and 2-0 (18 pips, rounded up to 20), two of them the tiles B drew first — no 1 among them; the third tile drawn is the 2-1 B played next",
+                    "deal": {
+                        "seats": [
+                            ["1-1", "6-0", "4-1", "3-2", "5-1", "5-3", "6-5"],
+                            ["1-0", "6-4", "3-0", "0-0", "5-5", "6-3", "6-6"]
+                        ],
+                        "boneyard": [
+                            "2-2",
+                            "2-0",
+                            "2-1",
+                            "3-1",
+                            "3-3",
+                            "4-0",
+                            "4-2",
+                            "4-3",
+                            "4-4",
+                            "5-0",
+                            "5-2",
+                            "5-4",
+                            "6-1",
+                            "6-2"
+                        ]
+                    },
+                    "opener": {
+                        "seat": 0,
+                        "why": "finished"
+                    },
+                    "rows": [
+                        {
+                            "frame": 118,
+                            "seat": 0,
+                            "path": ["1-1"],
+                            "sum": 2,
+                            "points": 0
+                        },
+                        {
+                            "frame": 120,
+                            "seat": 1,
+                            "path": ["1-0", "left"],
+                            "sum": 2,
+                            "points": 0
+                        },
+                        {
+                            "frame": 123,
+                            "seat": 0,
+                            "path": ["6-0", "left"],
+                            "sum": 8,
+                            "points": 0
+                        },
+                        {
+                            "frame": 127,
+                            "seat": 1,
+                            "path": ["6-4", "left"],
+                            "sum": 6,
+                            "points": 0
+                        },
+                        {
+                            "frame": 129,
+                            "seat": 0,
+                            "path": ["4-1", "left"],
+                            "sum": 3,
+                            "points": 0
+                        },
+                        {
+                            "frames": [131, 132, 133],
+                            "seat": 1,
+                            "drew": 3
+                        },
+                        {
+                            "frame": 137,
+                            "seat": 1,
+                            "path": ["2-1", "left"],
+                            "sum": 4,
+                            "points": 0
+                        },
+                        {
+                            "frame": 139,
+                            "seat": 0,
+                            "path": ["3-2", "left"],
+                            "sum": 5,
+                            "points": 5
+                        },
+                        {
+                            "frame": 142,
+                            "seat": 1,
+                            "path": ["3-0", "left"],
+                            "sum": 2,
+                            "points": 0
+                        },
+                        {
+                            "frame": 144,
+                            "seat": 0,
+                            "path": ["5-1", "right"],
+                            "sum": 5,
+                            "points": 5
+                        },
+                        {
+                            "frame": 147,
+                            "seat": 1,
+                            "path": ["0-0", "left", "5-5", "right"],
+                            "sum": 10,
+                            "points": 10
+                        },
+                        {
+                            "frame": 150,
+                            "seat": 0,
+                            "path": ["5-3", "right"],
+                            "sum": 3,
+                            "points": 0
+                        },
+                        {
+                            "frame": 156,
+                            "seat": 1,
+                            "path": ["6-3", "right"],
+                            "sum": 6,
+                            "points": 0
+                        },
+                        {
+                            "frame": 158,
+                            "seat": 0,
+                            "path": ["6-5", "right"],
+                            "sum": 5,
+                            "points": 5
+                        }
+                    ],
+                    "end": {
+                        "frame": 158,
+                        "ending": "finished",
+                        "by": 0,
+                        "gain": 20,
+                        "score": [120, 120]
+                    }
+                },
+                {
+                    "id": "t3·4",
+                    "frames": "172–204",
+                    "seen": "whole: thirteen plays, no draw; A finished (frame 198): «+5 … əldən»",
+                    "set": "B's tile left, 3-1 (4 pips, rounded up to 5)",
+                    "deal": {
+                        "seats": [
+                            ["0-0", "6-5", "4-3", "2-1", "4-0", "3-2", "4-1"],
+                            ["5-0", "6-3", "4-2", "1-0", "2-0", "5-3", "3-1"]
+                        ],
+                        "boneyard": [
+                            "1-1",
+                            "2-2",
+                            "3-0",
+                            "3-3",
+                            "4-4",
+                            "5-1",
+                            "5-2",
+                            "5-4",
+                            "5-5",
+                            "6-0",
+                            "6-1",
+                            "6-2",
+                            "6-4",
+                            "6-6"
+                        ]
+                    },
+                    "opener": {
+                        "seat": 0,
+                        "why": "finished"
+                    },
+                    "rows": [
+                        {
+                            "frame": 174,
+                            "seat": 0,
+                            "path": ["0-0"],
+                            "sum": 0,
+                            "points": 0
+                        },
+                        {
+                            "frame": 175,
+                            "seat": 1,
+                            "path": ["5-0", "left"],
+                            "sum": 5,
+                            "points": 5
+                        },
+                        {
+                            "frame": 178,
+                            "seat": 0,
+                            "path": ["6-5", "left"],
+                            "sum": 6,
+                            "points": 0
+                        },
+                        {
+                            "frame": 180,
+                            "seat": 1,
+                            "path": ["6-3", "left"],
+                            "sum": 3,
+                            "points": 0
+                        },
+                        {
+                            "frame": 182,
+                            "seat": 0,
+                            "path": ["4-3", "left"],
+                            "sum": 4,
+                            "points": 0
+                        },
+                        {
+                            "frame": 184,
+                            "seat": 1,
+                            "path": ["4-2", "left"],
+                            "sum": 2,
+                            "points": 0
+                        },
+                        {
+                            "frame": 187,
+                            "seat": 0,
+                            "path": ["2-1", "left"],
+                            "sum": 1,
+                            "points": 0
+                        },
+                        {
+                            "frame": 190,
+                            "seat": 1,
+                            "path": ["1-0", "left"],
+                            "sum": 0,
+                            "points": 0
+                        },
+                        {
+                            "frame": 192,
+                            "seat": 0,
+                            "path": ["4-0", "left"],
+                            "sum": 4,
+                            "points": 0
+                        },
+                        {
+                            "frame": 194,
+                            "seat": 1,
+                            "path": ["2-0", "right"],
+                            "sum": 6,
+                            "points": 0
+                        },
+                        {
+                            "frame": 195,
+                            "seat": 0,
+                            "path": ["3-2", "right"],
+                            "sum": 7,
+                            "points": 0
+                        },
+                        {
+                            "frame": 197,
+                            "seat": 1,
+                            "path": ["5-3", "right"],
+                            "sum": 9,
+                            "points": 0
+                        },
+                        {
+                            "frame": 198,
+                            "seat": 0,
+                            "path": ["4-1", "left"],
+                            "sum": 6,
+                            "points": 0
+                        }
+                    ],
+                    "end": {
+                        "frame": 198,
+                        "ending": "finished",
+                        "by": 0,
+                        "gain": 5,
+                        "score": [125, 125]
+                    }
+                },
+                {
+                    "id": "t3·5",
+                    "frames": "213–245",
+                    "seen": "whole: twelve plays, no draw; B finished (frame 239): «+10 … əldən»",
+                    "set": "A's tile left, 5-3 (8 pips, rounded up to 10)",
+                    "deal": {
+                        "seats": [
+                            ["0-0", "6-1", "4-2", "3-1", "4-1", "5-0", "5-3"],
+                            ["6-0", "2-1", "3-0", "6-4", "6-6", "4-4", "5-2"]
+                        ],
+                        "boneyard": [
+                            "1-0",
+                            "1-1",
+                            "2-0",
+                            "2-2",
+                            "3-2",
+                            "3-3",
+                            "4-0",
+                            "4-3",
+                            "5-1",
+                            "5-4",
+                            "5-5",
+                            "6-2",
+                            "6-3",
+                            "6-5"
+                        ]
+                    },
+                    "opener": {
+                        "seat": 0,
+                        "why": "finished"
+                    },
+                    "rows": [
+                        {
+                            "frame": 215,
+                            "seat": 0,
+                            "path": ["0-0"],
+                            "sum": 0,
+                            "points": 0
+                        },
+                        {
+                            "frame": 217,
+                            "seat": 1,
+                            "path": ["6-0", "left"],
+                            "sum": 6,
+                            "points": 0
+                        },
+                        {
+                            "frame": 219,
+                            "seat": 0,
+                            "path": ["6-1", "left"],
+                            "sum": 1,
+                            "points": 0
+                        },
+                        {
+                            "frame": 220,
+                            "seat": 1,
+                            "path": ["2-1", "left"],
+                            "sum": 2,
+                            "points": 0
+                        },
+                        {
+                            "frame": 222,
+                            "seat": 0,
+                            "path": ["4-2", "left"],
+                            "sum": 4,
+                            "points": 0
+                        },
+                        {
+                            "frame": 225,
+                            "seat": 1,
+                            "path": ["3-0", "right"],
+                            "sum": 7,
+                            "points": 0
+                        },
+                        {
+                            "frame": 228,
+                            "seat": 0,
+                            "path": ["3-1", "right"],
+                            "sum": 5,
+                            "points": 5
+                        },
+                        {
+                            "frame": 231,
+                            "seat": 1,
+                            "path": ["6-4", "left"],
+                            "sum": 7,
+                            "points": 0
+                        },
+                        {
+                            "frame": 233,
+                            "seat": 0,
+                            "path": ["4-1", "right"],
+                            "sum": 10,
+                            "points": 10
+                        },
+                        {
+                            "frame": 235,
+                            "seat": 1,
+                            "path": ["6-6", "left", "4-4", "right"],
+                            "sum": 20,
+                            "points": 20
+                        },
+                        {
+                            "frame": 237,
+                            "seat": 0,
+                            "path": ["5-0", "up"],
+                            "sum": 25,
+                            "points": 25
+                        },
+                        {
+                            "frame": 239,
+                            "seat": 1,
+                            "path": ["5-2", "up"],
+                            "sum": 22,
+                            "points": 0
+                        }
+                    ],
+                    "end": {
+                        "frame": 239,
+                        "ending": "finished",
+                        "by": 1,
+                        "gain": 10,
+                        "score": [165, 155]
+                    }
+                },
+                {
+                    "id": "t3·6",
+                    "frames": "253–268",
+                    "seen": "its first six plays; then B drew two (frames 267–268) and the recording stops",
+                    "set": "each seat's four tiles not played — B's with no 4 or 5, as its draws show; the boneyard's first tile with no 4 or 5 and its second one B can play",
+                    "deal": {
+                        "seats": [
+                            ["5-0", "6-5", "4-4", "6-6", "3-2", "4-1", "0-0"],
+                            ["5-5", "6-0", "5-4", "3-3", "2-1", "6-2", "1-0"]
+                        ],
+                        "boneyard": [
+                            "6-1",
+                            "5-3",
+                            "1-1",
+                            "2-0",
+                            "2-2",
+                            "3-0",
+                            "3-1",
+                            "4-0",
+                            "4-2",
+                            "4-3",
+                            "5-1",
+                            "5-2",
+                            "6-3",
+                            "6-4"
+                        ]
+                    },
+                    "opener": {
+                        "seat": 1,
+                        "why": "finished"
+                    },
+                    "rows": [
+                        {
+                            "frame": 255,
+                            "seat": 1,
+                            "path": ["5-5"],
+                            "sum": 10,
+                            "points": 10
+                        },
+                        {
+                            "frame": 257,
+                            "seat": 0,
+                            "path": ["5-0", "left"],
+                            "sum": 10,
+                            "points": 10
+                        },
+                        {
+                            "frame": 259,
+                            "seat": 1,
+                            "path": ["6-0", "left"],
+                            "sum": 16,
+                            "points": 0
+                        },
+                        {
+                            "frame": 261,
+                            "seat": 0,
+                            "path": ["6-5", "left"],
+                            "sum": 15,
+                            "points": 15
+                        },
+                        {
+                            "frame": 263,
+                            "seat": 1,
+                            "path": ["5-4", "left"],
+                            "sum": 14,
+                            "points": 0
+                        },
+                        {
+                            "frame": 265,
+                            "seat": 0,
+                            "path": ["4-4", "left"],
+                            "sum": 18,
+                            "points": 0
+                        },
+                        {
+                            "frames": [267, 268],
+                            "seat": 1,
+                            "drew": 2
+                        }
+                    ],
+                    "score": [190, 165]
+                }
+            ]
+        }
+    ]
+}

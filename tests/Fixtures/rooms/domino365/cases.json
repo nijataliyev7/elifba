@@ -1,0 +1,5931 @@
+{
+    "about": "ADR 039 «Telefon 365»: one case or more for each rule T1–T28 and decisions 9 and 10, and one marked `reading` for each of decision 5's 21 rows — written by hand from the ADR's text, never by make365.py, which only replays them (README-365.md has the format)",
+    "cases": [
+        {
+            "rule": "ADR 039 T1",
+            "name": "the 28 tiles, their pips and doubles",
+            "kind": "tiles",
+            "tiles": [
+                "0-0",
+                "1-0",
+                "1-1",
+                "2-0",
+                "2-1",
+                "2-2",
+                "3-0",
+                "3-1",
+                "3-2",
+                "3-3",
+                "4-0",
+                "4-1",
+                "4-2",
+                "4-3",
+                "4-4",
+                "5-0",
+                "5-1",
+                "5-2",
+                "5-3",
+                "5-4",
+                "5-5",
+                "6-0",
+                "6-1",
+                "6-2",
+                "6-3",
+                "6-4",
+                "6-5",
+                "6-6"
+            ],
+            "pips": [
+                0, 1, 2, 2, 3, 4, 3, 4, 5, 6, 4, 5, 6, 7, 8, 5, 6, 7, 8, 9, 10,
+                6, 7, 8, 9, 10, 11, 12
+            ],
+            "doubles": ["0-0", "1-1", "2-2", "3-3", "4-4", "5-5", "6-6"],
+            "total": 168
+        },
+        {
+            "rule": "ADR 039 T1",
+            "name": "the four tables: seats, seven tiles each, the boneyard, the sides",
+            "kind": "tables",
+            "tables": [
+                {
+                    "table": "two",
+                    "seats": 2,
+                    "hand": 7,
+                    "boneyard": 14,
+                    "sides": [[0], [1]]
+                },
+                {
+                    "table": "three",
+                    "seats": 3,
+                    "hand": 7,
+                    "boneyard": 7,
+                    "sides": [[0], [1], [2]]
+                },
+                {
+                    "table": "four",
+                    "seats": 4,
+                    "hand": 7,
+                    "boneyard": 0,
+                    "sides": [[0], [1], [2], [3]]
+                },
+                {
+                    "table": "pairs",
+                    "seats": 4,
+                    "hand": 7,
+                    "boneyard": 0,
+                    "sides": [
+                        [0, 2],
+                        [1, 3]
+                    ]
+                }
+            ]
+        },
+        {
+            "rule": "ADR 039 T1",
+            "name": "the turns go round the seats in their order, one play a turn",
+            "kind": "hand",
+            "table": "three",
+            "deal": {
+                "seats": [
+                    ["6-3", "1-1", "4-4", "5-0", "6-0", "1-0", "4-0"],
+                    ["2-1", "5-5", "6-6", "4-1", "5-1", "6-1", "3-0"],
+                    ["3-2", "2-2", "3-3", "4-2", "5-2", "6-2", "4-3"]
+                ],
+                "boneyard": ["0-0", "2-0", "3-1", "5-3", "5-4", "6-4", "6-5"]
+            },
+            "first": true,
+            "right": null,
+            "acts": [
+                ["play", "3-2"],
+                ["play", "6-3", "left"],
+                ["play", "2-1", "right"]
+            ],
+            "checks": [
+                {
+                    "after": 0,
+                    "turn": 2
+                },
+                {
+                    "after": 1,
+                    "turn": 0,
+                    "then": []
+                },
+                {
+                    "after": 2,
+                    "turn": 1,
+                    "then": []
+                },
+                {
+                    "after": 3,
+                    "turn": 2,
+                    "then": []
+                }
+            ]
+        },
+        {
+            "rule": "ADR 039 T2",
+            "name": "five doubles in a seat: dealt again",
+            "kind": "deal",
+            "table": "two",
+            "deal": {
+                "seats": [
+                    ["0-0", "1-1", "2-2", "3-3", "4-4", "6-5", "6-4"],
+                    ["1-0", "2-1", "3-2", "4-3", "5-4", "6-0", "5-1"]
+                ],
+                "boneyard": [
+                    "2-0",
+                    "3-0",
+                    "3-1",
+                    "4-0",
+                    "4-1",
+                    "4-2",
+                    "5-0",
+                    "5-2",
+                    "5-3",
+                    "5-5",
+                    "6-1",
+                    "6-2",
+                    "6-3",
+                    "6-6"
+                ]
+            },
+            "verdict": "thrown",
+            "why": [
+                {
+                    "seat": 0,
+                    "doubles": 5
+                }
+            ]
+        },
+        {
+            "rule": "ADR 039 T2",
+            "name": "five tiles of one number without its double: dealt again",
+            "kind": "deal",
+            "table": "two",
+            "deal": {
+                "seats": [
+                    ["0-0", "1-0", "2-1", "3-0", "4-1", "5-2", "3-3"],
+                    ["6-0", "6-1", "6-2", "6-3", "6-4", "1-1", "2-0"]
+                ],
+                "boneyard": [
+                    "2-2",
+                    "3-1",
+                    "3-2",
+                    "4-0",
+                    "4-2",
+                    "4-3",
+                    "4-4",
+                    "5-0",
+                    "5-1",
+                    "5-3",
+                    "5-4",
+                    "5-5",
+                    "6-5",
+                    "6-6"
+                ]
+            },
+            "verdict": "thrown",
+            "why": [
+                {
+                    "seat": 1,
+                    "number": 6,
+                    "tiles": 5
+                }
+            ]
+        },
+        {
+            "rule": "ADR 039 T2",
+            "name": "four of a number with its double, four doubles: the deal stands",
+            "kind": "deal",
+            "table": "two",
+            "deal": {
+                "seats": [
+                    ["6-6", "6-0", "6-1", "6-2", "6-3", "1-1", "2-0"],
+                    ["0-0", "2-2", "3-3", "4-4", "1-0", "2-1", "3-1"]
+                ],
+                "boneyard": [
+                    "3-0",
+                    "3-2",
+                    "4-0",
+                    "4-1",
+                    "4-2",
+                    "4-3",
+                    "5-0",
+                    "5-1",
+                    "5-2",
+                    "5-3",
+                    "5-4",
+                    "5-5",
+                    "6-4",
+                    "6-5"
+                ]
+            },
+            "verdict": "stands",
+            "why": []
+        },
+        {
+            "rule": "ADR 039 T2",
+            "name": "the hand is dealt from the first try that stands",
+            "kind": "deals",
+            "table": "four",
+            "tries": [
+                {
+                    "seats": [
+                        ["0-0", "1-1", "2-2", "3-3", "4-4", "6-5", "6-4"],
+                        ["1-0", "2-1", "3-2", "4-3", "5-4", "6-0", "5-1"],
+                        ["2-0", "3-0", "3-1", "4-0", "4-1", "4-2", "5-0"],
+                        ["5-2", "5-3", "5-5", "6-1", "6-2", "6-3", "6-6"]
+                    ],
+                    "boneyard": []
+                },
+                {
+                    "seats": [
+                        ["0-0", "1-0", "2-1", "3-0", "4-1", "5-2", "3-3"],
+                        ["6-0", "6-1", "6-2", "6-3", "6-4", "1-1", "2-0"],
+                        ["2-2", "3-1", "3-2", "4-0", "4-2", "4-3", "4-4"],
+                        ["5-0", "5-1", "5-3", "5-4", "5-5", "6-5", "6-6"]
+                    ],
+                    "boneyard": []
+                },
+                {
+                    "seats": [
+                        ["6-6", "6-0", "6-1", "6-2", "6-3", "1-1", "2-0"],
+                        ["0-0", "2-2", "3-3", "4-4", "1-0", "2-1", "3-1"],
+                        ["3-0", "3-2", "5-4", "4-1", "4-2", "4-3", "5-0"],
+                        ["5-1", "5-2", "5-3", "4-0", "5-5", "6-4", "6-5"]
+                    ],
+                    "boneyard": []
+                }
+            ],
+            "used": 2
+        },
+        {
+            "rule": "ADR 039 T3",
+            "name": "the first hand: the seat that holds 3-2 opens with it, before any double",
+            "kind": "hand",
+            "table": "two",
+            "deal": {
+                "seats": [
+                    ["1-1", "2-2", "6-6", "1-0", "4-0", "5-1", "6-3"],
+                    ["3-2", "6-5", "5-0", "4-1", "6-2", "3-0", "4-3"]
+                ],
+                "boneyard": [
+                    "0-0",
+                    "2-0",
+                    "2-1",
+                    "3-1",
+                    "3-3",
+                    "4-2",
+                    "4-4",
+                    "5-2",
+                    "5-3",
+                    "5-4",
+                    "5-5",
+                    "6-0",
+                    "6-1",
+                    "6-4"
+                ]
+            },
+            "first": true,
+            "right": null,
+            "acts": [],
+            "checks": [
+                {
+                    "after": 0,
+                    "turn": 1,
+                    "opener": {
+                        "seat": 1,
+                        "why": "three_two"
+                    },
+                    "legal": [["3-2", []]],
+                    "may_yield": false,
+                    "refused": [
+                        ["play", "6-5"],
+                        ["play", "4-1"]
+                    ]
+                }
+            ]
+        },
+        {
+            "rule": "ADR 039 T3",
+            "name": "no seat holds 3-2: the lowest of 1-1 … 6-6 opens, 0-0 not counted before them",
+            "kind": "hand",
+            "table": "two",
+            "deal": {
+                "seats": [
+                    ["2-2", "0-0", "6-5", "5-3", "4-0", "6-1", "5-0"],
+                    ["1-1", "6-6", "4-2", "5-1", "6-3", "2-0", "4-3"]
+                ],
+                "boneyard": [
+                    "3-2",
+                    "1-0",
+                    "2-1",
+                    "3-0",
+                    "3-1",
+                    "3-3",
+                    "4-1",
+                    "4-4",
+                    "5-2",
+                    "5-4",
+                    "5-5",
+                    "6-0",
+                    "6-2",
+                    "6-4"
+                ]
+            },
+            "first": true,
+            "right": null,
+            "acts": [],
+            "checks": [
+                {
+                    "after": 0,
+                    "turn": 1,
+                    "opener": {
+                        "seat": 1,
+                        "why": "lowest_double"
+                    },
+                    "legal": [["1-1", []]],
+                    "refused": [["play", "6-6"]]
+                }
+            ]
+        },
+        {
+            "rule": "ADR 039 T3",
+            "name": "no seat holds 3-2 nor 1-1 … 6-6: the seat that holds 0-0 opens with it",
+            "kind": "hand",
+            "table": "two",
+            "deal": {
+                "seats": [
+                    ["1-0", "2-1", "4-2", "6-3", "5-4", "6-0", "3-1"],
+                    ["0-0", "2-0", "4-3", "6-5", "5-1", "6-2", "4-0"]
+                ],
+                "boneyard": [
+                    "3-2",
+                    "1-1",
+                    "2-2",
+                    "3-3",
+                    "4-4",
+                    "5-5",
+                    "6-6",
+                    "3-0",
+                    "4-1",
+                    "5-0",
+                    "5-2",
+                    "5-3",
+                    "6-1",
+                    "6-4"
+                ]
+            },
+            "first": true,
+            "right": null,
+            "acts": [],
+            "checks": [
+                {
+                    "after": 0,
+                    "turn": 1,
+                    "opener": {
+                        "seat": 1,
+                        "why": "blank_double"
+                    },
+                    "legal": [["0-0", []]]
+                }
+            ]
+        },
+        {
+            "rule": "ADR 039 T3",
+            "name": "no 3-2 and no double held: the lowest tile opens — of 3-0 and 2-1, three pips each, 2-1",
+            "reading": 1,
+            "kind": "hand",
+            "table": "two",
+            "deal": {
+                "seats": [
+                    ["3-0", "4-1", "5-2", "6-3", "6-4", "5-4", "6-5"],
+                    ["2-1", "4-0", "3-1", "5-3", "6-2", "4-3", "6-1"]
+                ],
+                "boneyard": [
+                    "3-2",
+                    "0-0",
+                    "1-1",
+                    "2-2",
+                    "3-3",
+                    "4-4",
+                    "5-5",
+                    "6-6",
+                    "1-0",
+                    "2-0",
+                    "4-2",
+                    "5-0",
+                    "5-1",
+                    "6-0"
+                ]
+            },
+            "first": true,
+            "right": null,
+            "acts": [],
+            "checks": [
+                {
+                    "after": 0,
+                    "turn": 1,
+                    "opener": {
+                        "seat": 1,
+                        "why": "lowest_tile"
+                    },
+                    "legal": [["2-1", []]],
+                    "refused": [["play", "4-0"]]
+                }
+            ]
+        },
+        {
+            "rule": "ADR 039 T4",
+            "name": "after a void first hand comes hand 2, a later hand: the same seat opens with any tile, may give it, and its 5-5 scores 10",
+            "reading": 2,
+            "kind": "hand",
+            "table": "pairs",
+            "deal": {
+                "seats": [
+                    ["5-5", "1-1", "2-0", "3-1", "4-2", "6-3", "0-0"],
+                    ["5-0", "1-0", "2-1", "2-2", "3-0", "3-2", "4-1"],
+                    ["3-3", "4-0", "4-3", "6-4", "5-1", "6-2", "5-3"],
+                    ["4-4", "5-2", "5-4", "6-0", "6-1", "6-5", "6-6"]
+                ],
+                "boneyard": []
+            },
+            "first": false,
+            "right": {
+                "seat": 0,
+                "why": "again"
+            },
+            "acts": [["play", "5-5"]],
+            "checks": [
+                {
+                    "after": 0,
+                    "turn": 0,
+                    "opener": {
+                        "seat": 0,
+                        "why": "again"
+                    },
+                    "may_yield": true,
+                    "legal": [
+                        ["5-5", []],
+                        ["1-1", []],
+                        ["2-0", []],
+                        ["3-1", []],
+                        ["4-2", []],
+                        ["6-3", []],
+                        ["0-0", []]
+                    ]
+                },
+                {
+                    "after": 1,
+                    "turn": 1,
+                    "points": 10,
+                    "held": true,
+                    "sum": 10,
+                    "ends": [
+                        ["left", 5, 10],
+                        ["right", 5, 0]
+                    ]
+                }
+            ]
+        },
+        {
+            "rule": "ADR 039 T4",
+            "name": "a later hand: the seat with the right opens with any tile it holds",
+            "kind": "hand",
+            "table": "two",
+            "deal": {
+                "seats": [
+                    ["6-0", "5-5", "4-4", "3-1", "2-1", "1-0", "0-0"],
+                    ["6-6", "5-0", "4-1", "3-2", "2-0", "1-1", "6-3"]
+                ],
+                "boneyard": [
+                    "2-2",
+                    "3-0",
+                    "3-3",
+                    "4-0",
+                    "4-2",
+                    "4-3",
+                    "5-1",
+                    "5-2",
+                    "5-3",
+                    "5-4",
+                    "6-1",
+                    "6-2",
+                    "6-4",
+                    "6-5"
+                ]
+            },
+            "first": false,
+            "right": {
+                "seat": 1,
+                "why": "finished"
+            },
+            "acts": [],
+            "checks": [
+                {
+                    "after": 0,
+                    "turn": 1,
+                    "opener": {
+                        "seat": 1,
+                        "why": "finished"
+                    },
+                    "may_yield": false,
+                    "legal": [
+                        ["6-6", []],
+                        ["5-0", []],
+                        ["4-1", []],
+                        ["3-2", []],
+                        ["2-0", []],
+                        ["1-1", []],
+                        ["6-3", []]
+                    ]
+                }
+            ]
+        },
+        {
+            "rule": "ADR 039 T5",
+            "name": "«Sən aç»: at pairs the seat with the right gives the opening to its partner, who cannot give it back",
+            "kind": "hand",
+            "table": "pairs",
+            "deal": {
+                "seats": [
+                    ["5-5", "1-1", "2-0", "3-1", "4-2", "6-3", "0-0"],
+                    ["5-0", "1-0", "2-1", "2-2", "3-0", "3-2", "4-1"],
+                    ["3-3", "4-0", "4-3", "6-4", "5-1", "6-2", "5-3"],
+                    ["4-4", "5-2", "5-4", "6-0", "6-1", "6-5", "6-6"]
+                ],
+                "boneyard": []
+            },
+            "first": false,
+            "right": {
+                "seat": 1,
+                "why": "blocker"
+            },
+            "acts": [["yield"]],
+            "checks": [
+                {
+                    "after": 0,
+                    "turn": 1,
+                    "may_yield": true
+                },
+                {
+                    "after": 1,
+                    "turn": 3,
+                    "opener": {
+                        "seat": 3,
+                        "why": "given"
+                    },
+                    "may_yield": false,
+                    "then": [],
+                    "legal": [
+                        ["4-4", []],
+                        ["5-2", []],
+                        ["5-4", []],
+                        ["6-0", []],
+                        ["6-1", []],
+                        ["6-5", []],
+                        ["6-6", []]
+                    ],
+                    "refused": [["yield"]]
+                }
+            ]
+        },
+        {
+            "rule": "ADR 039 T5",
+            "name": "under T3 nobody gives",
+            "kind": "hand",
+            "table": "pairs",
+            "deal": {
+                "seats": [
+                    ["3-2", "2-0", "2-1", "4-2", "3-0", "3-1", "0-0"],
+                    ["1-0", "4-0", "5-0", "6-0", "1-1", "4-4", "6-6"],
+                    ["5-2", "6-2", "4-3", "5-3", "6-3", "2-2", "3-3"],
+                    ["4-1", "5-1", "6-1", "5-4", "6-4", "6-5", "5-5"]
+                ],
+                "boneyard": []
+            },
+            "first": true,
+            "right": null,
+            "acts": [],
+            "checks": [
+                {
+                    "after": 0,
+                    "may_yield": false,
+                    "refused": [["yield"]]
+                }
+            ]
+        },
+        {
+            "rule": "ADR 039 T5",
+            "name": "after a void hand its first tile's player has the right — a partner who was given the opening too",
+            "reading": 4,
+            "kind": "hand",
+            "table": "pairs",
+            "deal": {
+                "seats": [
+                    ["3-0", "3-2", "3-3", "4-0", "4-1", "5-3", "5-4"],
+                    ["6-0", "6-1", "6-2", "0-0", "1-0", "2-1", "2-2"],
+                    ["4-2", "4-3", "4-4", "5-0", "5-1", "5-2", "5-5"],
+                    ["6-6", "6-3", "6-4", "6-5", "1-1", "2-0", "3-1"]
+                ],
+                "boneyard": []
+            },
+            "first": false,
+            "right": {
+                "seat": 1,
+                "why": "finished"
+            },
+            "acts": [["yield"], ["play", "6-6"]],
+            "checks": [
+                {
+                    "after": 2,
+                    "opener": {
+                        "seat": 3,
+                        "why": "given"
+                    },
+                    "end": {
+                        "ending": "void",
+                        "by": 3,
+                        "winner": null,
+                        "gain": 0,
+                        "pot": 0,
+                        "next": {
+                            "seat": 3,
+                            "why": "again"
+                        }
+                    }
+                }
+            ]
+        },
+        {
+            "rule": "ADR 039 T6",
+            "name": "pairs, the first hand: neither opponent holds a 3 or a 2 — the hand is void at its first tile, opened again by the same seat",
+            "kind": "hand",
+            "table": "pairs",
+            "deal": {
+                "seats": [
+                    ["3-2", "2-0", "2-1", "4-2", "3-0", "3-1", "0-0"],
+                    ["1-0", "4-0", "5-0", "6-0", "1-1", "4-4", "6-6"],
+                    ["5-2", "6-2", "4-3", "5-3", "6-3", "2-2", "3-3"],
+                    ["4-1", "5-1", "6-1", "5-4", "6-4", "6-5", "5-5"]
+                ],
+                "boneyard": []
+            },
+            "first": true,
+            "right": null,
+            "acts": [["play", "3-2"]],
+            "checks": [
+                {
+                    "after": 0,
+                    "opener": {
+                        "seat": 0,
+                        "why": "three_two"
+                    },
+                    "may_yield": false,
+                    "refused": [["yield"]]
+                },
+                {
+                    "after": 1,
+                    "turn": null,
+                    "points": 0,
+                    "then": [],
+                    "end": {
+                        "ending": "void",
+                        "by": 0,
+                        "winner": null,
+                        "gain": 0,
+                        "pot": 0,
+                        "next": {
+                            "seat": 0,
+                            "why": "again"
+                        }
+                    }
+                }
+            ]
+        },
+        {
+            "rule": "ADR 039 T6",
+            "name": "a later hand opened with 5-5 that no opponent answers: void, and not even the opening's 10 is written",
+            "reading": 5,
+            "kind": "hand",
+            "table": "pairs",
+            "deal": {
+                "seats": [
+                    ["5-5", "5-0", "5-1", "5-2", "1-1", "2-0", "3-1"],
+                    ["0-0", "1-0", "2-1", "2-2", "3-0", "3-3", "6-4"],
+                    ["5-3", "5-4", "6-5", "6-6", "4-0", "4-1", "3-2"],
+                    ["4-3", "4-4", "6-0", "6-1", "6-2", "6-3", "4-2"]
+                ],
+                "boneyard": []
+            },
+            "first": false,
+            "right": {
+                "seat": 0,
+                "why": "finished"
+            },
+            "acts": [["play", "5-5"]],
+            "checks": [
+                {
+                    "after": 1,
+                    "points": 0,
+                    "held": false,
+                    "then": [],
+                    "end": {
+                        "ending": "void",
+                        "by": 0,
+                        "winner": null,
+                        "gain": 0,
+                        "pot": 0,
+                        "next": {
+                            "seat": 0,
+                            "why": "again"
+                        }
+                    }
+                }
+            ]
+        },
+        {
+            "rule": "ADR 039 T7",
+            "name": "the first tile lies as its name is written; a tile at an end turns its other number out; a double lies across",
+            "kind": "hand",
+            "table": "four",
+            "deal": {
+                "seats": [
+                    ["6-1", "3-3", "2-0", "5-2", "4-3", "0-0", "5-5"],
+                    ["6-4", "2-1", "3-0", "5-3", "6-6", "1-0", "4-4"],
+                    ["1-1", "4-2", "6-3", "5-0", "6-0", "2-2", "5-4"],
+                    ["3-1", "3-2", "4-0", "4-1", "5-1", "6-2", "6-5"]
+                ],
+                "boneyard": []
+            },
+            "first": false,
+            "right": {
+                "seat": 0,
+                "why": "finished"
+            },
+            "acts": [
+                ["play", "6-1"],
+                ["play", "6-4", "left"],
+                ["play", "1-1", "right"]
+            ],
+            "checks": [
+                {
+                    "after": 1,
+                    "row": [["6-1", 6, 1]],
+                    "ends": [
+                        ["left", 6, 6],
+                        ["right", 1, 1]
+                    ],
+                    "sum": 7,
+                    "points": 0,
+                    "turn": 1,
+                    "legal": [
+                        ["6-4", ["left"]],
+                        ["2-1", ["right"]],
+                        ["6-6", ["left"]],
+                        ["1-0", ["right"]]
+                    ],
+                    "together": [],
+                    "barred": []
+                },
+                {
+                    "after": 2,
+                    "row": [
+                        ["6-4", 4, 6],
+                        ["6-1", 6, 1]
+                    ],
+                    "ends": [
+                        ["left", 4, 4],
+                        ["right", 1, 1]
+                    ],
+                    "sum": 5,
+                    "points": 5
+                },
+                {
+                    "after": 3,
+                    "row": [
+                        ["6-4", 4, 6],
+                        ["6-1", 6, 1],
+                        ["1-1", 1, 1]
+                    ],
+                    "phone": null,
+                    "ends": [
+                        ["left", 4, 4],
+                        ["right", 1, 2]
+                    ],
+                    "sum": 6,
+                    "points": 0
+                }
+            ]
+        },
+        {
+            "rule": "ADR 039 T8",
+            "name": "a first tile that is a double becomes the telephone when its second side is covered; two arms open, empty, counting nothing; a double covered later opens nothing",
+            "kind": "hand",
+            "table": "four",
+            "deal": {
+                "seats": [
+                    ["3-3", "3-0", "0-0", "1-0", "4-1", "5-2", "6-4"],
+                    ["3-1", "2-2", "2-0", "5-0", "4-4", "6-1", "5-4"],
+                    ["6-3", "6-6", "1-1", "4-0", "4-3", "5-3", "6-2"],
+                    ["3-2", "6-5", "2-1", "4-2", "5-1", "5-5", "6-0"]
+                ],
+                "boneyard": []
+            },
+            "first": false,
+            "right": {
+                "seat": 0,
+                "why": "finished"
+            },
+            "acts": [
+                ["play", "3-3"],
+                ["play", "3-1", "left"],
+                ["play", "6-3", "right"],
+                ["play", "3-2", "up"],
+                ["play", "3-0", "down"],
+                ["play", "2-2", "up"],
+                ["play", "6-6", "right"],
+                ["play", "6-5", "right"]
+            ],
+            "checks": [
+                {
+                    "after": 1,
+                    "row": [["3-3", 3, 3]],
+                    "phone": null,
+                    "arms": {
+                        "up": [],
+                        "down": []
+                    },
+                    "ends": [
+                        ["left", 3, 6],
+                        ["right", 3, 0]
+                    ],
+                    "sum": 6,
+                    "points": 0,
+                    "legal": [["3-1", ["left"]]],
+                    "refused": [["play", "3-1", "right"]]
+                },
+                {
+                    "after": 2,
+                    "row": [
+                        ["3-1", 1, 3],
+                        ["3-3", 3, 3]
+                    ],
+                    "phone": null,
+                    "ends": [
+                        ["left", 1, 1],
+                        ["right", 3, 6]
+                    ],
+                    "sum": 7
+                },
+                {
+                    "after": 3,
+                    "row": [
+                        ["3-1", 1, 3],
+                        ["3-3", 3, 3],
+                        ["6-3", 3, 6]
+                    ],
+                    "phone": 1,
+                    "arms": {
+                        "up": [],
+                        "down": []
+                    },
+                    "ends": [
+                        ["left", 1, 1],
+                        ["right", 6, 6],
+                        ["up", 3, 0],
+                        ["down", 3, 0]
+                    ],
+                    "sum": 7,
+                    "points": 0,
+                    "legal": [
+                        ["3-2", ["up"]],
+                        ["6-5", ["right"]],
+                        ["2-1", ["left"]],
+                        ["5-1", ["left"]],
+                        ["6-0", ["right"]]
+                    ],
+                    "together": [],
+                    "barred": [],
+                    "refused": [["play", "3-2", "down"]]
+                },
+                {
+                    "after": 4,
+                    "arms": {
+                        "up": [["3-2", 3, 2]],
+                        "down": []
+                    },
+                    "ends": [
+                        ["left", 1, 1],
+                        ["right", 6, 6],
+                        ["up", 2, 2],
+                        ["down", 3, 0]
+                    ],
+                    "sum": 9
+                },
+                {
+                    "after": 5,
+                    "arms": {
+                        "up": [["3-2", 3, 2]],
+                        "down": [["3-0", 3, 0]]
+                    },
+                    "ends": [
+                        ["left", 1, 1],
+                        ["right", 6, 6],
+                        ["up", 2, 2],
+                        ["down", 0, 0]
+                    ],
+                    "sum": 9
+                },
+                {
+                    "after": 6,
+                    "arms": {
+                        "up": [
+                            ["3-2", 3, 2],
+                            ["2-2", 2, 2]
+                        ],
+                        "down": [["3-0", 3, 0]]
+                    },
+                    "ends": [
+                        ["left", 1, 1],
+                        ["right", 6, 6],
+                        ["up", 2, 4],
+                        ["down", 0, 0]
+                    ],
+                    "sum": 11
+                },
+                {
+                    "after": 7,
+                    "ends": [
+                        ["left", 1, 1],
+                        ["right", 6, 12],
+                        ["up", 2, 4],
+                        ["down", 0, 0]
+                    ],
+                    "sum": 17,
+                    "points": 0
+                },
+                {
+                    "after": 8,
+                    "row": [
+                        ["3-1", 1, 3],
+                        ["3-3", 3, 3],
+                        ["6-3", 3, 6],
+                        ["6-6", 6, 6],
+                        ["6-5", 6, 5]
+                    ],
+                    "phone": 1,
+                    "ends": [
+                        ["left", 1, 1],
+                        ["right", 5, 5],
+                        ["up", 2, 4],
+                        ["down", 0, 0]
+                    ],
+                    "sum": 10,
+                    "points": 10
+                }
+            ]
+        },
+        {
+            "rule": "ADR 039 T8",
+            "name": "the telephone is the first double in time to be closed on both sides, its arms open from that play",
+            "reading": 6,
+            "kind": "hand",
+            "table": "two",
+            "deal": {
+                "seats": [
+                    ["5-1", "5-5", "5-3", "6-6", "4-2", "6-2", "3-3"],
+                    ["1-1", "1-0", "6-4", "4-3", "6-0", "2-2", "5-2"]
+                ],
+                "boneyard": [
+                    "0-0",
+                    "2-0",
+                    "2-1",
+                    "3-0",
+                    "3-1",
+                    "3-2",
+                    "4-0",
+                    "4-1",
+                    "4-4",
+                    "5-0",
+                    "5-4",
+                    "6-1",
+                    "6-3",
+                    "6-5"
+                ]
+            },
+            "first": false,
+            "right": {
+                "seat": 0,
+                "why": "finished"
+            },
+            "acts": [
+                ["play", "5-1"],
+                ["play", "1-1", "right"],
+                ["play", "5-5", "left"],
+                ["play", "1-0", "right"],
+                ["play", "5-3", "left"]
+            ],
+            "checks": [
+                {
+                    "after": 3,
+                    "row": [
+                        ["5-5", 5, 5],
+                        ["5-1", 5, 1],
+                        ["1-1", 1, 1]
+                    ],
+                    "phone": null,
+                    "ends": [
+                        ["left", 5, 10],
+                        ["right", 1, 2]
+                    ],
+                    "sum": 12
+                },
+                {
+                    "after": 4,
+                    "phone": 2,
+                    "ends": [
+                        ["left", 5, 10],
+                        ["right", 0, 0],
+                        ["up", 1, 0],
+                        ["down", 1, 0]
+                    ],
+                    "sum": 10,
+                    "points": 10,
+                    "legal": [["5-3", ["left"]]]
+                },
+                {
+                    "after": 5,
+                    "row": [
+                        ["5-3", 3, 5],
+                        ["5-5", 5, 5],
+                        ["5-1", 5, 1],
+                        ["1-1", 1, 1],
+                        ["1-0", 1, 0]
+                    ],
+                    "phone": 3,
+                    "ends": [
+                        ["left", 3, 3],
+                        ["right", 0, 0],
+                        ["up", 1, 0],
+                        ["down", 1, 0]
+                    ],
+                    "sum": 3,
+                    "points": 0
+                }
+            ]
+        },
+        {
+            "rule": "ADR 039 T9",
+            "name": "the ends' sum at every shape: one double, a first double with one side covered, the telephone with both arms empty, one arm, both, a double at an arm's end, a double inside",
+            "kind": "hand",
+            "table": "four",
+            "deal": {
+                "seats": [
+                    ["3-3", "3-0", "0-0", "1-0", "4-1", "5-2", "6-4"],
+                    ["3-1", "2-2", "2-0", "5-0", "4-4", "6-1", "5-4"],
+                    ["6-3", "6-6", "1-1", "4-0", "4-3", "5-3", "6-2"],
+                    ["3-2", "6-5", "2-1", "4-2", "5-1", "5-5", "6-0"]
+                ],
+                "boneyard": []
+            },
+            "first": false,
+            "right": {
+                "seat": 0,
+                "why": "finished"
+            },
+            "acts": [
+                ["play", "3-3"],
+                ["play", "3-1", "left"],
+                ["play", "6-3", "right"],
+                ["play", "3-2", "up"],
+                ["play", "3-0", "down"],
+                ["play", "2-2", "up"],
+                ["play", "6-6", "right"],
+                ["play", "6-5", "right"]
+            ],
+            "checks": [
+                {
+                    "after": 1,
+                    "sum": 6
+                },
+                {
+                    "after": 2,
+                    "sum": 7
+                },
+                {
+                    "after": 3,
+                    "sum": 7
+                },
+                {
+                    "after": 4,
+                    "sum": 9
+                },
+                {
+                    "after": 5,
+                    "sum": 9
+                },
+                {
+                    "after": 6,
+                    "sum": 11
+                },
+                {
+                    "after": 7,
+                    "sum": 17
+                },
+                {
+                    "after": 8,
+                    "sum": 10
+                }
+            ]
+        },
+        {
+            "rule": "ADR 039 T10",
+            "name": "a sum that is a multiple of five above zero scores it; a sum of 0 or 1 scores nothing",
+            "kind": "hand",
+            "table": "two",
+            "deal": {
+                "seats": [
+                    ["0-0", "5-1", "6-6", "4-3", "6-3", "2-2", "6-4"],
+                    ["5-0", "1-0", "4-4", "6-5", "3-2", "6-2", "5-3"]
+                ],
+                "boneyard": [
+                    "1-1",
+                    "2-0",
+                    "2-1",
+                    "3-0",
+                    "3-1",
+                    "3-3",
+                    "4-0",
+                    "4-1",
+                    "4-2",
+                    "5-2",
+                    "5-4",
+                    "5-5",
+                    "6-0",
+                    "6-1"
+                ]
+            },
+            "first": false,
+            "right": {
+                "seat": 0,
+                "why": "finished"
+            },
+            "acts": [
+                ["play", "0-0"],
+                ["play", "5-0", "left"],
+                ["play", "5-1", "left"],
+                ["play", "1-0", "left"]
+            ],
+            "checks": [
+                {
+                    "after": 1,
+                    "sum": 0,
+                    "points": 0
+                },
+                {
+                    "after": 2,
+                    "ends": [
+                        ["left", 5, 5],
+                        ["right", 0, 0]
+                    ],
+                    "sum": 5,
+                    "points": 5
+                },
+                {
+                    "after": 3,
+                    "sum": 1,
+                    "points": 0
+                },
+                {
+                    "after": 4,
+                    "ends": [
+                        ["left", 0, 0],
+                        ["right", 0, 0]
+                    ],
+                    "sum": 0,
+                    "points": 0
+                }
+            ]
+        },
+        {
+            "rule": "ADR 039 T11",
+            "name": "the first hand's first tile scores nothing, though 3-2 sums to five",
+            "kind": "hand",
+            "table": "two",
+            "deal": {
+                "seats": [
+                    ["1-1", "2-2", "6-6", "1-0", "4-0", "5-1", "6-3"],
+                    ["3-2", "6-5", "5-0", "4-1", "6-2", "3-0", "4-3"]
+                ],
+                "boneyard": [
+                    "0-0",
+                    "2-0",
+                    "2-1",
+                    "3-1",
+                    "3-3",
+                    "4-2",
+                    "4-4",
+                    "5-2",
+                    "5-3",
+                    "5-4",
+                    "5-5",
+                    "6-0",
+                    "6-1",
+                    "6-4"
+                ]
+            },
+            "first": true,
+            "right": null,
+            "acts": [["play", "3-2"]],
+            "checks": [
+                {
+                    "after": 1,
+                    "sum": 5,
+                    "points": 0,
+                    "held": false
+                }
+            ]
+        },
+        {
+            "rule": "ADR 039 T11",
+            "name": "5-5 opening a later hand scores 10, which the 300 line holds",
+            "kind": "hand",
+            "table": "two",
+            "deal": {
+                "seats": [
+                    ["5-5", "6-0", "4-1", "3-2", "2-0", "1-1", "6-3"],
+                    ["5-3", "5-1", "6-6", "4-0", "2-1", "3-3", "6-2"]
+                ],
+                "boneyard": [
+                    "0-0",
+                    "1-0",
+                    "2-2",
+                    "3-0",
+                    "3-1",
+                    "4-2",
+                    "4-3",
+                    "4-4",
+                    "5-0",
+                    "5-2",
+                    "5-4",
+                    "6-1",
+                    "6-4",
+                    "6-5"
+                ]
+            },
+            "first": false,
+            "right": {
+                "seat": 0,
+                "why": "finished"
+            },
+            "acts": [["play", "5-5"]],
+            "checks": [
+                {
+                    "after": 1,
+                    "points": 10,
+                    "held": true,
+                    "sum": 10
+                }
+            ]
+        },
+        {
+            "rule": "ADR 039 T11",
+            "name": "5-5 opening the first hand (no 3-2, no lower double held) scores nothing",
+            "kind": "hand",
+            "table": "two",
+            "deal": {
+                "seats": [
+                    ["5-5", "6-0", "4-1", "6-5", "2-0", "5-0", "6-3"],
+                    ["5-3", "5-1", "6-6", "4-0", "2-1", "6-1", "6-2"]
+                ],
+                "boneyard": [
+                    "3-2",
+                    "1-1",
+                    "2-2",
+                    "3-3",
+                    "4-4",
+                    "0-0",
+                    "1-0",
+                    "3-0",
+                    "3-1",
+                    "4-2",
+                    "4-3",
+                    "5-2",
+                    "5-4",
+                    "6-4"
+                ]
+            },
+            "first": true,
+            "right": null,
+            "acts": [["play", "5-5"]],
+            "checks": [
+                {
+                    "after": 0,
+                    "opener": {
+                        "seat": 0,
+                        "why": "lowest_double"
+                    }
+                },
+                {
+                    "after": 1,
+                    "points": 0,
+                    "held": false,
+                    "sum": 10
+                }
+            ]
+        },
+        {
+            "rule": "ADR 039 T11",
+            "name": "a later hand's first tile summing to ten, 6-4, or to five, 5-0, scores nothing: only 5-5",
+            "reading": 7,
+            "kind": "hand",
+            "table": "two",
+            "deal": {
+                "seats": [
+                    ["6-4", "5-0", "4-1", "3-2", "2-0", "1-1", "6-3"],
+                    ["5-3", "5-1", "6-6", "4-0", "2-1", "3-3", "6-2"]
+                ],
+                "boneyard": [
+                    "0-0",
+                    "1-0",
+                    "2-2",
+                    "3-0",
+                    "3-1",
+                    "4-2",
+                    "4-3",
+                    "4-4",
+                    "5-2",
+                    "5-4",
+                    "5-5",
+                    "6-0",
+                    "6-1",
+                    "6-5"
+                ]
+            },
+            "first": false,
+            "right": {
+                "seat": 0,
+                "why": "finished"
+            },
+            "acts": [["play", "6-4"]],
+            "checks": [
+                {
+                    "after": 1,
+                    "sum": 10,
+                    "points": 0,
+                    "held": false
+                }
+            ]
+        },
+        {
+            "rule": "ADR 039 T11",
+            "name": "a later hand opened with 5-0 scores nothing",
+            "reading": 7,
+            "kind": "hand",
+            "table": "two",
+            "deal": {
+                "seats": [
+                    ["6-4", "5-0", "4-1", "3-2", "2-0", "1-1", "6-3"],
+                    ["5-3", "5-1", "6-6", "4-0", "2-1", "3-3", "6-2"]
+                ],
+                "boneyard": [
+                    "0-0",
+                    "1-0",
+                    "2-2",
+                    "3-0",
+                    "3-1",
+                    "4-2",
+                    "4-3",
+                    "4-4",
+                    "5-2",
+                    "5-4",
+                    "5-5",
+                    "6-0",
+                    "6-1",
+                    "6-5"
+                ]
+            },
+            "first": false,
+            "right": {
+                "seat": 0,
+                "why": "finished"
+            },
+            "acts": [["play", "5-0"]],
+            "checks": [
+                {
+                    "after": 1,
+                    "sum": 5,
+                    "points": 0
+                }
+            ]
+        },
+        {
+            "rule": "ADR 039 T12",
+            "name": "two doubles in one play, each at its own end, when together they score: one play, one turn, counted once",
+            "kind": "hand",
+            "table": "four",
+            "deal": {
+                "seats": [
+                    ["6-4", "2-2", "5-5", "2-0", "3-1", "5-2", "0-0"],
+                    ["6-6", "4-4", "3-3", "6-1", "4-0", "5-0", "1-0"],
+                    ["1-1", "2-1", "3-0", "3-2", "4-1", "4-2", "4-3"],
+                    ["5-1", "5-3", "5-4", "6-0", "6-2", "6-3", "6-5"]
+                ],
+                "boneyard": []
+            },
+            "first": false,
+            "right": {
+                "seat": 0,
+                "why": "finished"
+            },
+            "acts": [
+                ["play", "6-4"],
+                ["play", "6-6", "left", "4-4", "right"]
+            ],
+            "checks": [
+                {
+                    "after": 1,
+                    "turn": 1,
+                    "legal": [
+                        ["6-6", ["left"]],
+                        ["4-4", ["right"]],
+                        ["6-1", ["left"]],
+                        ["4-0", ["right"]]
+                    ],
+                    "together": [["6-6", "left", "4-4", "right"]],
+                    "barred": []
+                },
+                {
+                    "after": 2,
+                    "turn": 2,
+                    "row": [
+                        ["6-6", 6, 6],
+                        ["6-4", 6, 4],
+                        ["4-4", 4, 4]
+                    ],
+                    "phone": null,
+                    "ends": [
+                        ["left", 6, 12],
+                        ["right", 4, 8]
+                    ],
+                    "sum": 20,
+                    "points": 20,
+                    "then": []
+                }
+            ]
+        },
+        {
+            "rule": "ADR 039 T12",
+            "name": "never a hand's first play: the opener holding two doubles opens with one tile",
+            "reading": 8,
+            "kind": "hand",
+            "table": "four",
+            "deal": {
+                "seats": [
+                    ["6-4", "2-2", "5-5", "2-0", "3-1", "5-2", "0-0"],
+                    ["6-6", "4-4", "3-3", "6-1", "4-0", "5-0", "1-0"],
+                    ["1-1", "2-1", "3-0", "3-2", "4-1", "4-2", "4-3"],
+                    ["5-1", "5-3", "5-4", "6-0", "6-2", "6-3", "6-5"]
+                ],
+                "boneyard": []
+            },
+            "first": false,
+            "right": {
+                "seat": 1,
+                "why": "finished"
+            },
+            "acts": [],
+            "checks": [
+                {
+                    "after": 0,
+                    "together": [],
+                    "refused": [
+                        ["play", "6-6", "left", "4-4", "right"],
+                        ["play", "6-6", "4-4"]
+                    ]
+                }
+            ]
+        },
+        {
+            "rule": "ADR 039 T12",
+            "name": "three doubles in one play: only the three together score, at left, right and up",
+            "reading": 8,
+            "kind": "hand",
+            "table": "four",
+            "deal": {
+                "seats": [
+                    ["2-2", "1-1", "3-3", "6-6", "5-0", "4-0", "5-4"],
+                    ["2-1", "0-0", "1-0", "2-0", "3-0", "3-1", "4-1"],
+                    ["3-2", "4-2", "4-3", "6-4", "5-1", "5-2", "6-5"],
+                    ["6-2", "5-5", "6-0", "6-1", "6-3", "4-4", "5-3"]
+                ],
+                "boneyard": []
+            },
+            "first": false,
+            "right": {
+                "seat": 0,
+                "why": "finished"
+            },
+            "acts": [
+                ["play", "2-2"],
+                ["play", "2-1", "left"],
+                ["play", "3-2", "right"],
+                ["play", "6-2", "up"],
+                ["play", "1-1", "left", "3-3", "right", "6-6", "up"]
+            ],
+            "checks": [
+                {
+                    "after": 2,
+                    "sum": 5,
+                    "points": 5
+                },
+                {
+                    "after": 3,
+                    "phone": 1,
+                    "ends": [
+                        ["left", 1, 1],
+                        ["right", 3, 3],
+                        ["up", 2, 0],
+                        ["down", 2, 0]
+                    ],
+                    "sum": 4
+                },
+                {
+                    "after": 4,
+                    "turn": 0,
+                    "ends": [
+                        ["left", 1, 1],
+                        ["right", 3, 3],
+                        ["up", 6, 6],
+                        ["down", 2, 0]
+                    ],
+                    "sum": 10,
+                    "points": 10,
+                    "legal": [
+                        ["1-1", ["left"]],
+                        ["3-3", ["right"]],
+                        ["6-6", ["up"]]
+                    ],
+                    "barred": [],
+                    "together": [["1-1", "left", "3-3", "right", "6-6", "up"]],
+                    "refused": [
+                        ["play", "1-1", "left", "3-3", "right"],
+                        ["play", "3-3", "right", "1-1", "left", "6-6", "up"]
+                    ]
+                },
+                {
+                    "after": 5,
+                    "ends": [
+                        ["left", 1, 2],
+                        ["right", 3, 6],
+                        ["up", 6, 12],
+                        ["down", 2, 0]
+                    ],
+                    "sum": 20,
+                    "points": 20,
+                    "arms": {
+                        "up": [
+                            ["6-2", 2, 6],
+                            ["6-6", 6, 6]
+                        ],
+                        "down": []
+                    }
+                }
+            ]
+        },
+        {
+            "rule": "ADR 039 T12",
+            "name": "two doubles that would empty the hand still must score together: 12 + 0 does not, so they go one at a time",
+            "reading": 8,
+            "kind": "hand",
+            "table": "four",
+            "deal": {
+                "seats": [
+                    ["6-6", "5-1", "4-2", "6-0", "0-0", "2-1", "4-4"],
+                    ["5-5", "5-0", "4-0", "3-1", "5-4", "3-2", "4-1"],
+                    ["2-2", "1-0", "6-3", "6-1", "5-2", "6-4", "1-1"],
+                    ["6-5", "3-3", "4-3", "2-0", "5-3", "6-2", "3-0"]
+                ],
+                "boneyard": []
+            },
+            "first": false,
+            "right": {
+                "seat": 2,
+                "why": "finished"
+            },
+            "acts": [
+                ["play", "6-3"],
+                ["play", "6-5", "left"],
+                ["play", "5-1", "left"],
+                ["play", "3-1", "right"],
+                ["play", "1-0", "left"],
+                ["play", "2-0", "left"],
+                ["play", "4-2", "left"],
+                ["play", "4-1", "left"],
+                ["play", "1-1", "left"],
+                ["play", "2-1", "right"],
+                ["play", "3-2", "right"],
+                ["play", "6-1", "left"],
+                ["play", "4-3", "right"],
+                ["play", "4-4", "right"],
+                ["play", "5-4", "right"],
+                ["play", "6-4", "left"],
+                ["play", "5-3", "right"],
+                ["play", "4-0", "left"],
+                ["play", "3-3", "right"],
+                ["play", "6-0", "left"],
+                ["play", "3-0", "right"]
+            ],
+            "checks": [
+                {
+                    "after": 21,
+                    "turn": 0,
+                    "legal": [
+                        ["6-6", ["left"]],
+                        ["0-0", ["right"]]
+                    ],
+                    "together": [],
+                    "refused": [["play", "6-6", "left", "0-0", "right"]]
+                }
+            ]
+        },
+        {
+            "rule": "ADR 039 T13",
+            "name": "the open 5-5 is not covered while another end shows 5, once another double is the telephone",
+            "kind": "hand",
+            "table": "four",
+            "deal": {
+                "seats": [
+                    ["1-1", "6-5", "0-0", "2-0", "3-0", "4-4", "6-6"],
+                    ["5-1", "5-0", "1-0", "2-2", "4-2", "3-2", "4-3"],
+                    ["6-1", "2-1", "3-1", "4-1", "3-3", "6-0", "6-2"],
+                    ["5-5", "4-0", "5-2", "5-3", "5-4", "6-3", "6-4"]
+                ],
+                "boneyard": []
+            },
+            "first": false,
+            "right": {
+                "seat": 0,
+                "why": "finished"
+            },
+            "acts": [
+                ["play", "1-1"],
+                ["play", "5-1", "left"],
+                ["play", "6-1", "right"],
+                ["play", "5-5", "left"],
+                ["play", "6-5", "right"]
+            ],
+            "checks": [
+                {
+                    "after": 3,
+                    "phone": 1,
+                    "ends": [
+                        ["left", 5, 5],
+                        ["right", 6, 6],
+                        ["up", 1, 0],
+                        ["down", 1, 0]
+                    ],
+                    "sum": 11
+                },
+                {
+                    "after": 5,
+                    "turn": 1,
+                    "ends": [
+                        ["left", 5, 10],
+                        ["right", 5, 5],
+                        ["up", 1, 0],
+                        ["down", 1, 0]
+                    ],
+                    "sum": 15,
+                    "points": 15,
+                    "legal": [
+                        ["5-0", ["right"]],
+                        ["1-0", ["up"]]
+                    ],
+                    "barred": [["5-0", "left", "five"]],
+                    "together": [],
+                    "refused": [["play", "5-0", "left"]]
+                }
+            ]
+        },
+        {
+            "rule": "ADR 039 T13",
+            "name": "before the telephone: a tile put on the 5-5 though another end shows 5, for the play makes it the telephone",
+            "kind": "hand",
+            "table": "two",
+            "deal": {
+                "seats": [
+                    ["5-2", "6-2", "5-1", "0-0", "1-1", "3-0", "4-0"],
+                    ["5-5", "6-5", "3-3", "2-1", "4-1", "6-0", "3-1"]
+                ],
+                "boneyard": [
+                    "1-0",
+                    "2-0",
+                    "2-2",
+                    "3-2",
+                    "4-2",
+                    "4-3",
+                    "4-4",
+                    "5-0",
+                    "5-3",
+                    "5-4",
+                    "6-1",
+                    "6-3",
+                    "6-4",
+                    "6-6"
+                ]
+            },
+            "first": false,
+            "right": {
+                "seat": 0,
+                "why": "finished"
+            },
+            "acts": [
+                ["play", "5-2"],
+                ["play", "5-5", "left"],
+                ["play", "6-2", "right"],
+                ["play", "6-5", "right"],
+                ["play", "5-1", "left"]
+            ],
+            "checks": [
+                {
+                    "after": 4,
+                    "turn": 0,
+                    "ends": [
+                        ["left", 5, 10],
+                        ["right", 5, 5]
+                    ],
+                    "sum": 15,
+                    "points": 15,
+                    "legal": [["5-1", ["left", "right"]]],
+                    "barred": []
+                },
+                {
+                    "after": 5,
+                    "phone": 1,
+                    "ends": [
+                        ["left", 1, 1],
+                        ["right", 5, 5],
+                        ["up", 5, 0],
+                        ["down", 5, 0]
+                    ],
+                    "sum": 6,
+                    "points": 0
+                }
+            ]
+        },
+        {
+            "rule": "ADR 039 T13",
+            "name": "a line of one 5-5: its other side is its own end, not another, so nothing is barred",
+            "reading": 9,
+            "kind": "hand",
+            "table": "two",
+            "deal": {
+                "seats": [
+                    ["5-5", "6-0", "4-1", "3-2", "2-0", "1-1", "6-3"],
+                    ["5-3", "5-1", "6-6", "4-0", "2-1", "3-3", "6-2"]
+                ],
+                "boneyard": [
+                    "0-0",
+                    "1-0",
+                    "2-2",
+                    "3-0",
+                    "3-1",
+                    "4-2",
+                    "4-3",
+                    "4-4",
+                    "5-0",
+                    "5-2",
+                    "5-4",
+                    "6-1",
+                    "6-4",
+                    "6-5"
+                ]
+            },
+            "first": false,
+            "right": {
+                "seat": 0,
+                "why": "finished"
+            },
+            "acts": [["play", "5-5"]],
+            "checks": [
+                {
+                    "after": 1,
+                    "legal": [
+                        ["5-3", ["left"]],
+                        ["5-1", ["left"]]
+                    ],
+                    "barred": [],
+                    "refused": [["play", "5-3", "right"]]
+                }
+            ]
+        },
+        {
+            "rule": "ADR 039 T13",
+            "name": "a seat's last tile may cover the open 5-5 though two other ends show 5",
+            "reading": 12,
+            "kind": "hand",
+            "table": "two",
+            "deal": {
+                "seats": [
+                    ["5-0", "0-0", "2-0", "1-0", "3-0", "5-1", "5-3"],
+                    ["4-2", "5-2", "6-1", "3-1", "3-2", "3-3", "1-1"]
+                ],
+                "boneyard": [
+                    "6-2",
+                    "2-2",
+                    "5-4",
+                    "6-5",
+                    "5-5",
+                    "6-3",
+                    "6-0",
+                    "4-1",
+                    "6-6",
+                    "2-1",
+                    "6-4",
+                    "4-3",
+                    "4-0",
+                    "4-4"
+                ]
+            },
+            "first": false,
+            "right": {
+                "seat": 0,
+                "why": "finished"
+            },
+            "acts": [
+                ["play", "1-0"],
+                ["play", "3-1", "left"],
+                ["play", "3-0", "left"],
+                ["play", "6-0", "left"],
+                ["play", "0-0", "right"],
+                ["play", "6-2", "left"],
+                ["play", "5-0", "right"],
+                ["play", "5-2", "left"],
+                ["play", "2-0", "up"],
+                ["play", "3-2", "up"],
+                ["play", "5-3", "up"],
+                ["play", "5-5", "left"],
+                ["play", "5-1", "left"]
+            ],
+            "checks": [
+                {
+                    "after": 12,
+                    "turn": 0,
+                    "phone": 7,
+                    "ends": [
+                        ["left", 5, 10],
+                        ["right", 5, 5],
+                        ["up", 5, 5],
+                        ["down", 0, 0]
+                    ],
+                    "legal": [["5-1", ["left", "right"]]],
+                    "barred": [],
+                    "refused": [["play", "5-1", "up"]]
+                },
+                {
+                    "after": 13,
+                    "sum": 11,
+                    "points": 0,
+                    "end": {
+                        "ending": "finished",
+                        "by": 0,
+                        "gain": 55
+                    }
+                }
+            ]
+        },
+        {
+            "rule": "ADR 039 T14",
+            "name": "a play that would shut the table without points is barred: 5-4 at left leaves 4 at every end and every 4 on the table, summing 8",
+            "kind": "hand",
+            "table": "two",
+            "deal": {
+                "seats": [
+                    ["6-3", "4-1", "1-1", "4-4", "6-1", "5-1", "4-0"],
+                    ["4-3", "6-6", "6-5", "4-2", "5-5", "6-4", "5-2"]
+                ],
+                "boneyard": [
+                    "5-0",
+                    "3-0",
+                    "5-4",
+                    "3-2",
+                    "6-0",
+                    "3-3",
+                    "2-2",
+                    "2-0",
+                    "1-0",
+                    "2-1",
+                    "0-0",
+                    "3-1",
+                    "5-3",
+                    "6-2"
+                ]
+            },
+            "first": false,
+            "right": {
+                "seat": 1,
+                "why": "finished"
+            },
+            "acts": [
+                ["play", "5-2"],
+                ["play", "5-1", "left"],
+                ["play", "4-2", "right"],
+                ["play", "1-1", "left", "4-4", "right"],
+                ["play", "6-4", "right"],
+                ["play", "4-1", "left"],
+                ["play", "6-6", "right"],
+                ["play", "6-3", "right"],
+                ["play", "4-3", "right"],
+                ["play", "4-0", "left"],
+                ["play", "5-0", "left"],
+                ["play", "5-4", "right"]
+            ],
+            "checks": [
+                {
+                    "after": 11,
+                    "turn": 0,
+                    "then": [
+                        {
+                            "seat": 0,
+                            "drew": ["3-0", "5-4"],
+                            "passed": false
+                        }
+                    ],
+                    "shut": false,
+                    "legal": [["5-4", ["right", "up"]]],
+                    "barred": [["5-4", "left", "closing"]],
+                    "together": [],
+                    "refused": [["play", "5-4", "left"]]
+                },
+                {
+                    "after": 12,
+                    "points": 10,
+                    "sum": 10,
+                    "shut": false
+                }
+            ]
+        },
+        {
+            "rule": "ADR 039 T14",
+            "name": "the play that shuts the table scores; the double left falls freely and scores what its sum gives; then nothing fits",
+            "reading": 10,
+            "kind": "hand",
+            "table": "two",
+            "deal": {
+                "seats": [
+                    ["4-3", "4-1", "6-2", "1-0", "6-5", "5-4", "6-3"],
+                    ["5-1", "5-2", "5-3", "4-0", "2-1", "6-4", "5-0"]
+                ],
+                "boneyard": [
+                    "0-0",
+                    "5-5",
+                    "1-1",
+                    "6-0",
+                    "2-2",
+                    "6-6",
+                    "3-2",
+                    "3-1",
+                    "3-0",
+                    "3-3",
+                    "6-1",
+                    "4-4",
+                    "4-2",
+                    "2-0"
+                ]
+            },
+            "first": false,
+            "right": {
+                "seat": 0,
+                "why": "finished"
+            },
+            "acts": [
+                ["play", "6-5"],
+                ["play", "5-2", "right"],
+                ["play", "6-2", "right"],
+                ["play", "6-4", "left"],
+                ["play", "5-4", "left"],
+                ["play", "5-0", "left"],
+                ["play", "1-0", "left"],
+                ["play", "5-1", "left"],
+                ["play", "6-3", "right"],
+                ["play", "5-3", "right"],
+                ["play", "5-5", "left"]
+            ],
+            "checks": [
+                {
+                    "after": 10,
+                    "shut": true,
+                    "ends": [
+                        ["left", 5, 5],
+                        ["right", 5, 5]
+                    ],
+                    "sum": 10,
+                    "points": 10,
+                    "turn": 0,
+                    "legal": [["5-5", ["left"]]],
+                    "barred": [],
+                    "refused": [["play", "5-5", "right"]]
+                },
+                {
+                    "after": 11,
+                    "shut": true,
+                    "ends": [
+                        ["left", 5, 10],
+                        ["right", 5, 5]
+                    ],
+                    "sum": 15,
+                    "points": 15,
+                    "end": {
+                        "ending": "blocked",
+                        "by": 0,
+                        "winner": 0,
+                        "counts": [
+                            {
+                                "side": 0,
+                                "pips": 12
+                            },
+                            {
+                                "side": 1,
+                                "pips": 70
+                            }
+                        ],
+                        "gain": 70,
+                        "next": {
+                            "seat": 0,
+                            "why": "blocker"
+                        }
+                    }
+                }
+            ]
+        },
+        {
+            "rule": "ADR 039 T14",
+            "name": "a seat's last tile is never refused: 2-1 at left shuts the table summing 4, and is the seat's last",
+            "reading": 12,
+            "kind": "hand",
+            "table": "two",
+            "deal": {
+                "seats": [
+                    ["6-4", "6-2", "2-1", "4-1", "5-2", "4-0", "3-2"],
+                    ["5-1", "2-0", "0-0", "1-1", "5-4", "5-0", "4-4"]
+                ],
+                "boneyard": [
+                    "5-5",
+                    "4-3",
+                    "4-2",
+                    "3-1",
+                    "1-0",
+                    "2-2",
+                    "3-3",
+                    "6-3",
+                    "6-1",
+                    "6-0",
+                    "6-6",
+                    "6-5",
+                    "3-0",
+                    "5-3"
+                ]
+            },
+            "first": false,
+            "right": {
+                "seat": 1,
+                "why": "finished"
+            },
+            "acts": [
+                ["play", "5-0"],
+                ["play", "4-0", "right"],
+                ["play", "5-4", "left"],
+                ["play", "6-4", "left"],
+                ["play", "4-4", "right"],
+                ["play", "6-2", "left"],
+                ["play", "2-0", "left"],
+                ["play", "4-1", "right"],
+                ["play", "5-1", "right"],
+                ["play", "5-2", "right"],
+                ["play", "0-0", "left"],
+                ["play", "3-2", "right"],
+                ["play", "4-3", "right"],
+                ["play", "4-2", "right"],
+                ["play", "1-0", "left"],
+                ["play", "2-1", "left"]
+            ],
+            "checks": [
+                {
+                    "after": 15,
+                    "turn": 0,
+                    "legal": [["2-1", ["left", "right"]]],
+                    "barred": []
+                },
+                {
+                    "after": 16,
+                    "shut": true,
+                    "sum": 4,
+                    "points": 0
+                }
+            ]
+        },
+        {
+            "rule": "ADR 039 T15",
+            "name": "a seat that holds an allowed play plays: nothing is drawn",
+            "kind": "hand",
+            "table": "two",
+            "deal": {
+                "seats": [
+                    ["0-0", "5-1", "6-6", "4-3", "6-3", "2-2", "6-4"],
+                    ["5-0", "1-0", "4-4", "6-5", "3-2", "6-2", "5-3"]
+                ],
+                "boneyard": [
+                    "1-1",
+                    "2-0",
+                    "2-1",
+                    "3-0",
+                    "3-1",
+                    "3-3",
+                    "4-0",
+                    "4-1",
+                    "4-2",
+                    "5-2",
+                    "5-4",
+                    "5-5",
+                    "6-0",
+                    "6-1"
+                ]
+            },
+            "first": false,
+            "right": {
+                "seat": 0,
+                "why": "finished"
+            },
+            "acts": [
+                ["play", "0-0"],
+                ["play", "5-0", "left"]
+            ],
+            "checks": [
+                {
+                    "after": 1,
+                    "turn": 1,
+                    "then": [],
+                    "boneyard": 14
+                },
+                {
+                    "after": 2,
+                    "turn": 0,
+                    "then": [],
+                    "boneyard": 14
+                }
+            ]
+        },
+        {
+            "rule": "ADR 039 T15",
+            "name": "a seat whose every fitting tile is barred holds no play: it draws, here until it holds 3-3",
+            "reading": 13,
+            "kind": "hand",
+            "table": "two",
+            "deal": {
+                "seats": [
+                    ["3-1", "1-1", "4-1", "6-4", "4-4", "4-3", "2-1"],
+                    ["4-2", "5-1", "2-2", "6-2", "4-0", "6-5", "5-3"]
+                ],
+                "boneyard": [
+                    "6-6",
+                    "3-2",
+                    "5-4",
+                    "6-3",
+                    "5-2",
+                    "3-0",
+                    "6-0",
+                    "3-3",
+                    "2-0",
+                    "0-0",
+                    "5-5",
+                    "1-0",
+                    "6-1",
+                    "5-0"
+                ]
+            },
+            "first": false,
+            "right": {
+                "seat": 1,
+                "why": "finished"
+            },
+            "acts": [
+                ["play", "5-3"],
+                ["play", "3-1", "right"],
+                ["play", "6-5", "left"],
+                ["play", "4-1", "right"],
+                ["play", "4-2", "right"],
+                ["play", "2-1", "right"],
+                ["play", "5-1", "right"],
+                ["play", "6-4", "left"],
+                ["play", "4-0", "left"],
+                ["play", "5-4", "right"],
+                ["play", "3-0", "left"],
+                ["play", "3-2", "left"],
+                ["play", "6-2", "left"],
+                ["play", "4-4", "right"],
+                ["play", "6-3", "left"]
+            ],
+            "checks": [
+                {
+                    "after": 15,
+                    "turn": 0,
+                    "then": [
+                        {
+                            "seat": 0,
+                            "drew": ["6-0", "3-3"],
+                            "passed": false
+                        }
+                    ],
+                    "legal": [["3-3", ["left"]]],
+                    "barred": [
+                        ["4-3", "left", "closing"],
+                        ["4-3", "right", "closing"]
+                    ]
+                }
+            ]
+        },
+        {
+            "rule": "ADR 039 T16",
+            "name": "a seat with no play draws one tile at a time and stops at the first it may play",
+            "kind": "hand",
+            "table": "two",
+            "deal": {
+                "seats": [
+                    ["6-6", "6-0", "6-1", "6-2", "5-0", "5-1", "5-2"],
+                    ["0-0", "1-1", "2-0", "3-1", "4-2", "5-3", "4-0"]
+                ],
+                "boneyard": [
+                    "1-0",
+                    "2-1",
+                    "6-3",
+                    "2-2",
+                    "3-0",
+                    "3-2",
+                    "3-3",
+                    "4-1",
+                    "4-3",
+                    "4-4",
+                    "5-4",
+                    "5-5",
+                    "6-4",
+                    "6-5"
+                ]
+            },
+            "first": false,
+            "right": {
+                "seat": 0,
+                "why": "finished"
+            },
+            "acts": [["play", "6-6"]],
+            "checks": [
+                {
+                    "after": 1,
+                    "turn": 1,
+                    "then": [
+                        {
+                            "seat": 1,
+                            "drew": ["1-0", "2-1", "6-3"],
+                            "passed": false
+                        }
+                    ],
+                    "boneyard": 11,
+                    "legal": [["6-3", ["left"]]],
+                    "hands": [
+                        ["6-0", "6-1", "6-2", "5-0", "5-1", "5-2"],
+                        [
+                            "0-0",
+                            "1-1",
+                            "2-0",
+                            "3-1",
+                            "4-2",
+                            "5-3",
+                            "4-0",
+                            "1-0",
+                            "2-1",
+                            "6-3"
+                        ]
+                    ]
+                }
+            ]
+        },
+        {
+            "rule": "ADR 039 T16",
+            "name": "the boneyard is never closed: on a shut table the next seat draws for the double, and after it a seat draws down to the last tile though nothing can fit",
+            "reading": 14,
+            "kind": "hand",
+            "table": "two",
+            "deal": {
+                "seats": [
+                    ["4-3", "4-1", "6-2", "1-0", "6-5", "5-4", "6-3"],
+                    ["5-1", "5-2", "5-3", "4-0", "2-1", "6-4", "5-0"]
+                ],
+                "boneyard": [
+                    "0-0",
+                    "5-5",
+                    "1-1",
+                    "6-0",
+                    "2-2",
+                    "6-6",
+                    "3-2",
+                    "3-1",
+                    "3-0",
+                    "3-3",
+                    "6-1",
+                    "4-4",
+                    "4-2",
+                    "2-0"
+                ]
+            },
+            "first": false,
+            "right": {
+                "seat": 0,
+                "why": "finished"
+            },
+            "acts": [
+                ["play", "6-5"],
+                ["play", "5-2", "right"],
+                ["play", "6-2", "right"],
+                ["play", "6-4", "left"],
+                ["play", "5-4", "left"],
+                ["play", "5-0", "left"],
+                ["play", "1-0", "left"],
+                ["play", "5-1", "left"],
+                ["play", "6-3", "right"],
+                ["play", "5-3", "right"],
+                ["play", "5-5", "left"]
+            ],
+            "checks": [
+                {
+                    "after": 10,
+                    "then": [
+                        {
+                            "seat": 0,
+                            "drew": ["0-0", "5-5"],
+                            "passed": false
+                        }
+                    ],
+                    "boneyard": 12
+                },
+                {
+                    "after": 11,
+                    "then": [
+                        {
+                            "seat": 1,
+                            "drew": [
+                                "1-1",
+                                "6-0",
+                                "2-2",
+                                "6-6",
+                                "3-2",
+                                "3-1",
+                                "3-0",
+                                "3-3",
+                                "6-1",
+                                "4-4",
+                                "4-2"
+                            ],
+                            "passed": true
+                        },
+                        {
+                            "seat": 0,
+                            "drew": [],
+                            "passed": true
+                        }
+                    ],
+                    "boneyard": 1
+                }
+            ]
+        },
+        {
+            "rule": "ADR 039 T16",
+            "name": "the last tile of the boneyard is never drawn: the seat draws down to it and passes",
+            "kind": "hand",
+            "table": "two",
+            "deal": {
+                "seats": [
+                    ["5-1", "5-3", "6-6", "4-4", "5-0", "6-0", "4-2"],
+                    ["4-1", "4-3", "3-1", "1-1", "2-1", "6-3", "6-1"]
+                ],
+                "boneyard": [
+                    "3-2",
+                    "5-2",
+                    "5-5",
+                    "3-3",
+                    "1-0",
+                    "6-4",
+                    "2-0",
+                    "4-0",
+                    "5-4",
+                    "6-2",
+                    "6-5",
+                    "2-2",
+                    "3-0",
+                    "0-0"
+                ]
+            },
+            "first": false,
+            "right": {
+                "seat": 0,
+                "why": "finished"
+            },
+            "acts": [
+                ["play", "6-0"],
+                ["play", "6-1", "left"],
+                ["play", "5-1", "left"],
+                ["play", "5-2", "left"],
+                ["play", "5-0", "right"],
+                ["play", "3-2", "left"],
+                ["play", "5-3", "left"],
+                ["play", "5-5", "left"],
+                ["play", "5-4", "left"],
+                ["play", "4-1", "left"],
+                ["play", "1-0", "left"],
+                ["play", "6-5", "up"],
+                ["play", "2-0", "left"],
+                ["play", "6-3", "up"],
+                ["play", "4-2", "left"],
+                ["play", "4-3", "up"],
+                ["play", "4-4", "left"]
+            ],
+            "checks": [
+                {
+                    "after": 17,
+                    "turn": 0,
+                    "boneyard": 1,
+                    "then": [
+                        {
+                            "seat": 1,
+                            "drew": ["2-2", "3-0"],
+                            "passed": true
+                        }
+                    ],
+                    "legal": [
+                        ["6-4", ["left", "up"]],
+                        ["4-0", ["left", "up"]]
+                    ]
+                }
+            ]
+        },
+        {
+            "rule": "ADR 039 T17",
+            "name": "a seat with no play and nothing to draw passes",
+            "kind": "hand",
+            "table": "four",
+            "deal": {
+                "seats": [
+                    ["6-6", "6-0", "1-1", "2-0", "3-1", "4-2", "5-3"],
+                    ["0-0", "1-0", "2-1", "3-0", "4-1", "5-2", "4-0"],
+                    ["6-1", "2-2", "3-2", "4-3", "5-4", "5-0", "3-3"],
+                    ["6-2", "6-3", "6-4", "6-5", "4-4", "5-5", "5-1"]
+                ],
+                "boneyard": []
+            },
+            "first": false,
+            "right": {
+                "seat": 0,
+                "why": "finished"
+            },
+            "acts": [["play", "6-6"]],
+            "checks": [
+                {
+                    "after": 1,
+                    "turn": 2,
+                    "then": [
+                        {
+                            "seat": 1,
+                            "drew": [],
+                            "passed": true
+                        }
+                    ],
+                    "boneyard": 0
+                }
+            ]
+        },
+        {
+            "rule": "ADR 039 T17",
+            "name": "at a table without a boneyard a seat whose every fitting tile is barred passes",
+            "reading": 13,
+            "kind": "hand",
+            "table": "four",
+            "deal": {
+                "seats": [
+                    ["5-5", "3-2", "0-0", "2-1", "4-2", "6-1", "4-1"],
+                    ["6-3", "5-2", "5-3", "1-1", "3-1", "5-0", "2-0"],
+                    ["6-0", "6-4", "6-6", "6-2", "4-0", "6-5", "2-2"],
+                    ["1-0", "4-4", "5-1", "5-4", "3-0", "4-3", "3-3"]
+                ],
+                "boneyard": []
+            },
+            "first": false,
+            "right": {
+                "seat": 3,
+                "why": "finished"
+            },
+            "acts": [
+                ["play", "1-0"],
+                ["play", "6-1", "left"],
+                ["play", "6-3", "left"],
+                ["play", "6-0", "right"],
+                ["play", "3-0", "left"],
+                ["play", "0-0", "left"],
+                ["play", "5-0", "left"],
+                ["play", "6-4", "right"],
+                ["play", "5-4", "right"],
+                ["play", "5-5", "left"],
+                ["play", "5-3", "right"],
+                ["play", "4-0", "up"],
+                ["play", "3-3", "right"],
+                ["play", "4-2", "up"],
+                ["play", "2-0", "down"],
+                ["play", "6-2", "up"],
+                ["play", "5-1", "left"],
+                ["play", "3-2", "right"],
+                ["play", "1-1", "left"],
+                ["play", "6-5", "up"],
+                ["play", "2-1", "left"]
+            ],
+            "checks": [
+                {
+                    "after": 21,
+                    "turn": 2,
+                    "then": [
+                        {
+                            "seat": 1,
+                            "drew": [],
+                            "passed": true
+                        }
+                    ],
+                    "legal": [["2-2", ["left"]]]
+                }
+            ]
+        },
+        {
+            "rule": "ADR 039 T18",
+            "name": "a hand ends when a seat plays its last tile",
+            "kind": "hand",
+            "table": "two",
+            "deal": {
+                "seats": [
+                    ["6-4", "6-2", "2-1", "4-1", "5-2", "4-0", "3-2"],
+                    ["5-1", "2-0", "0-0", "1-1", "5-4", "5-0", "4-4"]
+                ],
+                "boneyard": [
+                    "5-5",
+                    "4-3",
+                    "4-2",
+                    "3-1",
+                    "1-0",
+                    "2-2",
+                    "3-3",
+                    "6-3",
+                    "6-1",
+                    "6-0",
+                    "6-6",
+                    "6-5",
+                    "3-0",
+                    "5-3"
+                ]
+            },
+            "first": false,
+            "right": {
+                "seat": 1,
+                "why": "finished"
+            },
+            "acts": [
+                ["play", "5-0"],
+                ["play", "4-0", "right"],
+                ["play", "5-4", "left"],
+                ["play", "6-4", "left"],
+                ["play", "4-4", "right"],
+                ["play", "6-2", "left"],
+                ["play", "2-0", "left"],
+                ["play", "4-1", "right"],
+                ["play", "5-1", "right"],
+                ["play", "5-2", "right"],
+                ["play", "0-0", "left"],
+                ["play", "3-2", "right"],
+                ["play", "4-3", "right"],
+                ["play", "4-2", "right"],
+                ["play", "1-0", "left"],
+                ["play", "2-1", "left"]
+            ],
+            "checks": [
+                {
+                    "after": 15,
+                    "end": null
+                },
+                {
+                    "after": 16,
+                    "turn": null,
+                    "end": {
+                        "ending": "finished",
+                        "by": 0
+                    }
+                }
+            ]
+        },
+        {
+            "rule": "ADR 039 T18",
+            "name": "blocked on a table that is not shut: 4-0 fits two ends and shuts it at both without points, so every seat passes; 11 wins 47, rounded to 50, and the blocker opens next",
+            "reading": 11,
+            "kind": "hand",
+            "table": "four",
+            "deal": {
+                "seats": [
+                    ["5-3", "6-6", "3-1", "5-0", "2-2", "6-4", "5-4"],
+                    ["6-2", "6-3", "5-5", "0-0", "6-0", "1-1", "3-0"],
+                    ["5-2", "4-0", "3-3", "1-0", "2-1", "2-0", "4-1"],
+                    ["5-1", "4-2", "6-1", "4-3", "4-4", "3-2", "6-5"]
+                ],
+                "boneyard": []
+            },
+            "first": false,
+            "right": {
+                "seat": 0,
+                "why": "finished"
+            },
+            "acts": [
+                ["play", "6-4"],
+                ["play", "6-3", "left"],
+                ["play", "3-3", "left"],
+                ["play", "4-4", "right"],
+                ["play", "3-1", "left"],
+                ["play", "1-1", "left"],
+                ["play", "2-1", "left"],
+                ["play", "3-2", "left"],
+                ["play", "5-3", "left"],
+                ["play", "3-0", "up"],
+                ["play", "1-0", "up"],
+                ["play", "6-5", "left"],
+                ["play", "5-4", "right"],
+                ["play", "6-0", "left"],
+                ["play", "2-0", "left"],
+                ["play", "4-2", "left"],
+                ["play", "5-0", "right"],
+                ["play", "0-0", "right"],
+                ["play", "4-1", "up"],
+                ["play", "4-3", "left"]
+            ],
+            "checks": [
+                {
+                    "after": 20,
+                    "turn": null,
+                    "shut": false,
+                    "then": [
+                        {
+                            "seat": 0,
+                            "drew": [],
+                            "passed": true
+                        },
+                        {
+                            "seat": 1,
+                            "drew": [],
+                            "passed": true
+                        },
+                        {
+                            "seat": 2,
+                            "drew": [],
+                            "passed": true
+                        },
+                        {
+                            "seat": 3,
+                            "drew": [],
+                            "passed": true
+                        }
+                    ],
+                    "end": {
+                        "ending": "blocked",
+                        "by": 3,
+                        "winner": 2,
+                        "counts": [
+                            {
+                                "side": 0,
+                                "pips": 16
+                            },
+                            {
+                                "side": 1,
+                                "pips": 18
+                            },
+                            {
+                                "side": 2,
+                                "pips": 11
+                            },
+                            {
+                                "side": 3,
+                                "pips": 13
+                            }
+                        ],
+                        "gain": 50,
+                        "next": {
+                            "seat": 3,
+                            "why": "blocker"
+                        }
+                    }
+                }
+            ]
+        },
+        {
+            "rule": "ADR 039 T19",
+            "name": "a hand that holds 0-0 alone counts 10",
+            "kind": "hand",
+            "table": "two",
+            "deal": {
+                "seats": [
+                    ["5-2", "3-2", "6-4", "0-0", "4-4", "4-2", "5-3"],
+                    ["2-2", "4-0", "3-3", "5-4", "6-3", "6-2", "5-0"]
+                ],
+                "boneyard": [
+                    "2-0",
+                    "5-1",
+                    "6-1",
+                    "3-0",
+                    "5-5",
+                    "4-1",
+                    "6-5",
+                    "2-1",
+                    "1-0",
+                    "6-6",
+                    "6-0",
+                    "4-3",
+                    "1-1",
+                    "3-1"
+                ]
+            },
+            "first": false,
+            "right": {
+                "seat": 1,
+                "why": "finished"
+            },
+            "acts": [
+                ["play", "2-2"],
+                ["play", "5-2", "left"],
+                ["play", "6-2", "right"],
+                ["play", "4-2", "up"],
+                ["play", "4-0", "up"],
+                ["play", "5-3", "left"],
+                ["play", "6-3", "left"],
+                ["play", "6-4", "left"],
+                ["play", "5-0", "up"],
+                ["play", "3-2", "down"],
+                ["play", "3-3", "down"],
+                ["play", "4-4", "left"],
+                ["play", "5-4", "up"]
+            ],
+            "checks": [
+                {
+                    "after": 13,
+                    "end": {
+                        "ending": "finished",
+                        "by": 1,
+                        "winner": 1,
+                        "left": [
+                            {
+                                "seat": 0,
+                                "tiles": ["0-0"],
+                                "pips": 10
+                            },
+                            {
+                                "seat": 1,
+                                "tiles": [],
+                                "pips": 0
+                            }
+                        ],
+                        "counts": [
+                            {
+                                "side": 0,
+                                "pips": 10
+                            },
+                            {
+                                "side": 1,
+                                "pips": 0
+                            }
+                        ],
+                        "gain": 10
+                    }
+                }
+            ]
+        },
+        {
+            "rule": "ADR 039 T20",
+            "name": "a bonus is rounded up to a multiple of five, a multiple staying",
+            "reading": 15,
+            "kind": "rounding",
+            "pairs": [
+                [1, 5],
+                [4, 5],
+                [5, 5],
+                [11, 15],
+                [12, 15],
+                [15, 15],
+                [16, 20],
+                [36, 40]
+            ]
+        },
+        {
+            "rule": "ADR 039 T20",
+            "name": "finished: the bonus is the other seat's pips rounded up, 16 to 20, though the last tile scored nothing",
+            "kind": "hand",
+            "table": "two",
+            "deal": {
+                "seats": [
+                    ["6-4", "6-2", "2-1", "4-1", "5-2", "4-0", "3-2"],
+                    ["5-1", "2-0", "0-0", "1-1", "5-4", "5-0", "4-4"]
+                ],
+                "boneyard": [
+                    "5-5",
+                    "4-3",
+                    "4-2",
+                    "3-1",
+                    "1-0",
+                    "2-2",
+                    "3-3",
+                    "6-3",
+                    "6-1",
+                    "6-0",
+                    "6-6",
+                    "6-5",
+                    "3-0",
+                    "5-3"
+                ]
+            },
+            "first": false,
+            "right": {
+                "seat": 1,
+                "why": "finished"
+            },
+            "acts": [
+                ["play", "5-0"],
+                ["play", "4-0", "right"],
+                ["play", "5-4", "left"],
+                ["play", "6-4", "left"],
+                ["play", "4-4", "right"],
+                ["play", "6-2", "left"],
+                ["play", "2-0", "left"],
+                ["play", "4-1", "right"],
+                ["play", "5-1", "right"],
+                ["play", "5-2", "right"],
+                ["play", "0-0", "left"],
+                ["play", "3-2", "right"],
+                ["play", "4-3", "right"],
+                ["play", "4-2", "right"],
+                ["play", "1-0", "left"],
+                ["play", "2-1", "left"]
+            ],
+            "checks": [
+                {
+                    "after": 16,
+                    "turn": null,
+                    "points": 0,
+                    "then": [],
+                    "end": {
+                        "ending": "finished",
+                        "by": 0,
+                        "winner": 0,
+                        "gain": 20,
+                        "pot": 0,
+                        "left": [
+                            {
+                                "seat": 0,
+                                "tiles": [],
+                                "pips": 0
+                            },
+                            {
+                                "seat": 1,
+                                "tiles": ["1-1", "5-5", "3-1"],
+                                "pips": 16
+                            }
+                        ],
+                        "next": {
+                            "seat": 0,
+                            "why": "finished"
+                        }
+                    }
+                }
+            ]
+        },
+        {
+            "rule": "ADR 039 T21",
+            "name": "a shutting play that scores is allowed; nobody can then play or draw — blocked: 23 against 41, the bonus 45, and the blocker opens next though the other seat has fewer pips",
+            "reading": 3,
+            "kind": "hand",
+            "table": "two",
+            "deal": {
+                "seats": [
+                    ["4-1", "5-2", "6-4", "6-3", "4-0", "3-3", "4-3"],
+                    ["2-1", "5-4", "6-0", "5-3", "2-2", "1-0", "3-2"]
+                ],
+                "boneyard": [
+                    "6-5",
+                    "5-5",
+                    "3-0",
+                    "5-1",
+                    "6-1",
+                    "2-0",
+                    "5-0",
+                    "1-1",
+                    "6-6",
+                    "3-1",
+                    "4-2",
+                    "4-4",
+                    "6-2",
+                    "0-0"
+                ]
+            },
+            "first": false,
+            "right": {
+                "seat": 1,
+                "why": "finished"
+            },
+            "acts": [
+                ["play", "5-4"],
+                ["play", "4-0", "right"],
+                ["play", "6-0", "right"],
+                ["play", "6-4", "right"],
+                ["play", "5-3", "left"],
+                ["play", "4-3", "left"],
+                ["play", "4-2", "left"],
+                ["play", "5-2", "left"],
+                ["play", "5-5", "left"],
+                ["play", "4-1", "right"],
+                ["play", "5-1", "right"],
+                ["play", "5-0", "left"],
+                ["play", "2-0", "left"],
+                ["play", "6-2", "left"],
+                ["play", "6-5", "left"]
+            ],
+            "checks": [
+                {
+                    "after": 14,
+                    "turn": 1,
+                    "boneyard": 1,
+                    "legal": [
+                        ["6-5", ["left", "right", "up"]],
+                        ["6-1", ["left"]],
+                        ["6-6", ["left"]]
+                    ],
+                    "barred": [],
+                    "together": []
+                },
+                {
+                    "after": 15,
+                    "turn": null,
+                    "shut": true,
+                    "sum": 10,
+                    "points": 10,
+                    "then": [
+                        {
+                            "seat": 0,
+                            "drew": [],
+                            "passed": true
+                        },
+                        {
+                            "seat": 1,
+                            "drew": [],
+                            "passed": true
+                        }
+                    ],
+                    "end": {
+                        "ending": "blocked",
+                        "by": 1,
+                        "winner": 0,
+                        "counts": [
+                            {
+                                "side": 0,
+                                "pips": 23
+                            },
+                            {
+                                "side": 1,
+                                "pips": 41
+                            }
+                        ],
+                        "gain": 45,
+                        "pot": 0,
+                        "next": {
+                            "seat": 1,
+                            "why": "blocker"
+                        }
+                    }
+                }
+            ]
+        },
+        {
+            "rule": "ADR 039 T22",
+            "name": "a tied hand writes nobody anything: its pips go to the pot",
+            "kind": "account",
+            "sides": 3,
+            "events": [
+                {
+                    "hand": {
+                        "ending": "tied",
+                        "winner": null,
+                        "gain": 0,
+                        "pot": 45
+                    }
+                }
+            ],
+            "after": [
+                {
+                    "sides": [
+                        {
+                            "balance": 0,
+                            "lined": false
+                        },
+                        {
+                            "balance": 0,
+                            "lined": false
+                        },
+                        {
+                            "balance": 0,
+                            "lined": false
+                        }
+                    ],
+                    "bank": 45,
+                    "lines": [
+                        {
+                            "side": null,
+                            "line": "bank_added",
+                            "points": 45
+                        }
+                    ],
+                    "over": false
+                }
+            ]
+        },
+        {
+            "rule": "ADR 039 T22",
+            "name": "three sides: two share the lowest count, 18 and 18 against 19 — tied; the pot is every seat's pips, 55",
+            "reading": 16,
+            "kind": "hand",
+            "table": "three",
+            "deal": {
+                "seats": [
+                    ["4-0", "6-3", "6-0", "4-4", "6-1", "4-2", "5-5"],
+                    ["2-1", "3-3", "5-3", "5-0", "3-0", "6-5", "3-2"],
+                    ["6-4", "5-2", "0-0", "5-4", "4-1", "2-0", "1-0"]
+                ],
+                "boneyard": ["3-1", "2-2", "1-1", "6-2", "5-1", "6-6", "4-3"]
+            },
+            "first": false,
+            "right": {
+                "seat": 0,
+                "why": "finished"
+            },
+            "acts": [
+                ["play", "4-0"],
+                ["play", "3-0", "right"],
+                ["play", "6-4", "left"],
+                ["play", "6-3", "right"],
+                ["play", "6-5", "left"],
+                ["play", "5-4", "left"],
+                ["play", "6-1", "right"],
+                ["play", "2-1", "right"],
+                ["play", "2-0", "right"],
+                ["play", "4-2", "left"],
+                ["play", "5-0", "right"],
+                ["play", "5-2", "left"],
+                ["play", "5-5", "left"],
+                ["play", "5-3", "left"],
+                ["play", "3-1", "left"],
+                ["play", "1-1", "left"],
+                ["play", "5-1", "left"]
+            ],
+            "checks": [
+                {
+                    "after": 17,
+                    "turn": null,
+                    "boneyard": 1,
+                    "then": [
+                        {
+                            "seat": 2,
+                            "drew": ["6-6"],
+                            "passed": true
+                        },
+                        {
+                            "seat": 0,
+                            "drew": [],
+                            "passed": true
+                        },
+                        {
+                            "seat": 1,
+                            "drew": [],
+                            "passed": true
+                        }
+                    ],
+                    "end": {
+                        "ending": "tied",
+                        "by": 1,
+                        "winner": null,
+                        "counts": [
+                            {
+                                "side": 0,
+                                "pips": 18
+                            },
+                            {
+                                "side": 1,
+                                "pips": 19
+                            },
+                            {
+                                "side": 2,
+                                "pips": 18
+                            }
+                        ],
+                        "gain": 0,
+                        "pot": 55,
+                        "next": {
+                            "seat": 1,
+                            "why": "blocker"
+                        }
+                    }
+                }
+            ]
+        },
+        {
+            "rule": "ADR 039 T22",
+            "name": "the pot of a tied hand is the pips of every seat rounded up: 13 + 23 + 13 + 25 = 74, to 75",
+            "reading": 17,
+            "kind": "hand",
+            "table": "four",
+            "deal": {
+                "seats": [
+                    ["1-1", "3-2", "4-1", "5-3", "3-3", "5-1", "5-5"],
+                    ["6-5", "2-2", "6-4", "3-0", "4-2", "5-0", "1-0"],
+                    ["4-4", "2-1", "6-0", "5-2", "2-0", "0-0", "5-4"],
+                    ["6-3", "6-6", "6-2", "6-1", "4-3", "3-1", "4-0"]
+                ],
+                "boneyard": []
+            },
+            "first": false,
+            "right": {
+                "seat": 3,
+                "why": "finished"
+            },
+            "acts": [
+                ["play", "4-0"],
+                ["play", "4-1", "left"],
+                ["play", "1-0", "left"],
+                ["play", "6-0", "left"],
+                ["play", "6-1", "left"],
+                ["play", "5-1", "left"],
+                ["play", "5-0", "right"],
+                ["play", "5-2", "left"],
+                ["play", "6-2", "left"],
+                ["play", "5-5", "right"],
+                ["play", "6-5", "left"],
+                ["play", "5-4", "right"],
+                ["play", "4-3", "right"],
+                ["play", "5-3", "right"]
+            ],
+            "checks": [
+                {
+                    "after": 14,
+                    "turn": null,
+                    "end": {
+                        "ending": "tied",
+                        "by": 0,
+                        "winner": null,
+                        "counts": [
+                            {
+                                "side": 0,
+                                "pips": 13
+                            },
+                            {
+                                "side": 1,
+                                "pips": 23
+                            },
+                            {
+                                "side": 2,
+                                "pips": 13
+                            },
+                            {
+                                "side": 3,
+                                "pips": 25
+                            }
+                        ],
+                        "gain": 0,
+                        "pot": 75,
+                        "next": {
+                            "seat": 0,
+                            "why": "blocker"
+                        }
+                    }
+                }
+            ]
+        },
+        {
+            "rule": "ADR 039 T23",
+            "name": "a play's points are written whole, at once, at 300 and past it",
+            "kind": "account",
+            "sides": 2,
+            "events": [
+                {
+                    "scored": {
+                        "side": 0,
+                        "points": 30,
+                        "held": false
+                    }
+                },
+                {
+                    "scored": {
+                        "side": 0,
+                        "points": 30,
+                        "held": false
+                    }
+                },
+                {
+                    "scored": {
+                        "side": 0,
+                        "points": 30,
+                        "held": false
+                    }
+                },
+                {
+                    "scored": {
+                        "side": 0,
+                        "points": 30,
+                        "held": false
+                    }
+                },
+                {
+                    "scored": {
+                        "side": 0,
+                        "points": 30,
+                        "held": false
+                    }
+                },
+                {
+                    "scored": {
+                        "side": 0,
+                        "points": 30,
+                        "held": false
+                    }
+                },
+                {
+                    "scored": {
+                        "side": 0,
+                        "points": 30,
+                        "held": false
+                    }
+                },
+                {
+                    "scored": {
+                        "side": 0,
+                        "points": 30,
+                        "held": false
+                    }
+                },
+                {
+                    "scored": {
+                        "side": 0,
+                        "points": 30,
+                        "held": false
+                    }
+                },
+                {
+                    "scored": {
+                        "side": 0,
+                        "points": 30,
+                        "held": false
+                    }
+                },
+                {
+                    "scored": {
+                        "side": 0,
+                        "points": 30,
+                        "held": false
+                    }
+                },
+                {
+                    "scored": {
+                        "side": 1,
+                        "points": 15,
+                        "held": false
+                    }
+                }
+            ],
+            "after": [
+                {
+                    "sides": [
+                        {
+                            "balance": 30,
+                            "lined": false
+                        },
+                        {
+                            "balance": 0,
+                            "lined": false
+                        }
+                    ]
+                },
+                {
+                    "sides": [
+                        {
+                            "balance": 60,
+                            "lined": false
+                        },
+                        {
+                            "balance": 0,
+                            "lined": false
+                        }
+                    ]
+                },
+                {
+                    "sides": [
+                        {
+                            "balance": 90,
+                            "lined": false
+                        },
+                        {
+                            "balance": 0,
+                            "lined": false
+                        }
+                    ]
+                },
+                {
+                    "sides": [
+                        {
+                            "balance": 120,
+                            "lined": false
+                        },
+                        {
+                            "balance": 0,
+                            "lined": false
+                        }
+                    ]
+                },
+                {
+                    "sides": [
+                        {
+                            "balance": 150,
+                            "lined": false
+                        },
+                        {
+                            "balance": 0,
+                            "lined": false
+                        }
+                    ]
+                },
+                {
+                    "sides": [
+                        {
+                            "balance": 180,
+                            "lined": false
+                        },
+                        {
+                            "balance": 0,
+                            "lined": false
+                        }
+                    ]
+                },
+                {
+                    "sides": [
+                        {
+                            "balance": 210,
+                            "lined": false
+                        },
+                        {
+                            "balance": 0,
+                            "lined": false
+                        }
+                    ]
+                },
+                {
+                    "sides": [
+                        {
+                            "balance": 240,
+                            "lined": false
+                        },
+                        {
+                            "balance": 0,
+                            "lined": false
+                        }
+                    ]
+                },
+                {
+                    "sides": [
+                        {
+                            "balance": 270,
+                            "lined": false
+                        },
+                        {
+                            "balance": 0,
+                            "lined": false
+                        }
+                    ]
+                },
+                {
+                    "sides": [
+                        {
+                            "balance": 300,
+                            "lined": true
+                        },
+                        {
+                            "balance": 0,
+                            "lined": false
+                        }
+                    ]
+                },
+                {
+                    "sides": [
+                        {
+                            "balance": 330,
+                            "lined": true
+                        },
+                        {
+                            "balance": 0,
+                            "lined": false
+                        }
+                    ],
+                    "written": 30,
+                    "kept": 0
+                },
+                {
+                    "sides": [
+                        {
+                            "balance": 330,
+                            "lined": true
+                        },
+                        {
+                            "balance": 15,
+                            "lined": false
+                        }
+                    ],
+                    "written": 15
+                }
+            ]
+        },
+        {
+            "rule": "ADR 039 T24",
+            "name": "the 300 line: a bonus is written as far as 300, and to a side at 300 nothing",
+            "kind": "account",
+            "sides": 2,
+            "events": [
+                {
+                    "scored": {
+                        "side": 0,
+                        "points": 30,
+                        "held": false
+                    }
+                },
+                {
+                    "scored": {
+                        "side": 0,
+                        "points": 30,
+                        "held": false
+                    }
+                },
+                {
+                    "scored": {
+                        "side": 0,
+                        "points": 30,
+                        "held": false
+                    }
+                },
+                {
+                    "scored": {
+                        "side": 0,
+                        "points": 30,
+                        "held": false
+                    }
+                },
+                {
+                    "scored": {
+                        "side": 0,
+                        "points": 30,
+                        "held": false
+                    }
+                },
+                {
+                    "scored": {
+                        "side": 0,
+                        "points": 30,
+                        "held": false
+                    }
+                },
+                {
+                    "scored": {
+                        "side": 0,
+                        "points": 30,
+                        "held": false
+                    }
+                },
+                {
+                    "scored": {
+                        "side": 0,
+                        "points": 30,
+                        "held": false
+                    }
+                },
+                {
+                    "scored": {
+                        "side": 0,
+                        "points": 30,
+                        "held": false
+                    }
+                },
+                {
+                    "scored": {
+                        "side": 0,
+                        "points": 20,
+                        "held": false
+                    }
+                },
+                {
+                    "hand": {
+                        "ending": "finished",
+                        "winner": 0,
+                        "gain": 25,
+                        "pot": 0
+                    }
+                },
+                {
+                    "hand": {
+                        "ending": "finished",
+                        "winner": 0,
+                        "gain": 10,
+                        "pot": 0
+                    }
+                }
+            ],
+            "after": [
+                {},
+                {},
+                {},
+                {},
+                {},
+                {},
+                {},
+                {},
+                {},
+                {
+                    "sides": [
+                        {
+                            "balance": 290,
+                            "lined": false
+                        },
+                        {
+                            "balance": 0,
+                            "lined": false
+                        }
+                    ]
+                },
+                {
+                    "sides": [
+                        {
+                            "balance": 300,
+                            "lined": true
+                        },
+                        {
+                            "balance": 0,
+                            "lined": false
+                        }
+                    ],
+                    "lines": [
+                        {
+                            "side": 0,
+                            "line": "gained",
+                            "points": 10
+                        },
+                        {
+                            "side": 0,
+                            "line": "capped",
+                            "points": 15
+                        }
+                    ]
+                },
+                {
+                    "sides": [
+                        {
+                            "balance": 300,
+                            "lined": true
+                        },
+                        {
+                            "balance": 0,
+                            "lined": false
+                        }
+                    ],
+                    "lines": [
+                        {
+                            "side": 0,
+                            "line": "capped",
+                            "points": 10
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "rule": "ADR 039 T24",
+            "name": "the 300 line holds the 5-5 opening: 5 of it to a side at 295, none at 300; the ends' points pass it",
+            "kind": "account",
+            "sides": 2,
+            "events": [
+                {
+                    "scored": {
+                        "side": 0,
+                        "points": 30,
+                        "held": false
+                    }
+                },
+                {
+                    "scored": {
+                        "side": 0,
+                        "points": 30,
+                        "held": false
+                    }
+                },
+                {
+                    "scored": {
+                        "side": 0,
+                        "points": 30,
+                        "held": false
+                    }
+                },
+                {
+                    "scored": {
+                        "side": 0,
+                        "points": 30,
+                        "held": false
+                    }
+                },
+                {
+                    "scored": {
+                        "side": 0,
+                        "points": 30,
+                        "held": false
+                    }
+                },
+                {
+                    "scored": {
+                        "side": 0,
+                        "points": 30,
+                        "held": false
+                    }
+                },
+                {
+                    "scored": {
+                        "side": 0,
+                        "points": 30,
+                        "held": false
+                    }
+                },
+                {
+                    "scored": {
+                        "side": 0,
+                        "points": 30,
+                        "held": false
+                    }
+                },
+                {
+                    "scored": {
+                        "side": 0,
+                        "points": 30,
+                        "held": false
+                    }
+                },
+                {
+                    "scored": {
+                        "side": 0,
+                        "points": 25,
+                        "held": false
+                    }
+                },
+                {
+                    "scored": {
+                        "side": 0,
+                        "points": 10,
+                        "held": true
+                    }
+                },
+                {
+                    "scored": {
+                        "side": 0,
+                        "points": 10,
+                        "held": true
+                    }
+                },
+                {
+                    "scored": {
+                        "side": 0,
+                        "points": 15,
+                        "held": false
+                    }
+                }
+            ],
+            "after": [
+                {},
+                {},
+                {},
+                {},
+                {},
+                {},
+                {},
+                {},
+                {},
+                {
+                    "sides": [
+                        {
+                            "balance": 295,
+                            "lined": false
+                        },
+                        {
+                            "balance": 0,
+                            "lined": false
+                        }
+                    ]
+                },
+                {
+                    "sides": [
+                        {
+                            "balance": 300,
+                            "lined": true
+                        },
+                        {
+                            "balance": 0,
+                            "lined": false
+                        }
+                    ],
+                    "written": 5,
+                    "kept": 5
+                },
+                {
+                    "sides": [
+                        {
+                            "balance": 300,
+                            "lined": true
+                        },
+                        {
+                            "balance": 0,
+                            "lined": false
+                        }
+                    ],
+                    "written": 0,
+                    "kept": 10
+                },
+                {
+                    "sides": [
+                        {
+                            "balance": 315,
+                            "lined": true
+                        },
+                        {
+                            "balance": 0,
+                            "lined": false
+                        }
+                    ],
+                    "written": 15,
+                    "kept": 0
+                }
+            ]
+        },
+        {
+            "rule": "ADR 039 T24",
+            "name": "the bonus first, then the pot, each as far as 300; what the line keeps goes to nobody and the pot is empty",
+            "reading": 18,
+            "kind": "account",
+            "sides": 2,
+            "events": [
+                {
+                    "scored": {
+                        "side": 0,
+                        "points": 30,
+                        "held": false
+                    }
+                },
+                {
+                    "scored": {
+                        "side": 0,
+                        "points": 30,
+                        "held": false
+                    }
+                },
+                {
+                    "scored": {
+                        "side": 0,
+                        "points": 30,
+                        "held": false
+                    }
+                },
+                {
+                    "scored": {
+                        "side": 0,
+                        "points": 30,
+                        "held": false
+                    }
+                },
+                {
+                    "scored": {
+                        "side": 0,
+                        "points": 30,
+                        "held": false
+                    }
+                },
+                {
+                    "scored": {
+                        "side": 0,
+                        "points": 30,
+                        "held": false
+                    }
+                },
+                {
+                    "scored": {
+                        "side": 0,
+                        "points": 30,
+                        "held": false
+                    }
+                },
+                {
+                    "scored": {
+                        "side": 0,
+                        "points": 30,
+                        "held": false
+                    }
+                },
+                {
+                    "scored": {
+                        "side": 0,
+                        "points": 30,
+                        "held": false
+                    }
+                },
+                {
+                    "scored": {
+                        "side": 0,
+                        "points": 10,
+                        "held": false
+                    }
+                },
+                {
+                    "hand": {
+                        "ending": "tied",
+                        "winner": null,
+                        "gain": 0,
+                        "pot": 40
+                    }
+                },
+                {
+                    "hand": {
+                        "ending": "finished",
+                        "winner": 0,
+                        "gain": 15,
+                        "pot": 0
+                    }
+                }
+            ],
+            "after": [
+                {},
+                {},
+                {},
+                {},
+                {},
+                {},
+                {},
+                {},
+                {},
+                {
+                    "sides": [
+                        {
+                            "balance": 280,
+                            "lined": false
+                        },
+                        {
+                            "balance": 0,
+                            "lined": false
+                        }
+                    ]
+                },
+                {
+                    "bank": 40
+                },
+                {
+                    "sides": [
+                        {
+                            "balance": 300,
+                            "lined": true
+                        },
+                        {
+                            "balance": 0,
+                            "lined": false
+                        }
+                    ],
+                    "bank": 0,
+                    "lines": [
+                        {
+                            "side": 0,
+                            "line": "gained",
+                            "points": 15
+                        },
+                        {
+                            "side": 0,
+                            "line": "bank_taken",
+                            "points": 5
+                        },
+                        {
+                            "side": 0,
+                            "line": "capped",
+                            "points": 35
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "rule": "ADR 039 T25",
+            "name": "the pot: tied hands add to it, a void hand leaves it, the next winner takes it after its bonus",
+            "kind": "account",
+            "sides": 2,
+            "events": [
+                {
+                    "hand": {
+                        "ending": "tied",
+                        "winner": null,
+                        "gain": 0,
+                        "pot": 30
+                    }
+                },
+                {
+                    "hand": {
+                        "ending": "void",
+                        "winner": null,
+                        "gain": 0,
+                        "pot": 0
+                    }
+                },
+                {
+                    "hand": {
+                        "ending": "tied",
+                        "winner": null,
+                        "gain": 0,
+                        "pot": 20
+                    }
+                },
+                {
+                    "hand": {
+                        "ending": "blocked",
+                        "winner": 1,
+                        "gain": 15,
+                        "pot": 0
+                    }
+                }
+            ],
+            "after": [
+                {
+                    "sides": [
+                        {
+                            "balance": 0,
+                            "lined": false
+                        },
+                        {
+                            "balance": 0,
+                            "lined": false
+                        }
+                    ],
+                    "bank": 30,
+                    "lines": [
+                        {
+                            "side": null,
+                            "line": "bank_added",
+                            "points": 30
+                        }
+                    ]
+                },
+                {
+                    "bank": 30,
+                    "lines": []
+                },
+                {
+                    "bank": 50,
+                    "lines": [
+                        {
+                            "side": null,
+                            "line": "bank_added",
+                            "points": 20
+                        }
+                    ]
+                },
+                {
+                    "sides": [
+                        {
+                            "balance": 0,
+                            "lined": false
+                        },
+                        {
+                            "balance": 65,
+                            "lined": false
+                        }
+                    ],
+                    "bank": 0,
+                    "lines": [
+                        {
+                            "side": 1,
+                            "line": "gained",
+                            "points": 15
+                        },
+                        {
+                            "side": 1,
+                            "line": "bank_taken",
+                            "points": 50
+                        }
+                    ],
+                    "over": false
+                }
+            ]
+        },
+        {
+            "rule": "ADR 039 T26",
+            "name": "a play of exactly 35 ends the game at once: its side has won, behind or not",
+            "reading": 19,
+            "kind": "account",
+            "sides": 2,
+            "events": [
+                {
+                    "scored": {
+                        "side": 0,
+                        "points": 30,
+                        "held": false
+                    }
+                },
+                {
+                    "scored": {
+                        "side": 0,
+                        "points": 30,
+                        "held": false
+                    }
+                },
+                {
+                    "scored": {
+                        "side": 0,
+                        "points": 30,
+                        "held": false
+                    }
+                },
+                {
+                    "scored": {
+                        "side": 0,
+                        "points": 30,
+                        "held": false
+                    }
+                },
+                {
+                    "scored": {
+                        "side": 0,
+                        "points": 30,
+                        "held": false
+                    }
+                },
+                {
+                    "scored": {
+                        "side": 0,
+                        "points": 30,
+                        "held": false
+                    }
+                },
+                {
+                    "scored": {
+                        "side": 1,
+                        "points": 30,
+                        "held": false
+                    }
+                },
+                {
+                    "scored": {
+                        "side": 1,
+                        "points": 30,
+                        "held": false
+                    }
+                },
+                {
+                    "scored": {
+                        "side": 1,
+                        "points": 30,
+                        "held": false
+                    }
+                },
+                {
+                    "scored": {
+                        "side": 1,
+                        "points": 30,
+                        "held": false
+                    }
+                },
+                {
+                    "scored": {
+                        "side": 1,
+                        "points": 30,
+                        "held": false
+                    }
+                },
+                {
+                    "scored": {
+                        "side": 1,
+                        "points": 30,
+                        "held": false
+                    }
+                },
+                {
+                    "scored": {
+                        "side": 1,
+                        "points": 30,
+                        "held": false
+                    }
+                },
+                {
+                    "scored": {
+                        "side": 1,
+                        "points": 20,
+                        "held": false
+                    }
+                },
+                {
+                    "scored": {
+                        "side": 0,
+                        "points": 35,
+                        "held": false
+                    }
+                }
+            ],
+            "after": [
+                {},
+                {},
+                {},
+                {},
+                {},
+                {},
+                {},
+                {},
+                {},
+                {},
+                {},
+                {},
+                {},
+                {
+                    "sides": [
+                        {
+                            "balance": 180,
+                            "lined": false
+                        },
+                        {
+                            "balance": 230,
+                            "lined": false
+                        }
+                    ]
+                },
+                {
+                    "sides": [
+                        {
+                            "balance": 215,
+                            "lined": false
+                        },
+                        {
+                            "balance": 230,
+                            "lined": false
+                        }
+                    ],
+                    "written": 35,
+                    "over": true,
+                    "winner": 0,
+                    "ending": "knockout",
+                    "double": false
+                }
+            ]
+        },
+        {
+            "rule": "ADR 039 T26",
+            "name": "a 5-5 opening's 10 is no knockout, nor any play but 35",
+            "kind": "account",
+            "sides": 2,
+            "events": [
+                {
+                    "scored": {
+                        "side": 0,
+                        "points": 10,
+                        "held": true
+                    }
+                },
+                {
+                    "scored": {
+                        "side": 0,
+                        "points": 30,
+                        "held": false
+                    }
+                },
+                {
+                    "scored": {
+                        "side": 1,
+                        "points": 25,
+                        "held": false
+                    }
+                }
+            ],
+            "after": [
+                {
+                    "over": false
+                },
+                {
+                    "over": false
+                },
+                {
+                    "sides": [
+                        {
+                            "balance": 40,
+                            "lined": false
+                        },
+                        {
+                            "balance": 25,
+                            "lined": false
+                        }
+                    ],
+                    "over": false,
+                    "ending": null
+                }
+            ]
+        },
+        {
+            "rule": "ADR 039 T26",
+            "name": "a play of exactly 35 — 8 + 12 + 10 + 5 — ends the game at once, inside the hand",
+            "kind": "hand",
+            "table": "two",
+            "deal": {
+                "seats": [
+                    ["4-4", "5-0", "6-0", "6-4", "2-0", "6-1", "4-2"],
+                    ["1-0", "2-2", "3-3", "0-0", "3-0", "3-1", "5-3"]
+                ],
+                "boneyard": [
+                    "6-5",
+                    "2-1",
+                    "1-1",
+                    "5-2",
+                    "5-5",
+                    "4-0",
+                    "4-1",
+                    "6-6",
+                    "5-1",
+                    "6-2",
+                    "4-3",
+                    "3-2",
+                    "6-3",
+                    "5-4"
+                ]
+            },
+            "first": false,
+            "right": {
+                "seat": 1,
+                "why": "finished"
+            },
+            "acts": [
+                ["play", "3-3"],
+                ["play", "4-3", "left"],
+                ["play", "3-1", "right"],
+                ["play", "6-1", "right"],
+                ["play", "5-3", "up"],
+                ["play", "4-4", "left", "6-6", "right", "5-5", "up"],
+                ["play", "3-0", "down"],
+                ["play", "5-0", "down"]
+            ],
+            "checks": [
+                {
+                    "after": 8,
+                    "turn": null,
+                    "sum": 35,
+                    "points": 35,
+                    "then": [],
+                    "ends": [
+                        ["left", 4, 8],
+                        ["right", 6, 12],
+                        ["up", 5, 10],
+                        ["down", 5, 5]
+                    ],
+                    "end": {
+                        "ending": "knockout",
+                        "by": 0,
+                        "winner": 0
+                    }
+                }
+            ]
+        },
+        {
+            "rule": "ADR 039 T27",
+            "name": "365 cuts no hand short, and blocked, tied or void hands go on; a hand a seat finished ends it",
+            "kind": "account",
+            "sides": 2,
+            "events": [
+                {
+                    "scored": {
+                        "side": 0,
+                        "points": 30,
+                        "held": false
+                    }
+                },
+                {
+                    "scored": {
+                        "side": 0,
+                        "points": 30,
+                        "held": false
+                    }
+                },
+                {
+                    "scored": {
+                        "side": 0,
+                        "points": 30,
+                        "held": false
+                    }
+                },
+                {
+                    "scored": {
+                        "side": 0,
+                        "points": 30,
+                        "held": false
+                    }
+                },
+                {
+                    "scored": {
+                        "side": 0,
+                        "points": 30,
+                        "held": false
+                    }
+                },
+                {
+                    "scored": {
+                        "side": 0,
+                        "points": 30,
+                        "held": false
+                    }
+                },
+                {
+                    "scored": {
+                        "side": 0,
+                        "points": 30,
+                        "held": false
+                    }
+                },
+                {
+                    "scored": {
+                        "side": 0,
+                        "points": 30,
+                        "held": false
+                    }
+                },
+                {
+                    "scored": {
+                        "side": 0,
+                        "points": 30,
+                        "held": false
+                    }
+                },
+                {
+                    "scored": {
+                        "side": 0,
+                        "points": 30,
+                        "held": false
+                    }
+                },
+                {
+                    "scored": {
+                        "side": 0,
+                        "points": 30,
+                        "held": false
+                    }
+                },
+                {
+                    "scored": {
+                        "side": 0,
+                        "points": 30,
+                        "held": false
+                    }
+                },
+                {
+                    "scored": {
+                        "side": 0,
+                        "points": 20,
+                        "held": false
+                    }
+                },
+                {
+                    "hand": {
+                        "ending": "blocked",
+                        "winner": 0,
+                        "gain": 15,
+                        "pot": 0
+                    }
+                },
+                {
+                    "hand": {
+                        "ending": "tied",
+                        "winner": null,
+                        "gain": 0,
+                        "pot": 20
+                    }
+                },
+                {
+                    "hand": {
+                        "ending": "void",
+                        "winner": null,
+                        "gain": 0,
+                        "pot": 0
+                    }
+                },
+                {
+                    "hand": {
+                        "ending": "finished",
+                        "winner": 1,
+                        "gain": 20,
+                        "pot": 0
+                    }
+                }
+            ],
+            "after": [
+                {},
+                {},
+                {},
+                {},
+                {},
+                {},
+                {},
+                {},
+                {},
+                {},
+                {},
+                {},
+                {
+                    "sides": [
+                        {
+                            "balance": 380,
+                            "lined": true
+                        },
+                        {
+                            "balance": 0,
+                            "lined": false
+                        }
+                    ],
+                    "over": false
+                },
+                {
+                    "sides": [
+                        {
+                            "balance": 380,
+                            "lined": true
+                        },
+                        {
+                            "balance": 0,
+                            "lined": false
+                        }
+                    ],
+                    "lines": [
+                        {
+                            "side": 0,
+                            "line": "capped",
+                            "points": 15
+                        }
+                    ],
+                    "over": false
+                },
+                {
+                    "over": false,
+                    "bank": 20
+                },
+                {
+                    "over": false
+                },
+                {
+                    "sides": [
+                        {
+                            "balance": 380,
+                            "lined": true
+                        },
+                        {
+                            "balance": 40,
+                            "lined": false
+                        }
+                    ],
+                    "lines": [
+                        {
+                            "side": 1,
+                            "line": "gained",
+                            "points": 20
+                        },
+                        {
+                            "side": 1,
+                            "line": "bank_taken",
+                            "points": 20
+                        }
+                    ],
+                    "over": true,
+                    "winner": 0,
+                    "ending": "target",
+                    "double": true
+                }
+            ]
+        },
+        {
+            "rule": "ADR 039 T27",
+            "name": "while the highest balance is shared the game goes on; the winner is the one side at the top, not the finisher",
+            "kind": "account",
+            "sides": 2,
+            "events": [
+                {
+                    "scored": {
+                        "side": 0,
+                        "points": 30,
+                        "held": false
+                    }
+                },
+                {
+                    "scored": {
+                        "side": 0,
+                        "points": 30,
+                        "held": false
+                    }
+                },
+                {
+                    "scored": {
+                        "side": 0,
+                        "points": 30,
+                        "held": false
+                    }
+                },
+                {
+                    "scored": {
+                        "side": 0,
+                        "points": 30,
+                        "held": false
+                    }
+                },
+                {
+                    "scored": {
+                        "side": 0,
+                        "points": 30,
+                        "held": false
+                    }
+                },
+                {
+                    "scored": {
+                        "side": 0,
+                        "points": 30,
+                        "held": false
+                    }
+                },
+                {
+                    "scored": {
+                        "side": 0,
+                        "points": 30,
+                        "held": false
+                    }
+                },
+                {
+                    "scored": {
+                        "side": 0,
+                        "points": 30,
+                        "held": false
+                    }
+                },
+                {
+                    "scored": {
+                        "side": 0,
+                        "points": 30,
+                        "held": false
+                    }
+                },
+                {
+                    "scored": {
+                        "side": 0,
+                        "points": 30,
+                        "held": false
+                    }
+                },
+                {
+                    "scored": {
+                        "side": 0,
+                        "points": 30,
+                        "held": false
+                    }
+                },
+                {
+                    "scored": {
+                        "side": 0,
+                        "points": 30,
+                        "held": false
+                    }
+                },
+                {
+                    "scored": {
+                        "side": 0,
+                        "points": 10,
+                        "held": false
+                    }
+                },
+                {
+                    "scored": {
+                        "side": 1,
+                        "points": 30,
+                        "held": false
+                    }
+                },
+                {
+                    "scored": {
+                        "side": 1,
+                        "points": 30,
+                        "held": false
+                    }
+                },
+                {
+                    "scored": {
+                        "side": 1,
+                        "points": 30,
+                        "held": false
+                    }
+                },
+                {
+                    "scored": {
+                        "side": 1,
+                        "points": 30,
+                        "held": false
+                    }
+                },
+                {
+                    "scored": {
+                        "side": 1,
+                        "points": 30,
+                        "held": false
+                    }
+                },
+                {
+                    "scored": {
+                        "side": 1,
+                        "points": 30,
+                        "held": false
+                    }
+                },
+                {
+                    "scored": {
+                        "side": 1,
+                        "points": 30,
+                        "held": false
+                    }
+                },
+                {
+                    "scored": {
+                        "side": 1,
+                        "points": 30,
+                        "held": false
+                    }
+                },
+                {
+                    "scored": {
+                        "side": 1,
+                        "points": 30,
+                        "held": false
+                    }
+                },
+                {
+                    "scored": {
+                        "side": 1,
+                        "points": 30,
+                        "held": false
+                    }
+                },
+                {
+                    "scored": {
+                        "side": 1,
+                        "points": 30,
+                        "held": false
+                    }
+                },
+                {
+                    "scored": {
+                        "side": 1,
+                        "points": 30,
+                        "held": false
+                    }
+                },
+                {
+                    "scored": {
+                        "side": 1,
+                        "points": 10,
+                        "held": false
+                    }
+                },
+                {
+                    "hand": {
+                        "ending": "finished",
+                        "winner": 0,
+                        "gain": 10,
+                        "pot": 0
+                    }
+                },
+                {
+                    "scored": {
+                        "side": 1,
+                        "points": 5,
+                        "held": false
+                    }
+                },
+                {
+                    "hand": {
+                        "ending": "finished",
+                        "winner": 0,
+                        "gain": 5,
+                        "pot": 0
+                    }
+                }
+            ],
+            "after": [
+                {},
+                {},
+                {},
+                {},
+                {},
+                {},
+                {},
+                {},
+                {},
+                {},
+                {},
+                {},
+                {},
+                {},
+                {},
+                {},
+                {},
+                {},
+                {},
+                {},
+                {},
+                {},
+                {},
+                {},
+                {},
+                {
+                    "sides": [
+                        {
+                            "balance": 370,
+                            "lined": true
+                        },
+                        {
+                            "balance": 370,
+                            "lined": true
+                        }
+                    ]
+                },
+                {
+                    "sides": [
+                        {
+                            "balance": 370,
+                            "lined": true
+                        },
+                        {
+                            "balance": 370,
+                            "lined": true
+                        }
+                    ],
+                    "lines": [
+                        {
+                            "side": 0,
+                            "line": "capped",
+                            "points": 10
+                        }
+                    ],
+                    "over": false
+                },
+                {
+                    "sides": [
+                        {
+                            "balance": 370,
+                            "lined": true
+                        },
+                        {
+                            "balance": 375,
+                            "lined": true
+                        }
+                    ],
+                    "over": false
+                },
+                {
+                    "sides": [
+                        {
+                            "balance": 370,
+                            "lined": true
+                        },
+                        {
+                            "balance": 375,
+                            "lined": true
+                        }
+                    ],
+                    "lines": [
+                        {
+                            "side": 0,
+                            "line": "capped",
+                            "points": 5
+                        }
+                    ],
+                    "over": true,
+                    "winner": 1,
+                    "ending": "target",
+                    "double": false
+                }
+            ]
+        },
+        {
+            "rule": "ADR 039 T27",
+            "name": "at three sides: one side alone at the top wins — neither the finisher nor the first past 365",
+            "reading": 20,
+            "kind": "account",
+            "sides": 3,
+            "events": [
+                {
+                    "scored": {
+                        "side": 0,
+                        "points": 30,
+                        "held": false
+                    }
+                },
+                {
+                    "scored": {
+                        "side": 0,
+                        "points": 30,
+                        "held": false
+                    }
+                },
+                {
+                    "scored": {
+                        "side": 0,
+                        "points": 30,
+                        "held": false
+                    }
+                },
+                {
+                    "scored": {
+                        "side": 0,
+                        "points": 30,
+                        "held": false
+                    }
+                },
+                {
+                    "scored": {
+                        "side": 0,
+                        "points": 30,
+                        "held": false
+                    }
+                },
+                {
+                    "scored": {
+                        "side": 0,
+                        "points": 30,
+                        "held": false
+                    }
+                },
+                {
+                    "scored": {
+                        "side": 0,
+                        "points": 30,
+                        "held": false
+                    }
+                },
+                {
+                    "scored": {
+                        "side": 0,
+                        "points": 30,
+                        "held": false
+                    }
+                },
+                {
+                    "scored": {
+                        "side": 0,
+                        "points": 30,
+                        "held": false
+                    }
+                },
+                {
+                    "scored": {
+                        "side": 0,
+                        "points": 30,
+                        "held": false
+                    }
+                },
+                {
+                    "scored": {
+                        "side": 0,
+                        "points": 30,
+                        "held": false
+                    }
+                },
+                {
+                    "scored": {
+                        "side": 0,
+                        "points": 30,
+                        "held": false
+                    }
+                },
+                {
+                    "scored": {
+                        "side": 0,
+                        "points": 10,
+                        "held": false
+                    }
+                },
+                {
+                    "scored": {
+                        "side": 1,
+                        "points": 30,
+                        "held": false
+                    }
+                },
+                {
+                    "scored": {
+                        "side": 1,
+                        "points": 30,
+                        "held": false
+                    }
+                },
+                {
+                    "scored": {
+                        "side": 1,
+                        "points": 30,
+                        "held": false
+                    }
+                },
+                {
+                    "scored": {
+                        "side": 1,
+                        "points": 30,
+                        "held": false
+                    }
+                },
+                {
+                    "scored": {
+                        "side": 1,
+                        "points": 30,
+                        "held": false
+                    }
+                },
+                {
+                    "scored": {
+                        "side": 1,
+                        "points": 30,
+                        "held": false
+                    }
+                },
+                {
+                    "scored": {
+                        "side": 1,
+                        "points": 30,
+                        "held": false
+                    }
+                },
+                {
+                    "scored": {
+                        "side": 1,
+                        "points": 30,
+                        "held": false
+                    }
+                },
+                {
+                    "scored": {
+                        "side": 1,
+                        "points": 30,
+                        "held": false
+                    }
+                },
+                {
+                    "scored": {
+                        "side": 1,
+                        "points": 30,
+                        "held": false
+                    }
+                },
+                {
+                    "scored": {
+                        "side": 1,
+                        "points": 30,
+                        "held": false
+                    }
+                },
+                {
+                    "scored": {
+                        "side": 1,
+                        "points": 30,
+                        "held": false
+                    }
+                },
+                {
+                    "scored": {
+                        "side": 1,
+                        "points": 10,
+                        "held": false
+                    }
+                },
+                {
+                    "hand": {
+                        "ending": "blocked",
+                        "winner": 2,
+                        "gain": 10,
+                        "pot": 0
+                    }
+                },
+                {
+                    "scored": {
+                        "side": 1,
+                        "points": 5,
+                        "held": false
+                    }
+                },
+                {
+                    "hand": {
+                        "ending": "finished",
+                        "winner": 2,
+                        "gain": 10,
+                        "pot": 0
+                    }
+                }
+            ],
+            "after": [
+                {},
+                {},
+                {},
+                {},
+                {},
+                {},
+                {},
+                {},
+                {},
+                {},
+                {},
+                {},
+                {},
+                {},
+                {},
+                {},
+                {},
+                {},
+                {},
+                {},
+                {},
+                {},
+                {},
+                {},
+                {},
+                {
+                    "sides": [
+                        {
+                            "balance": 370,
+                            "lined": true
+                        },
+                        {
+                            "balance": 370,
+                            "lined": true
+                        },
+                        {
+                            "balance": 0,
+                            "lined": false
+                        }
+                    ]
+                },
+                {
+                    "sides": [
+                        {
+                            "balance": 370,
+                            "lined": true
+                        },
+                        {
+                            "balance": 370,
+                            "lined": true
+                        },
+                        {
+                            "balance": 10,
+                            "lined": false
+                        }
+                    ],
+                    "over": false
+                },
+                {
+                    "sides": [
+                        {
+                            "balance": 370,
+                            "lined": true
+                        },
+                        {
+                            "balance": 375,
+                            "lined": true
+                        },
+                        {
+                            "balance": 10,
+                            "lined": false
+                        }
+                    ],
+                    "over": false
+                },
+                {
+                    "sides": [
+                        {
+                            "balance": 370,
+                            "lined": true
+                        },
+                        {
+                            "balance": 375,
+                            "lined": true
+                        },
+                        {
+                            "balance": 20,
+                            "lined": false
+                        }
+                    ],
+                    "over": true,
+                    "winner": 1,
+                    "ending": "target",
+                    "double": false
+                }
+            ]
+        },
+        {
+            "rule": "ADR 039 T28",
+            "name": "a double win after a knockout too: every other side at 225 or less, 225 itself included",
+            "reading": 21,
+            "kind": "account",
+            "sides": 2,
+            "events": [
+                {
+                    "scored": {
+                        "side": 1,
+                        "points": 30,
+                        "held": false
+                    }
+                },
+                {
+                    "scored": {
+                        "side": 1,
+                        "points": 30,
+                        "held": false
+                    }
+                },
+                {
+                    "scored": {
+                        "side": 1,
+                        "points": 30,
+                        "held": false
+                    }
+                },
+                {
+                    "scored": {
+                        "side": 1,
+                        "points": 30,
+                        "held": false
+                    }
+                },
+                {
+                    "scored": {
+                        "side": 1,
+                        "points": 30,
+                        "held": false
+                    }
+                },
+                {
+                    "scored": {
+                        "side": 1,
+                        "points": 30,
+                        "held": false
+                    }
+                },
+                {
+                    "scored": {
+                        "side": 1,
+                        "points": 30,
+                        "held": false
+                    }
+                },
+                {
+                    "scored": {
+                        "side": 1,
+                        "points": 15,
+                        "held": false
+                    }
+                },
+                {
+                    "scored": {
+                        "side": 0,
+                        "points": 35,
+                        "held": false
+                    }
+                }
+            ],
+            "after": [
+                {},
+                {},
+                {},
+                {},
+                {},
+                {},
+                {},
+                {
+                    "sides": [
+                        {
+                            "balance": 0,
+                            "lined": false
+                        },
+                        {
+                            "balance": 225,
+                            "lined": false
+                        }
+                    ]
+                },
+                {
+                    "sides": [
+                        {
+                            "balance": 35,
+                            "lined": false
+                        },
+                        {
+                            "balance": 225,
+                            "lined": false
+                        }
+                    ],
+                    "over": true,
+                    "winner": 0,
+                    "ending": "knockout",
+                    "double": true
+                }
+            ]
+        },
+        {
+            "rule": "ADR 039 T28",
+            "name": "a double win: every other side at 225 or less when the game ends",
+            "reading": 21,
+            "kind": "account",
+            "sides": 3,
+            "events": [
+                {
+                    "scored": {
+                        "side": 0,
+                        "points": 30,
+                        "held": false
+                    }
+                },
+                {
+                    "scored": {
+                        "side": 0,
+                        "points": 30,
+                        "held": false
+                    }
+                },
+                {
+                    "scored": {
+                        "side": 0,
+                        "points": 30,
+                        "held": false
+                    }
+                },
+                {
+                    "scored": {
+                        "side": 0,
+                        "points": 30,
+                        "held": false
+                    }
+                },
+                {
+                    "scored": {
+                        "side": 0,
+                        "points": 30,
+                        "held": false
+                    }
+                },
+                {
+                    "scored": {
+                        "side": 0,
+                        "points": 30,
+                        "held": false
+                    }
+                },
+                {
+                    "scored": {
+                        "side": 0,
+                        "points": 30,
+                        "held": false
+                    }
+                },
+                {
+                    "scored": {
+                        "side": 0,
+                        "points": 30,
+                        "held": false
+                    }
+                },
+                {
+                    "scored": {
+                        "side": 0,
+                        "points": 30,
+                        "held": false
+                    }
+                },
+                {
+                    "scored": {
+                        "side": 0,
+                        "points": 30,
+                        "held": false
+                    }
+                },
+                {
+                    "scored": {
+                        "side": 0,
+                        "points": 30,
+                        "held": false
+                    }
+                },
+                {
+                    "scored": {
+                        "side": 0,
+                        "points": 30,
+                        "held": false
+                    }
+                },
+                {
+                    "scored": {
+                        "side": 0,
+                        "points": 10,
+                        "held": false
+                    }
+                },
+                {
+                    "scored": {
+                        "side": 1,
+                        "points": 30,
+                        "held": false
+                    }
+                },
+                {
+                    "scored": {
+                        "side": 1,
+                        "points": 30,
+                        "held": false
+                    }
+                },
+                {
+                    "scored": {
+                        "side": 1,
+                        "points": 30,
+                        "held": false
+                    }
+                },
+                {
+                    "scored": {
+                        "side": 1,
+                        "points": 30,
+                        "held": false
+                    }
+                },
+                {
+                    "scored": {
+                        "side": 1,
+                        "points": 30,
+                        "held": false
+                    }
+                },
+                {
+                    "scored": {
+                        "side": 1,
+                        "points": 30,
+                        "held": false
+                    }
+                },
+                {
+                    "scored": {
+                        "side": 1,
+                        "points": 30,
+                        "held": false
+                    }
+                },
+                {
+                    "scored": {
+                        "side": 1,
+                        "points": 15,
+                        "held": false
+                    }
+                },
+                {
+                    "scored": {
+                        "side": 2,
+                        "points": 30,
+                        "held": false
+                    }
+                },
+                {
+                    "scored": {
+                        "side": 2,
+                        "points": 30,
+                        "held": false
+                    }
+                },
+                {
+                    "scored": {
+                        "side": 2,
+                        "points": 30,
+                        "held": false
+                    }
+                },
+                {
+                    "scored": {
+                        "side": 2,
+                        "points": 30,
+                        "held": false
+                    }
+                },
+                {
+                    "scored": {
+                        "side": 2,
+                        "points": 30,
+                        "held": false
+                    }
+                },
+                {
+                    "scored": {
+                        "side": 2,
+                        "points": 30,
+                        "held": false
+                    }
+                },
+                {
+                    "scored": {
+                        "side": 2,
+                        "points": 20,
+                        "held": false
+                    }
+                },
+                {
+                    "hand": {
+                        "ending": "finished",
+                        "winner": 2,
+                        "gain": 15,
+                        "pot": 0
+                    }
+                }
+            ],
+            "after": [
+                {},
+                {},
+                {},
+                {},
+                {},
+                {},
+                {},
+                {},
+                {},
+                {},
+                {},
+                {},
+                {},
+                {},
+                {},
+                {},
+                {},
+                {},
+                {},
+                {},
+                {},
+                {},
+                {},
+                {},
+                {},
+                {},
+                {},
+                {},
+                {
+                    "sides": [
+                        {
+                            "balance": 370,
+                            "lined": true
+                        },
+                        {
+                            "balance": 225,
+                            "lined": false
+                        },
+                        {
+                            "balance": 215,
+                            "lined": false
+                        }
+                    ],
+                    "over": true,
+                    "winner": 0,
+                    "double": true
+                }
+            ]
+        },
+        {
+            "rule": "ADR 039 T28",
+            "name": "a side at 230 makes the win single",
+            "kind": "account",
+            "sides": 3,
+            "events": [
+                {
+                    "scored": {
+                        "side": 0,
+                        "points": 30,
+                        "held": false
+                    }
+                },
+                {
+                    "scored": {
+                        "side": 0,
+                        "points": 30,
+                        "held": false
+                    }
+                },
+                {
+                    "scored": {
+                        "side": 0,
+                        "points": 30,
+                        "held": false
+                    }
+                },
+                {
+                    "scored": {
+                        "side": 0,
+                        "points": 30,
+                        "held": false
+                    }
+                },
+                {
+                    "scored": {
+                        "side": 0,
+                        "points": 30,
+                        "held": false
+                    }
+                },
+                {
+                    "scored": {
+                        "side": 0,
+                        "points": 30,
+                        "held": false
+                    }
+                },
+                {
+                    "scored": {
+                        "side": 0,
+                        "points": 30,
+                        "held": false
+                    }
+                },
+                {
+                    "scored": {
+                        "side": 0,
+                        "points": 30,
+                        "held": false
+                    }
+                },
+                {
+                    "scored": {
+                        "side": 0,
+                        "points": 30,
+                        "held": false
+                    }
+                },
+                {
+                    "scored": {
+                        "side": 0,
+                        "points": 30,
+                        "held": false
+                    }
+                },
+                {
+                    "scored": {
+                        "side": 0,
+                        "points": 30,
+                        "held": false
+                    }
+                },
+                {
+                    "scored": {
+                        "side": 0,
+                        "points": 30,
+                        "held": false
+                    }
+                },
+                {
+                    "scored": {
+                        "side": 0,
+                        "points": 10,
+                        "held": false
+                    }
+                },
+                {
+                    "scored": {
+                        "side": 1,
+                        "points": 30,
+                        "held": false
+                    }
+                },
+                {
+                    "scored": {
+                        "side": 1,
+                        "points": 30,
+                        "held": false
+                    }
+                },
+                {
+                    "scored": {
+                        "side": 1,
+                        "points": 30,
+                        "held": false
+                    }
+                },
+                {
+                    "scored": {
+                        "side": 1,
+                        "points": 30,
+                        "held": false
+                    }
+                },
+                {
+                    "scored": {
+                        "side": 1,
+                        "points": 30,
+                        "held": false
+                    }
+                },
+                {
+                    "scored": {
+                        "side": 1,
+                        "points": 30,
+                        "held": false
+                    }
+                },
+                {
+                    "scored": {
+                        "side": 1,
+                        "points": 30,
+                        "held": false
+                    }
+                },
+                {
+                    "scored": {
+                        "side": 1,
+                        "points": 20,
+                        "held": false
+                    }
+                },
+                {
+                    "scored": {
+                        "side": 2,
+                        "points": 30,
+                        "held": false
+                    }
+                },
+                {
+                    "scored": {
+                        "side": 2,
+                        "points": 30,
+                        "held": false
+                    }
+                },
+                {
+                    "scored": {
+                        "side": 2,
+                        "points": 30,
+                        "held": false
+                    }
+                },
+                {
+                    "scored": {
+                        "side": 2,
+                        "points": 30,
+                        "held": false
+                    }
+                },
+                {
+                    "scored": {
+                        "side": 2,
+                        "points": 30,
+                        "held": false
+                    }
+                },
+                {
+                    "scored": {
+                        "side": 2,
+                        "points": 30,
+                        "held": false
+                    }
+                },
+                {
+                    "scored": {
+                        "side": 2,
+                        "points": 20,
+                        "held": false
+                    }
+                },
+                {
+                    "hand": {
+                        "ending": "finished",
+                        "winner": 2,
+                        "gain": 15,
+                        "pot": 0
+                    }
+                }
+            ],
+            "after": [
+                {},
+                {},
+                {},
+                {},
+                {},
+                {},
+                {},
+                {},
+                {},
+                {},
+                {},
+                {},
+                {},
+                {},
+                {},
+                {},
+                {},
+                {},
+                {},
+                {},
+                {},
+                {},
+                {},
+                {},
+                {},
+                {},
+                {},
+                {},
+                {
+                    "sides": [
+                        {
+                            "balance": 370,
+                            "lined": true
+                        },
+                        {
+                            "balance": 230,
+                            "lined": false
+                        },
+                        {
+                            "balance": 215,
+                            "lined": false
+                        }
+                    ],
+                    "over": true,
+                    "winner": 0,
+                    "double": false
+                }
+            ]
+        },
+        {
+            "rule": "ADR 039 decision 9",
+            "name": "a path: [tile] for a first tile, [tile, end] after it, several doubles in the order of the ends — anything else is refused",
+            "kind": "hand",
+            "table": "four",
+            "deal": {
+                "seats": [
+                    ["6-4", "2-2", "5-5", "2-0", "3-1", "5-2", "0-0"],
+                    ["6-6", "4-4", "3-3", "6-1", "4-0", "5-0", "1-0"],
+                    ["1-1", "2-1", "3-0", "3-2", "4-1", "4-2", "4-3"],
+                    ["5-1", "5-3", "5-4", "6-0", "6-2", "6-3", "6-5"]
+                ],
+                "boneyard": []
+            },
+            "first": false,
+            "right": {
+                "seat": 0,
+                "why": "finished"
+            },
+            "acts": [
+                ["play", "6-4"],
+                ["play", "6-6", "left", "4-4", "right"]
+            ],
+            "checks": [
+                {
+                    "after": 0,
+                    "refused": [
+                        ["play", "6-4", "left"],
+                        ["play", "6-4", "6-6"]
+                    ]
+                },
+                {
+                    "after": 1,
+                    "refused": [
+                        ["play", "6-6"],
+                        ["play", "4-4", "right", "6-6", "left"],
+                        ["play", "6-6", "left", "6-1", "left"],
+                        ["play", "6-1", "left", "4-4", "right"],
+                        ["play", "6-6", "left", "4-4", "left"],
+                        ["play", "6-6", "middle"],
+                        ["play", "6-6", "up"]
+                    ]
+                }
+            ]
+        },
+        {
+            "rule": "ADR 039 decision 10",
+            "name": "alike ends are listed once: the two empty arms (up); a plain end and an empty arm showing one number are not alike",
+            "kind": "hand",
+            "table": "four",
+            "deal": {
+                "seats": [
+                    ["2-2", "3-2", "0-0", "1-1", "5-0", "6-0", "6-6"],
+                    ["2-1", "4-2", "1-0", "4-4", "5-5", "6-5", "5-3"],
+                    ["2-0", "3-1", "4-1", "5-1", "6-1", "4-3", "6-3"],
+                    ["3-0", "3-3", "4-0", "5-2", "5-4", "6-2", "6-4"]
+                ],
+                "boneyard": []
+            },
+            "first": false,
+            "right": {
+                "seat": 0,
+                "why": "finished"
+            },
+            "acts": [
+                ["play", "2-2"],
+                ["play", "2-1", "left"],
+                ["play", "2-0", "right"],
+                ["play", "3-0", "right"],
+                ["play", "3-2", "right"]
+            ],
+            "checks": [
+                {
+                    "after": 1,
+                    "legal": [
+                        ["2-1", ["left"]],
+                        ["4-2", ["left"]]
+                    ],
+                    "refused": [["play", "2-1", "right"]]
+                },
+                {
+                    "after": 3,
+                    "phone": 1,
+                    "ends": [
+                        ["left", 1, 1],
+                        ["right", 0, 0],
+                        ["up", 2, 0],
+                        ["down", 2, 0]
+                    ],
+                    "sum": 1
+                },
+                {
+                    "after": 5,
+                    "turn": 1,
+                    "ends": [
+                        ["left", 1, 1],
+                        ["right", 2, 2],
+                        ["up", 2, 0],
+                        ["down", 2, 0]
+                    ],
+                    "sum": 3,
+                    "legal": [
+                        ["4-2", ["right", "up"]],
+                        ["1-0", ["left"]]
+                    ],
+                    "together": [],
+                    "barred": [],
+                    "refused": [
+                        ["play", "4-2", "down"],
+                        ["play", "1-0", "right"]
+                    ]
+                }
+            ]
+        },
+        {
+            "rule": "ADR 039 decision 10",
+            "name": "two plain ends showing one number are alike: a tile with it is listed at left alone",
+            "kind": "hand",
+            "table": "four",
+            "deal": {
+                "seats": [
+                    ["6-1", "0-0", "2-0", "4-0", "5-5", "4-4", "5-0"],
+                    ["3-1", "1-0", "2-2", "4-2", "5-2", "5-3", "4-3"],
+                    ["6-3", "1-1", "2-1", "3-0", "3-3", "5-1", "6-0"],
+                    ["6-2", "3-2", "4-1", "5-4", "6-4", "6-5", "6-6"]
+                ],
+                "boneyard": []
+            },
+            "first": false,
+            "right": {
+                "seat": 0,
+                "why": "finished"
+            },
+            "acts": [
+                ["play", "6-1"],
+                ["play", "3-1", "right"],
+                ["play", "6-3", "right"]
+            ],
+            "checks": [
+                {
+                    "after": 3,
+                    "turn": 3,
+                    "ends": [
+                        ["left", 6, 6],
+                        ["right", 6, 6]
+                    ],
+                    "sum": 12,
+                    "legal": [
+                        ["6-2", ["left"]],
+                        ["6-4", ["left"]],
+                        ["6-5", ["left"]],
+                        ["6-6", ["left"]]
+                    ],
+                    "refused": [
+                        ["play", "6-2", "right"],
+                        ["play", "6-6", "right"]
+                    ]
+                }
+            ]
+        }
+    ]
+}
