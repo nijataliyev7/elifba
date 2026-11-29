@@ -488,9 +488,10 @@ final class DominoGame
      * A play as stored, folded into the hand; null when the judge does not
      * take it. Its `path` is `[tile]` for a hand's first tile, `[tile, end]`
      * for a tile at an end, and for several doubles the pairs one after
-     * another (ADR 039 decision 9): anything else is refused.
+     * another (ADR 039 decision 9): anything else is refused. The one reading
+     * of a stored `path`: the oracle's fixtures are read through it too.
      */
-    private static function played(DominoHand $hand, DominoAct $act): ?DominoHand
+    public static function played(DominoHand $hand, DominoAct $act): ?DominoHand
     {
         $path = $act->path ?? [];
 

@@ -4304,6 +4304,92 @@
             ]
         },
         {
+            "rule": "ADR 039 T26",
+            "name": "a play of 35 with the seat's last tile — 8 + 12 + 10 + 5 — ends the game at the play: the hand is not finished, nothing follows and nothing is counted (decision 28)",
+            "kind": "hand",
+            "table": "two",
+            "deal": {
+                "seats": [
+                    ["4-4", "5-2", "5-0", "2-1", "6-1", "3-0", "5-4"],
+                    ["4-2", "3-3", "2-2", "6-5", "6-4", "1-0", "3-2"]
+                ],
+                "boneyard": [
+                    "4-1",
+                    "5-1",
+                    "0-0",
+                    "4-0",
+                    "5-3",
+                    "6-6",
+                    "3-1",
+                    "5-5",
+                    "2-0",
+                    "6-0",
+                    "4-3",
+                    "6-2",
+                    "1-1",
+                    "6-3"
+                ]
+            },
+            "first": false,
+            "right": {
+                "seat": 0,
+                "why": "finished"
+            },
+            "acts": [
+                ["play", "2-1"],
+                ["play", "2-2", "left"],
+                ["play", "6-1", "right"],
+                ["play", "4-2", "left"],
+                ["play", "5-2", "up"],
+                ["play", "6-4", "left"],
+                ["play", "5-4", "up"],
+                ["play", "3-2", "down"],
+                ["play", "3-0", "down"],
+                ["play", "6-5", "left"],
+                ["play", "5-0", "down"],
+                ["play", "4-1", "up"],
+                ["play", "5-1", "up"],
+                ["play", "5-3", "left"],
+                ["play", "6-6", "right"],
+                ["play", "3-3", "left"],
+                ["play", "3-1", "left"],
+                ["play", "1-0", "left"],
+                ["play", "5-5", "up"],
+                ["play", "4-0", "left"],
+                ["play", "4-4", "left"]
+            ],
+            "checks": [
+                {
+                    "after": 20,
+                    "turn": 0,
+                    "hands": [["4-4"], ["0-0"]],
+                    "boneyard": 6,
+                    "end": null
+                },
+                {
+                    "after": 21,
+                    "turn": null,
+                    "then": [],
+                    "points": 35,
+                    "held": false,
+                    "ends": [
+                        ["left", 4, 8],
+                        ["right", 6, 12],
+                        ["up", 5, 10],
+                        ["down", 5, 5]
+                    ],
+                    "sum": 35,
+                    "hands": [[], ["0-0"]],
+                    "boneyard": 6,
+                    "end": {
+                        "ending": "knockout",
+                        "by": 0,
+                        "winner": 0
+                    }
+                }
+            ]
+        },
+        {
             "rule": "ADR 039 T27",
             "name": "365 cuts no hand short, and blocked, tied or void hands go on; a hand a seat finished ends it",
             "kind": "account",

@@ -4,14 +4,17 @@ use App\Domain\Rooms\Enums\RoomHandEnding;
 use App\Domain\Rooms\Enums\RoomLedgerLine;
 use App\Domain\Rooms\Support\Domino\Domino365;
 use App\Domain\Rooms\Support\Domino\DominoTally;
+use Tests\Support\Domino;
 use Tests\Support\Telefon;
+use Tests\Support\TelefonOracle;
 
 /*
  * The account of a game of «Telefon 365» (docs/architecture.md §12
  * "Telefon 365", ADR 039 T23–T28, decision 5 readings 18–21, decision 18's
  * lines): a play's points written at once, a hand's bonus and the pot
  * through the 300 line, the knockout, the end at 365 and the double win.
- * Each case names its rule; the sequences are written by hand.
+ * Each case names its rule; the sequences are written by hand, and the
+ * oracle's `account.json` and the study's score are read at the end.
  */
 
 /**
@@ -170,4 +173,114 @@ it('orders the sides by balance and gives each its dense place (ADR 038 decision
         ['side' => 3, 'place' => 3],
     ])->and(telefonTally([0, 0])->anyOpen())->toBeTrue()
         ->and(RoomLedgerLine::tryFrom('capped'))->toBeNull();
+});
+
+/*
+ * The oracle's fixtures (ADR 039 decisions 25–26): `account.json`'s
+ * sequences of plays' points and hands' results, written by
+ * `scripts/domino-oracle/make365.py`, and the study's balances as the
+ * frames show them — each folded through the account (`TelefonOracle`).
+ */
+
+/**
+ * The sequences of `account.json`, each by its index there.
+ *
+ * @return array<string, array{0: int}>
+ */
+function telefonFixtureSequences(): array
+{
+    $sequences = [];
+
+    foreach (TelefonOracle::fixture('account')['sequences'] as $index => $sequence) {
+        $sequences["{$sequence['id']}: {$sequence['sides']} sides, ".count($sequence['events']).' events'] = [$index];
+    }
+
+    return $sequences;
+}
+
+/**
+ * The study's hands that end or stop with a score, each by its game's
+ * index in `study.json` and its own in that game.
+ *
+ * @return array<string, array{0: int, 1: int}>
+ */
+function telefonFixtureStudyScores(): array
+{
+    $hands = [];
+
+    foreach (TelefonOracle::fixture('study')['games'] as $game => $entry) {
+        foreach ($entry['hands'] as $index => $hand) {
+            $hands[$hand['id']] = [$game, $index];
+        }
+    }
+
+    return $hands;
+}
+
+it('folds the oracle\'s sequence to the same account after every event (ADR 039 T23–T28, readings 18–21, decision 18)', function (int $index): void {
+    $sequence = TelefonOracle::fixture('account')['sequences'][$index];
+    $tally = (new Domino365)->ledger($sequence['sides']);
+    $winner = null;
+    $ending = null;
+
+    foreach ($sequence['events'] as $at => $event) {
+        $won = $tally->winner();
+        [$tally, $written] = TelefonOracle::fold($tally, $event);
+        $winner = $event['hand']['winner'] ?? $winner;
+
+        if ($won === null && $tally->winner() !== null) {
+            $ending = isset($event['scored']) ? 'knockout' : 'target';
+        }
+
+        expect(Domino::canon([...TelefonOracle::account($tally, $winner, $ending), ...($written ?? [])]))
+            ->toBe(Domino::canon($sequence['after'][$at]), "account.json {$sequence['id']} · after event ".($at + 1));
+    }
+})->with(telefonFixtureSequences());
+
+it('folds the study\'s plays and bonuses to the score the frames show (ADR 039 decision 6, T10, T20, T23)', function (int $game, int $index): void {
+    $study = TelefonOracle::fixture('study')['games'][$game];
+    $tally = TelefonOracle::from($study['from']);
+
+    foreach (array_slice($study['hands'], 0, $index + 1) as $entry) {
+        foreach ($entry['rows'] as $row) {
+            if (isset($row['points']) && $row['points'] > 0) {
+                [$tally] = $tally->scored($row['seat'], $row['points'], false);
+            }
+        }
+
+        if (isset($entry['end'])) {
+            $tally = $tally->after(RoomHandEnding::from($entry['end']['ending']), $entry['end']['by'], $entry['end']['gain']);
+        }
+    }
+
+    $entry = $study['hands'][$index];
+
+    expect(Telefon::balances($tally))->toBe($entry['end']['score'] ?? $entry['score'], "study {$entry['id']}");
+})->with(telefonFixtureStudyScores());
+
+it('holds every line of the account, the pot added and taken, the 300 line, a knockout, an end put off and a double win in the oracle\'s sequences (ADR 039 decision 25)', function (): void {
+    $sequences = TelefonOracle::fixture('account')['sequences'];
+    $lines = [];
+    $endings = [];
+    $double = false;
+
+    foreach ($sequences as $sequence) {
+        foreach ($sequence['after'] as $after) {
+            foreach ($after['lines'] as $line) {
+                $lines[$line['line']] = true;
+            }
+        }
+
+        $last = $sequence['after'][count($sequence['after']) - 1];
+        $endings[$last['ending'] ?? 'none'] = true;
+        $double = $double || $last['double'];
+    }
+
+    ksort($lines);
+    ksort($endings);
+
+    expect(array_keys($lines))->toBe(['bank_added', 'bank_taken', 'capped', 'gained'])
+        ->and(array_keys($endings))->toBe(['knockout', 'target'])
+        ->and($double)->toBeTrue()
+        ->and(array_values(array_unique(array_map(static fn (array $sequence): int => $sequence['sides'], $sequences))))->toEqualCanonicalizing([2, 3, 4]);
 });

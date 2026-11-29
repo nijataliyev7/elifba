@@ -27,7 +27,7 @@ final readonly class DominoAct
     /**
      * @param  'play'|'yield'|'back'  $kind
      * @param  int  $ply  the turn acts the game held when it was sent; for a `back`, the game's ply then
-     * @param  list<string>|null  $path  a play's `[tile]` for a hand's first tile, else `[tile, end]`, as stored; null for the other kinds
+     * @param  list<string>|null  $path  a play's `[tile]` for a hand's first tile, else `[tile, end]` — in «Telefon 365» or the pairs of several doubles one after another (ADR 039 decision 9) —, as stored; null for the other kinds
      * @param  int|null  $seat  a `back`'s seat; null for a turn act
      * @param  bool  $stoodIn  a turn act the server made: no device sent it
      */

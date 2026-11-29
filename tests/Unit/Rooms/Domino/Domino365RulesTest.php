@@ -7,18 +7,21 @@ use App\Domain\Rooms\Support\Domino\Domino365;
 use App\Domain\Rooms\Support\Domino\DominoDeal;
 use App\Domain\Rooms\Support\Domino\DominoHand;
 use App\Domain\Rooms\Support\Domino\DominoRules;
+use App\Domain\Rooms\Support\Domino\DominoTally;
 use App\Domain\Rooms\Support\Domino\DominoTile;
 use Random\Engine\Xoshiro256StarStar;
 use Random\Randomizer;
 use Tests\Support\Domino;
 use Tests\Support\Telefon;
+use Tests\Support\TelefonOracle;
 
 /*
  * The judge of a hand of «Telefon 365» (docs/architecture.md §12 "Telefon
  * 365", ADR 039 decisions 4–6 and 8–10): one case for each rule T1–T22 and
  * for each reading of decision 5 that a hand holds, named by it; the
  * account's T23–T28 are `DominoTallyTest`'s and a game's
- * `Domino365GameTest`'s. Written from ADR 039 and ADR 038 alone.
+ * `Domino365GameTest`'s. Written from ADR 039 and ADR 038 alone; the
+ * oracle's fixtures are read at the end (`TelefonOracle`).
  *
  * Positions are set by hand, or were met in games the judge played with
  * itself and are written down here with their deal, every play and what
@@ -707,4 +710,374 @@ test('ADR 039 decision 10 — alike ends are listed once: both empty arms (up), 
         ->and(array_values(array_filter(Telefon::legal($phoned), static fn (string $play): bool => str_starts_with($play, '6-3'))))->toBe(['6-3 left', '6-3 up'])
         ->and(Telefon::takes($phoned, '6-3 down'))->toBeFalse()
         ->and(Telefon::takes(telefonTied(), '5-2 right'))->toBeFalse();
+});
+
+/*
+ * The oracle's fixtures (`tests/Fixtures/rooms/domino365/`, ADR 039
+ * decisions 25–26): `cases.json` and `study.json`, written by hand, and the
+ * hands and deals `scripts/domino-oracle/make365.py` wrote — every one read
+ * through the judge (`TelefonOracle`). Each dataset names its entries by an
+ * index, so the run never holds a fixture whole (`DominoDatasetsTest`).
+ */
+
+/**
+ * The cases of `cases.json`, each by its index there, named by its rule
+ * and name.
+ *
+ * @return array<string, array{0: int}>
+ */
+function telefonFixtureCases(): array
+{
+    $cases = [];
+
+    foreach (TelefonOracle::fixture('cases')['cases'] as $index => $case) {
+        $cases["{$case['rule']}".(isset($case['reading']) ? " (reading {$case['reading']})" : '').": {$case['name']}"] = [$index];
+    }
+
+    return $cases;
+}
+
+/**
+ * Check one case of `cases.json` against the judge and the account.
+ *
+ * @param  array<string, mixed>  $case
+ */
+function telefonFixtureCase(array $case): void
+{
+    $cite = "{$case['rule']}: {$case['name']}";
+
+    match ($case['kind']) {
+        'tiles' => telefonFixtureTiles($case, $cite),
+        'tables' => telefonFixtureTables($case, $cite),
+        'deal' => telefonFixtureDeal($case, $cite),
+        'deals' => telefonFixtureTries($case, $cite),
+        'rounding' => telefonFixtureRounding($case, $cite),
+        'hand' => telefonFixtureHand($case, $cite),
+        'account' => telefonFixtureAccount($case, $cite),
+    };
+}
+
+/** @param  array<string, mixed>  $case */
+function telefonFixtureTiles(array $case, string $cite): void
+{
+    $tiles = array_values(DominoTile::all());
+    $pips = array_map(static fn (DominoTile $tile): int => $tile->pips(), $tiles);
+
+    expect(DominoTile::names($tiles))->toBe($case['tiles'], $cite)
+        ->and($pips)->toBe($case['pips'], $cite)
+        ->and(DominoTile::names(array_values(array_filter($tiles, static fn (DominoTile $tile): bool => $tile->isDouble()))))->toBe($case['doubles'], $cite)
+        ->and(array_sum($pips))->toBe($case['total'], $cite);
+}
+
+/** @param  array<string, mixed>  $case */
+function telefonFixtureTables(array $case, string $cite): void
+{
+    foreach ($case['tables'] as $expected) {
+        $table = RoomTable::from($expected['table']);
+
+        expect([
+            'table' => $table->value,
+            'seats' => $table->seats(),
+            'hand' => RoomTable::HAND,
+            'boneyard' => $table->boneyard(),
+            'sides' => array_map($table->seatsOf(...), range(0, $table->sides() - 1)),
+        ])->toBe($expected, "{$cite} · {$table->value}");
+    }
+}
+
+/** @param  array<string, mixed>  $case */
+function telefonFixtureDeal(array $case, string $cite): void
+{
+    $deal = Domino::dealOf(RoomTable::from($case['table']), $case['deal']);
+
+    expect(['verdict' => $deal->thrown() ? 'thrown' : 'stands', 'why' => Domino::reasonsSet($deal->reasons())])
+        ->toBe(['verdict' => $case['verdict'], 'why' => Domino::reasonsSet($case['why'])], $cite);
+}
+
+/** @param  array<string, mixed>  $case */
+function telefonFixtureTries(array $case, string $cite): void
+{
+    $table = RoomTable::from($case['table']);
+    $tries = array_map(static fn (array $deal): DominoDeal => Domino::dealOf($table, $deal), $case['tries']);
+    $game = Telefon::game($table, Domino::source([1 => $tries]), [], Domino::STARTS);
+
+    foreach (array_slice($tries, 0, $case['used'] + 1) as $try => $deal) {
+        expect($deal->thrown())->toBe($try < $case['used'], "{$cite} · try {$try}");
+    }
+
+    expect(Domino::dealShape($game->hand()?->deal ?? throw new RuntimeException('No hand dealt.')))->toBe($case['tries'][$case['used']], $cite);
+}
+
+/** @param  array<string, mixed>  $case */
+function telefonFixtureRounding(array $case, string $cite): void
+{
+    foreach ($case['pairs'] as [$points, $rounded]) {
+        expect(Domino365::rounded($points))->toBe($rounded, "{$cite} · {$points}");
+    }
+}
+
+/** @param  array<string, mixed>  $case */
+function telefonFixtureHand(array $case, string $cite): void
+{
+    $hand = TelefonOracle::opened($case);
+    $states = [$hand];
+
+    foreach ($case['acts'] as $index => $act) {
+        $hand = TelefonOracle::act($hand, $act, $index + 1);
+
+        expect($hand)->not->toBeNull("{$cite} · act ".($index + 1).' '.json_encode($act).' is not taken');
+
+        $states[] = $hand;
+    }
+
+    foreach ($case['checks'] as $check) {
+        $after = $check['after'];
+        $refused = $check['refused'] ?? [];
+        unset($check['after'], $check['refused']);
+
+        foreach (['legal', 'together', 'barred'] as $set) {
+            if (isset($check[$set])) {
+                $check[$set] = TelefonOracle::set($check[$set]);
+            }
+        }
+
+        $actual = Domino::only(TelefonOracle::checked($states[$after]), $check);
+
+        if (isset($check['end'], $actual['end'])) {
+            $actual['end'] = Domino::only($actual['end'], $check['end']);
+        }
+
+        expect(Domino::canon($actual))->toBe(Domino::canon($check), "{$cite} · after {$after} acts");
+
+        foreach ($refused as $act) {
+            expect(TelefonOracle::act($states[$after], $act, $after + 1))->toBeNull("{$cite} · after {$after} acts: ".json_encode($act).' is refused');
+        }
+    }
+}
+
+/** @param  array<string, mixed>  $case */
+function telefonFixtureAccount(array $case, string $cite): void
+{
+    $tally = (new Domino365)->ledger($case['sides']);
+    $winner = null;
+    $ending = null;
+
+    foreach ($case['events'] as $index => $event) {
+        $won = $tally->winner();
+        [$tally, $written] = TelefonOracle::fold($tally, $event);
+        $winner = $event['hand']['winner'] ?? $winner;
+
+        if ($won === null && $tally->winner() !== null) {
+            $ending = isset($event['scored']) ? 'knockout' : 'target';
+        }
+
+        $expected = $case['after'][$index];
+        $actual = [...TelefonOracle::account($tally, $winner, $ending), ...($written ?? [])];
+
+        expect(Domino::canon(Domino::only($actual, $expected)))->toBe(Domino::canon($expected), "{$cite} · after event ".($index + 1));
+    }
+}
+
+it('names every rule T1–T28, decisions 9 and 10 and every row of decision 5 in a case of cases.json (ADR 039 decision 25)', function (): void {
+    $cases = TelefonOracle::fixture('cases')['cases'];
+    $rules = array_values(array_unique(array_map(static fn (array $case): string => $case['rule'], $cases)));
+    $readings = array_values(array_unique(array_filter(array_map(static fn (array $case): ?int => $case['reading'] ?? null, $cases))));
+
+    sort($rules);
+    sort($readings);
+
+    $all = [...array_map(static fn (int $rule): string => "ADR 039 T{$rule}", range(1, 28)), 'ADR 039 decision 9', 'ADR 039 decision 10'];
+    sort($all);
+
+    expect($rules)->toBe($all)
+        ->and($readings)->toBe(range(1, 21));
+});
+
+describe('the oracle\'s cases (cases.json)', function (): void {
+    it('passes the case', function (int $index): void {
+        telefonFixtureCase(TelefonOracle::fixture('cases')['cases'][$index]);
+    })->with(telefonFixtureCases());
+});
+
+/**
+ * The deals of `hands.json`, each by its index there.
+ *
+ * @return array<string, array{0: int}>
+ */
+function telefonFixtureDeals(): array
+{
+    $deals = [];
+
+    foreach (TelefonOracle::fixture('hands')['deals'] as $index => $entry) {
+        $deals["deal {$index} at {$entry['table']}: {$entry['verdict']}"] = [$index];
+    }
+
+    return $deals;
+}
+
+/**
+ * The hands of `hands.json`, each by its index there, named by its id and
+ * what it shows.
+ *
+ * @return array<string, array{0: int}>
+ */
+function telefonFixtureHands(): array
+{
+    $hands = [];
+
+    foreach (TelefonOracle::fixture('hands')['hands'] as $index => $entry) {
+        $hands["{$entry['id']} (".implode(', ', $entry['shows']).')'] = [$index];
+    }
+
+    return $hands;
+}
+
+describe('the oracle\'s hands (hands.json)', function (): void {
+    it('throws away the oracle\'s deal for the same reasons, or keeps it (ADR 039 T2)', function (int $index): void {
+        $entry = TelefonOracle::fixture('hands')['deals'][$index];
+        $deal = Domino::dealOf(RoomTable::from($entry['table']), $entry['deal']);
+
+        expect(['verdict' => $deal->thrown() ? 'thrown' : 'stands', 'why' => Domino::reasonsSet($deal->reasons())])
+            ->toBe(['verdict' => $entry['verdict'], 'why' => Domino::reasonsSet($entry['why'])], "hands.json deal {$index}");
+    })->with(telefonFixtureDeals());
+
+    it('plays the hand as the oracle does, play by play, to the same end', function (int $index): void {
+        $entry = TelefonOracle::fixture('hands')['hands'][$index];
+        $cite = "hands.json {$entry['id']} (".implode(', ', $entry['shows']).')';
+        $walk = TelefonOracle::walk($entry);
+
+        foreach ($walk['steps'] as $step) {
+            expect(Domino::canon($step['actual']))->toBe(Domino::canon($step['expected']), "{$cite} · turn {$step['turn']}");
+        }
+
+        $hand = $walk['hand'];
+
+        expect(['seat' => $hand->opener, 'why' => $hand->why->value])->toBe($entry['opener'], "{$cite} · the opener")
+            ->and(Domino::canon(TelefonOracle::endOf($hand)))->toBe(Domino::canon($entry['end']), "{$cite} · the end");
+    })->with(telefonFixtureHands());
+
+    it('holds hands at every table, each ending, a knockout, and every rule a hand can show', function (): void {
+        $hands = TelefonOracle::fixture('hands')['hands'];
+        $tables = array_count_values(array_map(static fn (array $entry): string => $entry['table'], $hands));
+        $endings = array_count_values(array_map(static fn (array $entry): string => $entry['end']['ending'], $hands));
+        $shows = array_values(array_unique(array_merge(...array_map(static fn (array $entry): array => $entry['shows'], $hands))));
+
+        ksort($tables);
+        ksort($endings);
+        sort($shows);
+
+        expect(array_keys($tables))->toBe(['four', 'pairs', 'three', 'two'])
+            ->and(array_keys($endings))->toBe(['blocked', 'finished', 'knockout', 'tied', 'void'])
+            ->and($shows)->toBe(['T11', 'T12', 'T12 three', 'T13', 'T14', 'T14 shut', 'T16', 'T16 last', 'T17', 'T19 lone 0-0', 'T20', 'T21', 'T22', 'T26', 'T3 blank_double', 'T3 lowest_double', 'T3 lowest_tile', 'T3 three_two', 'T4', 'T5', 'T6', 'T8', 'T8 both arms', 'reading 11']);
+    });
+});
+
+/**
+ * The study's hands, each by its game's index in `study.json` and its own
+ * in that game — the test replays the game's hands before it.
+ *
+ * @return array<string, array{0: int, 1: int}>
+ */
+function telefonFixtureStudyHands(): array
+{
+    $hands = [];
+
+    foreach (TelefonOracle::fixture('study')['games'] as $game => $entry) {
+        foreach ($entry['hands'] as $index => $hand) {
+            $hands[$hand['id']] = [$game, $index];
+        }
+    }
+
+    return $hands;
+}
+
+/**
+ * Replay a study hand's rows through the judge and the account: each play
+ * row's seat is the seat to move, its path is taken, and the ends' sum and
+ * the points after it are the frames'; each draw row is the next draw the
+ * judge made by itself after the play before, its seat and its count; an
+ * `unseen` row is a play set before the frames begin, its points not
+ * checked. Draws the judge makes after the last row are not differences.
+ *
+ * @param  array<string, mixed>  $entry
+ * @param  array{0: int, 1: RoomOpenerWhy}|null  $right
+ * @return array{0: DominoHand, 1: DominoTally}
+ */
+function telefonFixtureStudyHand(array $entry, int $number, ?array $right, DominoTally $tally): array
+{
+    $hand = DominoHand::open(new Domino365, Domino::dealOf(RoomTable::Two, $entry['deal']), $number, $right, 0);
+    $draws = [];
+
+    expect(['seat' => $hand->opener, 'why' => $hand->why->value])->toBe($entry['opener'], "study {$entry['id']}: the opener");
+
+    foreach ($entry['rows'] as $index => $row) {
+        $cite = "study {$entry['id']} · row ".($index + 1).' '.json_encode($row);
+
+        if (isset($row['drew'])) {
+            expect(array_shift($draws))->toBe(['seat' => $row['seat'], 'drew' => $row['drew']], "{$cite}: the judge's own draw");
+
+            continue;
+        }
+
+        expect($draws)->toBe([], "{$cite}: a draw the judge made is not written")
+            ->and($hand->turn)->toBe($row['seat'], "{$cite}: the seat to move");
+
+        $next = TelefonOracle::act($hand, ['play', ...$row['path']], $index + 1);
+
+        expect($next)->not->toBeNull("{$cite}: taken");
+
+        $hand = $next ?? throw new RuntimeException("{$cite}: not taken.");
+        $laid = $hand->laid ?? throw new RuntimeException("{$cite}: no play.");
+
+        // A play before the frames begin is in the score they begin with.
+        if ($laid['points'] > 0 && ! ($row['unseen'] ?? false)) {
+            [$tally] = $tally->scored($hand->table->sideOf($row['seat']), $laid['points'], $laid['lined']);
+        }
+
+        if (! ($row['unseen'] ?? false)) {
+            expect(['sum' => $hand->sum(), 'points' => $laid['points']])->toBe(['sum' => $row['sum'], 'points' => $row['points']], "{$cite}: the ends' sum and the points");
+        }
+
+        $draws = array_values(array_map(
+            static fn (array $step): array => ['seat' => $step['seat'], 'drew' => $step['drew']],
+            array_filter($hand->last['then'] ?? [], static fn (array $step): bool => $step['drew'] > 0),
+        ));
+    }
+
+    if ($hand->over()) {
+        $count = $hand->count ?? throw new RuntimeException("study {$entry['id']}: not counted.");
+        $ending = $hand->ending ?? throw new RuntimeException("study {$entry['id']}: no ending.");
+        $tally = $tally->after($ending, $count['winner'], $ending === RoomHandEnding::Tied ? $count['bank'] : $count['gain']);
+    }
+
+    return [$hand, $tally];
+}
+
+describe('the study\'s hands (study.json)', function (): void {
+    it('replays the hand row by row to what the frames showed: the seat to move, each play\'s sum and points, each draw, the end and the score', function (int $game, int $index): void {
+        $study = TelefonOracle::fixture('study')['games'][$game];
+        $variant = new Domino365;
+        $tally = TelefonOracle::from($study['from']);
+        $right = Domino::rightOf($study['right']);
+        $base = $study['right'] === null ? 1 : 2;
+
+        foreach (array_slice($study['hands'], 0, $index + 1) as $number => $entry) {
+            [$hand, $tally] = telefonFixtureStudyHand($entry, $base + $number, $right, $tally);
+            $right = $hand->over() ? $variant->next($hand, true) : null;
+        }
+
+        $entry = $study['hands'][$index];
+        $balances = Telefon::balances($tally);
+
+        if (isset($entry['end'])) {
+            expect(['ending' => $hand->ending?->value, 'by' => $hand->by, 'gain' => $hand->count['gain'] ?? null, 'score' => $balances])
+                ->toBe(Domino::only($entry['end'], ['ending' => 0, 'by' => 0, 'gain' => 0, 'score' => 0]), "study {$entry['id']}: the end");
+        } else {
+            expect($balances)->toBe($entry['score'], "study {$entry['id']}: the score where the frames stop");
+        }
+    })->with(telefonFixtureStudyHands());
+
+    it('holds the tutorial\'s hand and the watched table\'s six', function (): void {
+        expect(array_keys(telefonFixtureStudyHands()))->toBe(['tut', 't3·1', 't3·2', 't3·3', 't3·4', 't3·5', 't3·6']);
+    });
 });
