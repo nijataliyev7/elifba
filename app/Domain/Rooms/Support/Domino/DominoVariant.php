@@ -6,16 +6,27 @@ use App\Domain\Rooms\Enums\RoomOpenerWhy;
 
 /**
  * What differs between domino games (docs/architecture.md §12 "Domino",
- * ADR 038 decision 60): who opens a hand and with what, how many tiles a
- * draw takes and how many stay, when the boneyard is shut, when a hand is
- * void, how a hand is counted, the account between hands and the target.
- * The tiles, the tables, the seats and sides, the order of the turns, the
- * deal and R4, the line's two named ends and a play's fit are the core's
+ * ADR 038 decision 60, ADR 039 decision 12): who opens a hand and with
+ * what, how many tiles a draw takes and how many stay, when the boneyard
+ * is shut, when a hand is void, whether the line has a telephone, which
+ * ends are alike, which plays that fit are refused, which doubles may go
+ * together, what a play scores, how a hand is counted, the account and the
+ * target. The tiles, the tables, the seats and sides, the order of the
+ * turns, the deal and R4, the line's named ends, a play's fit, what each
+ * end counts and what follows a play by itself are the core's
  * (`DominoTile`, `DominoDeal`, `DominoRules`, `DominoHand`), the same for
  * every game; nothing in the core asks which game it plays. `Domino101`
- * is the one built.
+ * and `Domino365` are the two.
+ *
+ * The account's type is a parameter whose default is «101»'s, so whatever
+ * reads a game without naming its variant reads «101»'s account typed as
+ * it is.
+ *
+ * @template-covariant TAccount of DominoAccount = DominoLedger
  *
  * @phpstan-type Count array{winner: int|null, tied: bool, left: list<int>, counts: list<int>, gain: int, bank: int}
+ * @phpstan-type Score array{points: int, lined: bool}
+ * @phpstan-type Laid array{tile: DominoTile, end: string}
  */
 interface DominoVariant
 {
@@ -41,6 +52,7 @@ interface DominoVariant
      * Who opens the hand after this one, as far as this hand tells: a seat,
      * or null while the next deal decides it.
      *
+     * @param  DominoHand  $before  a hand that has ended
      * @return array{0: int|null, 1: RoomOpenerWhy}
      */
     public function next(DominoHand $before, bool $anyOpen): array;
@@ -61,6 +73,41 @@ interface DominoVariant
     /** Whether a hand whose first tile was just played is void. */
     public function void(DominoHand $hand): bool;
 
+    /** Whether the first double closed on both its sides opens two arms (ADR 039 T8). */
+    public function arms(): bool;
+
+    /**
+     * An end's mark: of the ends a tile fits that share one, the judge
+     * lists the first alone — they give positions the rules cannot tell
+     * apart (ADR 039 decision 10).
+     */
+    public function mark(DominoHand $hand, string $end): int|string;
+
+    /**
+     * Whether a tile that fits an end of this hand may go there, played by
+     * a seat that holds `$held`: true, or why not.
+     *
+     * @param  list<DominoTile>  $held  the seat's tiles, the tile among them
+     */
+    public function allows(DominoHand $hand, array $held, DominoTile $tile, string $end): true|string;
+
+    /**
+     * The plays of several tiles at once the seat to move may make, each a
+     * list of tiles at their ends in the order of the ends; none for a
+     * game that has none.
+     *
+     * @return list<list<Laid>>
+     */
+    public function together(DominoHand $hand): array;
+
+    /**
+     * What the play that led to this hand scores, and whether the 300 line
+     * holds it (ADR 039 T10, T11, T24).
+     *
+     * @return Score
+     */
+    public function points(DominoHand $hand): array;
+
     /**
      * The pips a seat's tiles count at a hand's end.
      *
@@ -77,6 +124,10 @@ interface DominoVariant
      */
     public function count(DominoHand $hand): array;
 
-    /** The account of a game with this many sides, before its first hand. */
-    public function ledger(int $sides): DominoLedger;
+    /**
+     * The account of a game with this many sides, before its first hand.
+     *
+     * @return TAccount
+     */
+    public function ledger(int $sides): DominoAccount;
 }

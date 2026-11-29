@@ -10,7 +10,8 @@ use InvalidArgumentException;
  * larger first, with a hyphen — `6-5`, `1-1`, `3-0`, `0-0` — in a stored
  * act, the state, a fixture and the oracle's output, never an index; this
  * class alone turns a name into numbers and back. An end of the line is
- * `left` or `right`.
+ * `left` or `right` — and, in a game whose line has a telephone, `up` and
+ * `down` beside them (ADR 039 decision 8), in that one order (`ENDS`).
  *
  * There is one instance of each tile (`of()`), so two tiles of one name
  * are the same object and compare with `===`.
@@ -20,6 +21,14 @@ final class DominoTile
     public const string LEFT = 'left';
 
     public const string RIGHT = 'right';
+
+    /** The telephone's two arms (ADR 039 T8, decision 8). */
+    public const string UP = 'up';
+
+    public const string DOWN = 'down';
+
+    /** The four names of an end, in the order of every list of ends (ADR 039 decision 8). */
+    public const array ENDS = [self::LEFT, self::RIGHT, self::UP, self::DOWN];
 
     /** @var array<string, self> */
     private static array $tiles = [];
@@ -90,10 +99,26 @@ final class DominoTile
         return array_map(static fn (self $tile): string => $tile->name(), $tiles);
     }
 
-    /** Whether a name is an end of the line. */
+    /**
+     * Whether a name is an end of the row, `left` or `right` — the two
+     * names an act's form takes until the state's `v: 11` (ADR 039
+     * decisions 13 and 19: `RoomActData` changes in Y10).
+     */
     public static function isEnd(string $end): bool
     {
         return $end === self::LEFT || $end === self::RIGHT;
+    }
+
+    /**
+     * Whether a name is one of the four names of an end (ADR 039 decision
+     * 8). A hand of «101» has two ends, so a play of it at `up` or `down`
+     * is a play at an end the tile does not fit (decision 12). ADR 039
+     * decision 12 has `isEnd()` itself know four; it keeps two, for the
+     * form `RoomContractTest` holds in Y9.
+     */
+    public static function isAnyEnd(string $end): bool
+    {
+        return in_array($end, self::ENDS, true);
     }
 
     public function name(): string

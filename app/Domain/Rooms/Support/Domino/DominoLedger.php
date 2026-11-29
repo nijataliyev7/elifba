@@ -6,6 +6,7 @@ use App\Domain\Rankings\Support\DenseRank;
 use App\Domain\Rooms\Enums\RoomHandEnding;
 use App\Domain\Rooms\Enums\RoomLedgerLine;
 use InvalidArgumentException;
+use LogicException;
 
 /**
  * The account of a game of «101» between its hands (docs/architecture.md
@@ -18,12 +19,14 @@ use InvalidArgumentException;
  * decision 70): the winner's own — `gained`, or `opened` then `released`,
  * or `waited` then `burnt_third` —, then the bank — `bank_taken` or
  * `bank_burnt` —, then each burnt rival in the order of the sides; the
- * bank's lines name no side. A change of nothing is no line.
+ * bank's lines name no side. A change of nothing is no line. It is the
+ * `DominoAccount` of «101», whose plays score nothing (ADR 039 decision
+ * 12): only a hand's end changes it.
  *
  * @phpstan-type Side array{open: bool, balance: int, waiting: int, tries: int}
  * @phpstan-type Line array{side: int|null, line: RoomLedgerLine, points: int}
  */
-final readonly class DominoLedger
+final readonly class DominoLedger implements DominoAccount
 {
     /**
      * @param  list<Side>  $sides  in the order of the sides
@@ -70,6 +73,20 @@ final readonly class DominoLedger
             RoomHandEnding::Tied => $this->tie($points),
             RoomHandEnding::Void => new self($this->sides, $this->bank, [], $this->opensAt, $this->tries, $this->target),
         };
+    }
+
+    /**
+     * A play of «101» scores nothing (R17–R19): never called with points.
+     *
+     * @return array{0: self, 1: int}
+     */
+    public function scored(int $side, int $points, bool $lined): array
+    {
+        if ($points !== 0) {
+            throw new LogicException('A play of «101» scores nothing.');
+        }
+
+        return [$this, 0];
     }
 
     /** A side won a hand and gained `$gain` (R20–R24). */

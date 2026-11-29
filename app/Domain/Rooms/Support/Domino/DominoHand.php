@@ -5,24 +5,31 @@ namespace App\Domain\Rooms\Support\Domino;
 use App\Domain\Rooms\Enums\RoomHandEnding;
 use App\Domain\Rooms\Enums\RoomOpenerWhy;
 use App\Domain\Rooms\Enums\RoomTable;
+use LogicException;
 
 /**
  * One hand of domino folded from its deal and its turn acts (docs/
- * architecture.md §12 "Domino", ADR 038 decisions 4, 18, 38): the line and
- * its ends, each seat's tiles, the boneyard, the seat to move and since
- * when, what followed the latest act by itself, and once it is over how it
- * ended and how it counts. Immutable: a play or a give is a new hand, or
- * null when the judge does not take it. Nothing of it is stored, and it
- * holds tiles no device may see: what a seat may know of it is
- * `DominoView`'s.
+ * architecture.md §12 "Domino", ADR 038 decisions 4, 18, 38; ADR 039
+ * decision 12): the line and its ends — the row and, in a game that has
+ * one, the telephone and its arms —, each seat's tiles, the boneyard, the
+ * seat to move and since when, what followed the latest act by itself,
+ * what each side's plays scored, and once it is over how it ended and how
+ * it counts. Immutable: a play or a give is a new hand, or null when the
+ * judge does not take it. Nothing of it is stored, and it holds tiles no
+ * device may see: what a seat may know of it is `DominoView`'s.
  *
  * @phpstan-import-type Placed from DominoRules
+ * @phpstan-import-type Arms from DominoRules
  * @phpstan-import-type Play from DominoRules
+ * @phpstan-import-type Pair from DominoRules
  * @phpstan-import-type Then from DominoRules
  * @phpstan-import-type Count from DominoVariant
+ * @phpstan-import-type Laid from DominoVariant
  *
  * @phpstan-type Event array{seat: int, kind: 'play'|'yield'|'draw'|'pass', tile: DominoTile|null, end: string|null, count: int}
  * @phpstan-type Last array{seat: int, kind: 'play'|'yield', tile: DominoTile|null, end: string|null, stoodIn: bool, then: list<Then>}
+ * @phpstan-type Scoring array{pairs: list<Pair>, points: int, lined: bool}
+ * @phpstan-type Barred array{tile: DominoTile, end: string, why: string}
  */
 final class DominoHand
 {
@@ -32,11 +39,17 @@ final class DominoHand
     /** @var list<DominoTile> the tiles nobody holds, in the order they are drawn */
     public private(set) array $boneyard;
 
-    /** @var list<Placed> from the left end to the right, each tile as it lies */
+    /** @var list<Placed> the row, from the left end to the right, each tile as it lies */
     public private(set) array $line = [];
 
     /** The index in `line` of the hand's first tile; null before it. */
     public private(set) ?int $first = null;
+
+    /** The index in `line` of the telephone (ADR 039 T8); null while the hand has none, and in «101» for ever. */
+    public private(set) ?int $phone = null;
+
+    /** @var Arms the telephone's arms, `up` and `down`, each from the telephone outwards; empty while the hand has no telephone */
+    public private(set) array $arms = [];
 
     /** The seat that opens: the seat with the right, or its partner after «Sən aç». */
     public private(set) int $opener;
@@ -49,11 +62,25 @@ final class DominoHand
     /** When the seat to move began its turn: the act before, or the hand's opening. */
     public private(set) int $sinceMs;
 
-    /** @var list<Event> every play, give, draw and pass of the hand, in order */
+    /** @var list<Event> every play — a tile each —, give, draw and pass of the hand, in order */
     public private(set) array $events = [];
 
     /** @var Last|null the latest turn act and what followed it by itself */
     public private(set) ?array $last = null;
+
+    /**
+     * @var Scoring|null the latest play's tiles at their ends, in the order of the ends, and what it scored —
+     *                   as written, once the account has written it; null before the first play and after a give.
+     *                   ADR 039 decision 12 has `last` gain the points; `last` keeps «101»'s shape, which two of its
+     *                   tests compare whole and decision 13 holds, so they stand here beside it.
+     */
+    public private(set) ?array $laid = null;
+
+    /**
+     * @var array<int, int> each side's points from the plays of the hand, by side, as written (ADR 039 T10); all 0 in
+     *                      «101». Decision 18 says «from the ends»: a `5-5` opening is a line of one double's sum, and is among them.
+     */
+    public private(set) array $scored;
 
     /** @var array<int, list<DominoTile>> the tiles each seat drew after the latest turn act */
     public private(set) array $drawn = [];
@@ -70,6 +97,7 @@ final class DominoHand
     public private(set) ?array $count = null;
 
     /**
+     * @param  DominoVariant<DominoAccount>  $variant
      * @param  int  $number  the hand's number in the game, from 1
      * @param  int  $entitled  the seat that had the right to open, before any «Sən aç»
      */
@@ -88,6 +116,7 @@ final class DominoHand
         $this->why = $why;
         $this->turn = $entitled;
         $this->sinceMs = $opensMs;
+        $this->scored = array_fill(0, $table->sides(), 0);
     }
 
     /**
@@ -95,6 +124,7 @@ final class DominoHand
      * variant (R6–R8): the seat with the right the hand before gave, or
      * the deal's.
      *
+     * @param  DominoVariant<DominoAccount>  $variant
      * @param  array{0: int|null, 1: RoomOpenerWhy}|null  $right  the hand before's `next()`; null for a game's first hand
      */
     public static function open(DominoVariant $variant, DominoDeal $deal, int $number, ?array $right, int $opensMs): self
@@ -105,17 +135,35 @@ final class DominoHand
     }
 
     /**
-     * The number open at each end, by name; none before the first tile.
+     * The number open at each end, by name, in the order of the ends; none
+     * before the first tile.
      *
      * @return array<string, int>
      */
     public function ends(): array
     {
-        return DominoRules::ends($this->line);
+        return DominoRules::ends($this->line, $this->phone, $this->arms);
     }
 
     /**
-     * The plays of the seat to move, in the order it holds its tiles; none
+     * What each end counts, by name (ADR 039 T9).
+     *
+     * @return array<string, int>
+     */
+    public function counts(): array
+    {
+        return DominoRules::counts($this->line, $this->phone, $this->arms);
+    }
+
+    /** The ends' sum as the line stands (ADR 039 T9). */
+    public function sum(): int
+    {
+        return DominoRules::sum($this->line, $this->phone, $this->arms);
+    }
+
+    /**
+     * The plays of the seat to move, in the order it holds its tiles — one
+     * tile each, at each end listed for it that the variant allows; none
      * once the hand is over.
      *
      * @return list<Play>
@@ -126,7 +174,50 @@ final class DominoHand
             return [];
         }
 
-        return DominoRules::plays($this->tiles[$this->turn], $this->ends(), $this->variant->openings($this));
+        return $this->playsFor($this->tiles[$this->turn]);
+    }
+
+    /**
+     * The ends each tile of the seat to move fits and may not go to, and
+     * why (ADR 039 T13, T14): in the order it holds its tiles, then of the
+     * ends; none once the hand is over, and none in «101».
+     *
+     * @return list<Barred>
+     */
+    public function barred(): array
+    {
+        $ends = $this->ends();
+
+        if ($this->turn === null || $ends === []) {
+            return [];
+        }
+
+        $held = $this->tiles[$this->turn];
+        $barred = [];
+
+        foreach (DominoRules::plays($held, $ends, [], $this->marks($ends)) as $play) {
+            foreach ($play['ends'] as $end) {
+                $why = $this->variant->allows($this, $held, $play['tile'], $end);
+
+                if ($why !== true) {
+                    $barred[] = ['tile' => $play['tile'], 'end' => $end, 'why' => $why];
+                }
+            }
+        }
+
+        return $barred;
+    }
+
+    /**
+     * The plays of several tiles at once the seat to move may make (ADR 039
+     * T12), each its tiles at their ends in the order of the ends; none
+     * once the hand is over, and none in «101».
+     *
+     * @return list<list<Laid>>
+     */
+    public function together(): array
+    {
+        return $this->turn === null ? [] : $this->variant->together($this);
     }
 
     /** Whether the seat to move may give the opening to its partner (R9). */
@@ -162,24 +253,57 @@ final class DominoHand
      */
     public function play(DominoTile $tile, ?string $end, int $atMs, bool $stoodIn): ?self
     {
-        $seat = $this->turn;
-        $play = null;
+        return $this->lay([['tile' => $tile, 'end' => $end]], $atMs, $stoodIn);
+    }
 
-        foreach ($this->legal() as $legal) {
-            if ($legal['tile'] === $tile) {
-                $play = $legal;
-            }
+    /**
+     * The seat to move makes a play: one tile at an end (`play()`), or
+     * several doubles at their ends as one play (ADR 039 T12, decision 9)
+     * — exactly one of `together()`, its tiles in the order of the ends.
+     * Null when the judge does not take it. Each tile goes to the line in
+     * the order given, the telephone named at the play that covers a
+     * double's second side (T8); then the hand is finished, void, or what
+     * follows by itself is folded in, and the play's points are asked of
+     * the variant (T10, T11), counted once, after the last tile.
+     *
+     * @param  list<Pair>  $pairs
+     */
+    public function lay(array $pairs, int $atMs, bool $stoodIn): ?self
+    {
+        $seat = $this->turn;
+
+        if ($seat === null || $pairs === []) {
+            return null;
         }
 
-        if ($seat === null || $play === null || ($play['ends'] === [] ? $end !== null : ! in_array($end, $play['ends'], true))) {
+        if (count($pairs) === 1) {
+            ['tile' => $tile, 'end' => $end] = $pairs[0];
+            $play = null;
+
+            foreach ($this->legal() as $legal) {
+                if ($legal['tile'] === $tile) {
+                    $play = $legal;
+                }
+            }
+
+            if ($play === null || ($play['ends'] === [] ? $end !== null : ! in_array($end, $play['ends'], true))) {
+                return null;
+            }
+        } elseif (! in_array($pairs, $this->together(), true)) {
             return null;
         }
 
         $next = clone $this;
-        $next->first = $this->line === [] ? 0 : ($end === DominoTile::LEFT ? (int) $this->first + 1 : $this->first);
-        $next->line = DominoRules::place($this->line, $tile, $end);
-        $next->tiles[$seat] = array_values(array_filter($this->tiles[$seat], static fn (DominoTile $held): bool => $held !== $tile));
-        $next->events[] = ['seat' => $seat, 'kind' => 'play', 'tile' => $tile, 'end' => $end, 'count' => 1];
+        $laid = [];
+
+        foreach ($pairs as ['tile' => $tile, 'end' => $end]) {
+            $next->first = $next->line === [] ? 0 : ($end === DominoTile::LEFT ? (int) $next->first + 1 : $next->first);
+            ['line' => $next->line, 'phone' => $next->phone, 'arms' => $next->arms] = DominoRules::lay($next->line, $next->phone, $next->arms, $tile, $end, $this->variant->arms());
+            $next->events[] = ['seat' => $seat, 'kind' => 'play', 'tile' => $tile, 'end' => $end, 'count' => 1];
+            $laid[] = $tile;
+        }
+
+        $next->tiles[$seat] = array_values(array_filter($this->tiles[$seat], static fn (DominoTile $held): bool => ! in_array($held, $laid, true)));
         $next->sinceMs = $atMs;
         $next->drawn = [];
         $then = [];
@@ -189,7 +313,16 @@ final class DominoHand
         } elseif ($this->line === [] && $this->variant->void($next)) {
             $next->finish(RoomHandEnding::Void, $seat, $atMs);
         } else {
-            $follow = DominoRules::follow($next->tiles, $next->boneyard, $next->ends(), $next->closed(), $seat, $this->variant->drawSize(), $this->variant->reserve());
+            $follow = DominoRules::follow(
+                $next->tiles,
+                $next->boneyard,
+                $next->ends(),
+                $next->closed(),
+                $seat,
+                $this->variant->drawSize(),
+                $this->variant->reserve(),
+                static fn (array $held): bool => $next->playsFor($held) !== [],
+            );
             $next->tiles = $follow['tiles'];
             $next->boneyard = $follow['boneyard'];
             $next->drawn = $follow['drawn'];
@@ -212,7 +345,10 @@ final class DominoHand
             }
         }
 
-        $next->last = ['seat' => $seat, 'kind' => 'play', 'tile' => $tile, 'end' => $end, 'stoodIn' => $stoodIn, 'then' => $then];
+        $score = $this->variant->points($next);
+        $next->scored[$this->table->sideOf($seat)] += $score['points'];
+        $next->laid = ['pairs' => $pairs, 'points' => $score['points'], 'lined' => $score['lined']];
+        $next->last = ['seat' => $seat, 'kind' => 'play', 'tile' => $pairs[0]['tile'], 'end' => $pairs[0]['end'], 'stoodIn' => $stoodIn, 'then' => $then];
 
         return $next;
     }
@@ -238,6 +374,23 @@ final class DominoHand
         $next->drawn = [];
         $next->events[] = ['seat' => $seat, 'kind' => 'yield', 'tile' => null, 'end' => null, 'count' => 0];
         $next->last = ['seat' => $seat, 'kind' => 'yield', 'tile' => null, 'end' => null, 'stoodIn' => $stoodIn, 'then' => []];
+        $next->laid = null;
+
+        return $next;
+    }
+
+    /**
+     * The hand with the latest play's points as the account wrote them —
+     * the 300 line may write less of a `5-5` opening than it scored (ADR
+     * 039 T24); `laid` and the side's `scored` then say what was written.
+     */
+    public function written(int $points): self
+    {
+        $laid = $this->laid ?? throw new LogicException('Only a play has points.');
+        $side = $this->table->sideOf($this->last['seat'] ?? throw new LogicException('A play has a seat.'));
+        $next = clone $this;
+        $next->scored[$side] += $points - $laid['points'];
+        $next->laid = [...$laid, 'points' => $points];
 
         return $next;
     }
@@ -245,6 +398,54 @@ final class DominoHand
     public function over(): bool
     {
         return $this->ending !== null;
+    }
+
+    /**
+     * The plays a seat holding `$held` may make on this line, in the order
+     * it holds them: the openings before the first tile, then each tile at
+     * each end listed for it that the variant allows (ADR 039 decision 10,
+     * T13, T14) — a seat whose every fitting tile is refused holds none
+     * (reading 13). What follows a play asks it of each seat in turn.
+     *
+     * @param  list<DominoTile>  $held
+     * @return list<Play>
+     */
+    public function playsFor(array $held): array
+    {
+        $ends = $this->ends();
+
+        if ($ends === []) {
+            return DominoRules::plays($held, [], $this->variant->openings($this));
+        }
+
+        $plays = [];
+
+        foreach (DominoRules::plays($held, $ends, [], $this->marks($ends)) as $play) {
+            $allowed = array_values(array_filter($play['ends'], fn (string $end): bool => $this->variant->allows($this, $held, $play['tile'], $end) === true));
+
+            if ($allowed !== []) {
+                $plays[] = ['tile' => $play['tile'], 'ends' => $allowed];
+            }
+        }
+
+        return $plays;
+    }
+
+    /**
+     * Each end's mark, by name (ADR 039 decision 10).
+     *
+     * @param  array<string, int>  $ends
+     * @return array<string, int|string>
+     */
+    private function marks(array $ends): array
+    {
+        $marks = [];
+
+        foreach (array_keys($ends) as $end) {
+            $marks[$end] = $this->variant->mark($this, $end);
+        }
+
+        return $marks;
     }
 
     private function finish(RoomHandEnding $ending, int $by, int $atMs): void

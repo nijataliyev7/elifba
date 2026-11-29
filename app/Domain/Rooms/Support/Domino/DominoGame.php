@@ -35,13 +35,23 @@ use LogicException;
  * made is taken whenever it came: its writer checked it under the room's
  * lock against the presence of that moment, which the replay is not given.
  *
+ * Points (ADR 039 decision 12): a play that scores is written to its
+ * side's account at once (`DominoAccount::scored()`), and after every turn
+ * act the account is asked whether the game is won — a play that wins it
+ * there wins it before its hand is counted (T26), and the game then has no
+ * sheet; in «101», whose plays score nothing, only a hand's end does.
+ *
  * Away (decision 26): a present player's seat is away while its last
  * `$awayAfter` turns were all played for it and no `back` came after them.
  * The turns are counted over the whole game, across hands, as `ply` is,
  * and a `back` is taken in any phase of a live game (ADR 038 decision 72).
  *
+ * @template TAccount of DominoAccount = DominoLedger
+ *
  * @phpstan-import-type Play from DominoRules
- * @phpstan-import-type Line from DominoLedger
+ * @phpstan-import-type Line from DominoAccount
+ * @phpstan-import-type Laid from DominoVariant
+ * @phpstan-import-type Barred from DominoHand
  */
 final class DominoGame
 {
@@ -54,15 +64,19 @@ final class DominoGame
     /** @var array<int, list<Line>> each ended hand's lines of the account, by the hand's number */
     public private(set) array $lines = [];
 
-    public private(set) DominoLedger $ledger;
+    /** @var TAccount */
+    public private(set) DominoAccount $ledger;
 
     /** The turn acts — plays and gives — taken over the whole game. */
     public private(set) int $ply = 0;
 
     public private(set) RoomDominoPhase $phase = RoomDominoPhase::Countdown;
 
-    /** The side that reached the target; null without one. */
+    /** The side that has won; null without one. */
     public private(set) ?int $winner = null;
+
+    /** The game was won by a play, before its hand was counted (ADR 039 T26, reading 19): it has no sheet. */
+    public private(set) bool $knockout = false;
 
     /** The host ended the game, or the room closed under it: over without a result. */
     public private(set) bool $stopped = false;
@@ -74,6 +88,7 @@ final class DominoGame
     private array $streaks;
 
     /**
+     * @param  DominoVariant<TAccount>  $variant
      * @param  Closure(int, int): DominoDeal  $deals
      * @param  list<RoomSeatStanding>  $presence
      */
@@ -93,6 +108,9 @@ final class DominoGame
     }
 
     /**
+     * @template T of DominoAccount
+     *
+     * @param  DominoVariant<T>  $variant
      * @param  Closure(int, int): DominoDeal  $deals  the deal of a hand (numbered from 1) at a try (from 0): `DominoDeal::source()` for a game's seed, or set by hand in a test
      * @param  list<RoomSeatStanding>  $presence  each seat's presence now: `playing` (a present player), `left` (its player left or was removed) or `computer` (nobody holds it)
      * @param  int  $startedMs  when the first hand opens
@@ -101,6 +119,7 @@ final class DominoGame
      * @param  int  $awayAfter  the turns played for a seat in a row that make it away
      * @param  int|null  $endedMs  the host ended the game, or the room closed under it
      * @param  list<DominoAct>  $acts  in the order they were received
+     * @return self<T>
      */
     public static function replay(
         DominoVariant $variant,
@@ -191,6 +210,28 @@ final class DominoGame
         return $this->phase === RoomDominoPhase::Play ? ($this->hand()?->legal() ?? []) : [];
     }
 
+    /**
+     * The plays of several doubles the seat to move may make while a hand
+     * is played (ADR 039 T12); none otherwise.
+     *
+     * @return list<list<Laid>>
+     */
+    public function together(): array
+    {
+        return $this->phase === RoomDominoPhase::Play ? ($this->hand()?->together() ?? []) : [];
+    }
+
+    /**
+     * The ends the seat to move's tiles fit and may not go to, and why,
+     * while a hand is played (ADR 039 T13, T14); none otherwise.
+     *
+     * @return list<Barred>
+     */
+    public function barred(): array
+    {
+        return $this->phase === RoomDominoPhase::Play ? ($this->hand()?->barred() ?? []) : [];
+    }
+
     /** Whether the seat to move may give the opening to its partner now (R9). */
     public function mayGive(): bool
     {
@@ -230,13 +271,14 @@ final class DominoGame
     /**
      * The hand whose sheet is shown — the one that just ended — in the
      * phases `sheet` and `over`; null when the game was stopped inside a
-     * hand or before the first.
+     * hand or before the first, and when a play won it before its hand was
+     * counted (ADR 039 reading 19).
      */
     public function sheet(): ?DominoHand
     {
         $hand = $this->hand();
 
-        return $this->phase !== RoomDominoPhase::Play && $hand !== null && $hand->over() ? $hand : null;
+        return ! $this->knockout && $this->phase !== RoomDominoPhase::Play && $hand !== null && $hand->over() ? $hand : null;
     }
 
     /** When the next hand opens, in the phase `sheet`; null otherwise. */
@@ -262,7 +304,7 @@ final class DominoGame
         return $this->phase === RoomDominoPhase::Sheet && $hand !== null ? $this->variant->next($hand, $this->ledger->anyOpen()) : null;
     }
 
-    /** A dry win (R26). */
+    /** A dry win (R26); in «Telefon 365» a double win (ADR 039 T28). */
     public function dry(): bool
     {
         return $this->winner !== null && $this->ledger->dry();
@@ -399,10 +441,31 @@ final class DominoGame
 
         $this->ply++;
         $this->streaks[$seat] = $act->stoodIn ? $this->streaks[$seat] + 1 : 0;
+        $points = $act->kind === DominoAct::PLAY ? ($next->laid['points'] ?? 0) : 0;
+
+        if ($points > 0) {
+            [$this->ledger, $written] = $this->ledger->scored($this->table->sideOf($seat), $points, $next->laid['lined'] ?? false);
+
+            if ($written !== $points) {
+                $next = $next->written($written);
+            }
+        }
+
         $hands = $this->hands;
         array_pop($hands);
         $hands[] = $next;
         $this->hands = $hands;
+
+        // ADR 039 T26: a play that wins the game wins it before its hand is
+        // counted, whether or not it was the hand's last (reading 19).
+        $this->winner = $this->ledger->winner();
+
+        if ($this->winner !== null) {
+            $this->knockout = true;
+            $this->overMs = $act->actedMs;
+
+            return;
+        }
 
         if ($next->count === null || $next->ending === null) {
             return;
@@ -421,22 +484,38 @@ final class DominoGame
         }
     }
 
-    /** A play as stored, folded into the hand; null when the judge does not take it. */
+    /**
+     * A play as stored, folded into the hand; null when the judge does not
+     * take it. Its `path` is `[tile]` for a hand's first tile, `[tile, end]`
+     * for a tile at an end, and for several doubles the pairs one after
+     * another (ADR 039 decision 9): anything else is refused.
+     */
     private static function played(DominoHand $hand, DominoAct $act): ?DominoHand
     {
         $path = $act->path ?? [];
-        $tile = DominoTile::tryOf($path[0] ?? '');
 
-        if ($tile === null || count($path) !== ($hand->line === [] ? 1 : 2)) {
+        if ($hand->line === []) {
+            $tile = count($path) === 1 ? DominoTile::tryOf($path[0]) : null;
+
+            return $tile === null ? null : $hand->play($tile, null, $act->actedMs, $act->stoodIn);
+        }
+
+        if ($path === [] || count($path) % 2 !== 0 || count($path) > 2 * count(DominoTile::ENDS)) {
             return null;
         }
 
-        $end = $path[1] ?? null;
+        $pairs = [];
 
-        if ($end !== null && ! DominoTile::isEnd($end)) {
-            return null;
+        foreach (array_chunk($path, 2) as [$name, $end]) {
+            $tile = DominoTile::tryOf($name);
+
+            if ($tile === null || ! DominoTile::isAnyEnd($end)) {
+                return null;
+            }
+
+            $pairs[] = ['tile' => $tile, 'end' => $end];
         }
 
-        return $hand->play($tile, $end, $act->actedMs, $act->stoodIn);
+        return $hand->lay($pairs, $act->actedMs, $act->stoodIn);
     }
 }

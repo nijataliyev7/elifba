@@ -18,10 +18,14 @@ use App\Domain\Rooms\Enums\RoomTable;
  * differ only in tiles the seat has not seen give it equal views
  * (`DominoViewTest`).
  *
+ * ADR 039 decision 12 has it gain the telephone, its arms, the ends' sum,
+ * the seat's plays of several doubles and the game's rules; they come with
+ * the computer's «Telefon 365» in Y10, since `DominoViewTest` holds the
+ * view's fields exactly and decision 13 holds that test unchanged in Y9.
+ *
  * @phpstan-import-type Placed from DominoRules
  * @phpstan-import-type Play from DominoRules
  * @phpstan-import-type Event from DominoHand
- * @phpstan-import-type Side from DominoLedger
  */
 final readonly class DominoView
 {
@@ -37,7 +41,7 @@ final readonly class DominoView
      * @param  bool  $closed  the boneyard is shut by the line (R13)
      * @param  list<Event>  $events  the hand's plays, gives, draws (a count) and passes, by seat
      * @param  list<Play>  $legal  the seat's plays, in its own turn; none otherwise
-     * @param  list<Side>  $sides  the account, in the order of the sides
+     * @param  list<array<string, int|bool>>  $sides  the account, in the order of the sides (`DominoAccount::$sides`)
      */
     public function __construct(
         public int $seat,

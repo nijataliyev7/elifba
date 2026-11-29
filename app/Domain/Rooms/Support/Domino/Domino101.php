@@ -14,8 +14,14 @@ use LogicException;
  * double (R13), the void hand (R5), the count (R16–R19), the account with
  * its 13 (R20–R24, `DominoLedger`) and 101 (R25). Each reading of decision
  * 34 is marked where it is taken, so a correction is a case and a line.
+ * Its line has two ends and no telephone, every play that fits is
+ * allowed, a play is one tile and scores nothing (ADR 039 decision 12):
+ * the answers that make the core do what it did before «Telefon 365».
+ *
+ * @implements DominoVariant<DominoLedger>
  *
  * @phpstan-import-type Count from DominoVariant
+ * @phpstan-import-type Score from DominoVariant
  */
 final class Domino101 implements DominoVariant
 {
@@ -239,6 +245,40 @@ final class Domino101 implements DominoVariant
         }
 
         return true;
+    }
+
+    /** «101»'s line has no telephone: two ends for ever (ADR 039 decision 12). */
+    public function arms(): bool
+    {
+        return false;
+    }
+
+    /** An end's open number: where both ends show one number, the left alone (ADR 038 decision 38). */
+    public function mark(DominoHand $hand, string $end): int|string
+    {
+        return $hand->ends()[$end] ?? $end;
+    }
+
+    /** Every play that fits is allowed (R10, R11). */
+    public function allows(DominoHand $hand, array $held, DominoTile $tile, string $end): true|string
+    {
+        return true;
+    }
+
+    /** A play is one tile. */
+    public function together(DominoHand $hand): array
+    {
+        return [];
+    }
+
+    /**
+     * A play scores nothing: the hand's end alone is counted (R17–R19).
+     *
+     * @return Score
+     */
+    public function points(DominoHand $hand): array
+    {
+        return ['points' => 0, 'lined' => false];
     }
 
     /** R16: the sum of the tiles' pips — but `0-0` alone counts 10. */
