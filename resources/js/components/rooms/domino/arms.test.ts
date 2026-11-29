@@ -355,78 +355,95 @@ function state(name: string): RoomDomino365 {
     return domino;
 }
 
+/** The sweeps over every line of the fixtures in eight boxes: about two seconds alone, longer on a busy machine. */
+const SWEEP_MS = 30_000;
+
 describe('the line of «Telefon 365», laid as «dik»', () => {
-    it('lays every line the fixtures hold in every box: each tile once, inside, apart from the others, meeting the next', () => {
-        expect(LINES.length).toBeGreaterThan(700);
+    it(
+        'lays every line the fixtures hold in every box: each tile once, inside, apart from the others, meeting the next',
+        () => {
+            expect(LINES.length).toBeGreaterThan(700);
 
-        const found = Object.entries(BOXES).flatMap(([name, box]) =>
-            LINES.flatMap((input, index) =>
-                faults(layoutArms(input, box), input, box).map(
-                    (fault) => `${name} · line ${index}: ${fault}`,
+            const found = Object.entries(BOXES).flatMap(([name, box]) =>
+                LINES.flatMap((input, index) =>
+                    faults(layoutArms(input, box), input, box).map(
+                        (fault) => `${name} · line ${index}: ${fault}`,
+                    ),
                 ),
-            ),
-        );
+            );
 
-        expect(found).toEqual([]);
-    });
+            expect(found).toEqual([]);
+        },
+        SWEEP_MS,
+    );
 
-    it('stands every lifted tile’s targets 44px apart in every box', () => {
-        expect(LIFTS.length).toBeGreaterThanOrEqual(214);
+    it(
+        'stands every lifted tile’s targets 44px apart in every box',
+        () => {
+            expect(LIFTS.length).toBeGreaterThanOrEqual(214);
 
-        for (const box of Object.values(BOXES)) {
-            for (const lift of LIFTS) {
-                const layout = layoutArms(lift.line, box);
-                const shown = layout.targets.filter((target) =>
-                    lift.ends.includes(target.end),
-                );
+            for (const box of Object.values(BOXES)) {
+                for (const lift of LIFTS) {
+                    const layout = layoutArms(lift.line, box);
+                    const shown = layout.targets.filter((target) =>
+                        lift.ends.includes(target.end),
+                    );
 
-                expect(shown).toHaveLength(lift.ends.length);
+                    expect(shown).toHaveLength(lift.ends.length);
 
-                shown.forEach((a, i) =>
-                    shown
-                        .slice(i + 1)
-                        .forEach((b) =>
-                            expect(
-                                targetGap(a, b) * layout.unit,
-                            ).toBeGreaterThanOrEqual(TARGETS_APART_PX - 1e-6),
-                        ),
-                );
-            }
-        }
-    });
-
-    it('is the variant page’s layout wherever the page’s own targets already stood apart', () => {
-        let kept = 0;
-        const moved = Object.entries(BOXES).flatMap(([name, box]) =>
-            LINES.flatMap((input, index) => {
-                const page = layoutArms(input, box, 0);
-                const targets = page.targets;
-                const spaced = targets.every((a, i) =>
-                    targets
-                        .slice(i + 1)
-                        .every(
-                            (b) =>
-                                targetGap(a, b) * page.unit >=
-                                TARGETS_APART_PX - 1e-6,
-                        ),
-                );
-
-                if (!spaced || page.unit < box.unitMin) {
-                    return [];
+                    shown.forEach((a, i) =>
+                        shown
+                            .slice(i + 1)
+                            .forEach((b) =>
+                                expect(
+                                    targetGap(a, b) * layout.unit,
+                                ).toBeGreaterThanOrEqual(
+                                    TARGETS_APART_PX - 1e-6,
+                                ),
+                            ),
+                    );
                 }
+            }
+        },
+        SWEEP_MS,
+    );
 
-                kept++;
+    it(
+        'is the variant page’s layout wherever the page’s own targets already stood apart',
+        () => {
+            let kept = 0;
+            const moved = Object.entries(BOXES).flatMap(([name, box]) =>
+                LINES.flatMap((input, index) => {
+                    const page = layoutArms(input, box, 0);
+                    const targets = page.targets;
+                    const spaced = targets.every((a, i) =>
+                        targets
+                            .slice(i + 1)
+                            .every(
+                                (b) =>
+                                    targetGap(a, b) * page.unit >=
+                                    TARGETS_APART_PX - 1e-6,
+                            ),
+                    );
 
-                return JSON.stringify(layoutArms(input, box)) ===
-                    JSON.stringify(page)
-                    ? []
-                    : [`${name} · line ${index}`];
-            }),
-        );
+                    if (!spaced || page.unit < box.unitMin) {
+                        return [];
+                    }
 
-        expect(moved).toEqual([]);
-        expect(kept).toBeGreaterThan(5000);
-    });
+                    kept++;
+
+                    return JSON.stringify(layoutArms(input, box)) ===
+                        JSON.stringify(page)
+                        ? []
+                        : [`${name} · line ${index}`];
+                }),
+            );
+
+            expect(moved).toEqual([]);
+            expect(kept).toBeGreaterThan(5000);
+        },
+        SWEEP_MS,
+    );
 
     it('keeps the variant page’s numbers', () => {
         // From `layout.js`'s `layoutArms('dik', …)`, the variant page's own (~/elifba-shots/domino-365-look).
