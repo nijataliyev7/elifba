@@ -19,6 +19,7 @@ import {
     finalTier,
     finalTimeline,
 } from '@/components/rooms/final';
+import { KNOCKOUT_MS, knockoutOf } from '@/components/rooms/domino/points';
 import { momentKey, REVEAL_MS, roomMoment } from '@/components/rooms/motion';
 import { standingGroups } from '@/components/rooms/standing-groups';
 import { TAUNT_REACTION_MS } from '@/components/rooms/taunts';
@@ -89,10 +90,18 @@ import {
  * `turn` and one `buzz` as its turn begins — after the steps before it —
  * with a screen too; a seat the server plays for while its player is away
  * hears nothing of it. A seat's taps are silent here, as in a match.
- * A game of «Telefon 365» sounds as «101»'s, every moment (ADR 039
- * decisions 24 and 55: no cue of its own was taken): a play of several
- * doubles is one step and one `tile`; after a knockout the final and its
- * cues come after the stamp (`finalDelay()`).
+ * A game of «Telefon 365» sounds as «101»'s, a play of several doubles
+ * one step and one `tile`, with six cues of its own as the owner chose
+ * them by ear (ADR 039 decisions 67–68), the room's: 200 ms after a
+ * play's `tile` at most one of `knockout`, `cap` (a side's `lined` turned
+ * true since the state a ply before), `doubles`, `phone` (the telephone
+ * laid since the state a ply before) and `score`, in that precedence; at
+ * a hand's end `pot` in place of `hand` for a tied hand, and `cap` after
+ * a sheet that capped or took a side to the line; after a knockout
+ * `close`, the final and its cues as the end opens after the stamp
+ * (`finalDelay()`). `phone` and `cap` are read against the state the page
+ * heard one ply before, never from a sum: a page that missed it hears
+ * neither.
  *
  * A taunt is said (ADR 029 as amended 2026-11-19, decisions 47 and 48) by
  * the devices that draw its reaction: the target's phone, for a taunt of
@@ -168,6 +177,12 @@ export const MAX_NAMES = 3;
  * decision 15 as amended 2026-11-21), so the call never sounds over it.
  */
 export const CALL_AFTER_CHEER_MS = 3000;
+
+/** «Telefon 365»: a play's cue of its own this long after its `tile` (ADR 039 decision 68, as the variant page played it). */
+export const CUE_AFTER_TILE_MS = 200;
+
+/** «Telefon 365»: `cap` at a hand's end this long after its sheet's `hand` or `pot`. */
+export const CAP_AFTER_SHEET_MS = 500;
 
 /** The call after a final with nobody in first place: this long after its last place opened. */
 export const CALL_GAP_MS = 800;
@@ -372,14 +387,27 @@ function stepCues(turn: TurnSteps | TurnSteps365): RoomCue[] {
  * A domino game's end: the play that ended it as it settles, then `close`
  * (ADR 038 decision 90) — neither the last hand's passes nor `hand`, since
  * the final stands where the sheet would rise; a game the host stopped,
- * `close` alone.
+ * `close` alone. A knockout of «Telefon 365» (ADR 039 decision 68): the
+ * play's `tile`, `knockout` after it, and `close` as the end opens after
+ * the stamp, with its final.
  */
-function dominoEndCues(domino: RoomDomino | RoomDomino365 | null): RoomCue[] {
+function dominoEndCues(
+    domino: RoomDomino | RoomDomino365 | null,
+    phoned: Heard365 | null,
+): RoomCue[] {
     if (domino === null || domino.phase !== 'over') {
         return [];
     }
 
-    // A game won by a play — at the target, or by a knockout in «Telefon 365».
+    if (phoned !== null && knockoutOf(phoned.domino) !== null) {
+        return [
+            { sound: 'tile', at: PLAY_LANDS_MS },
+            ...playCues(phoned, PLAY_LANDS_MS, false),
+            { sound: 'close', at: KNOCKOUT_MS.final },
+        ];
+    }
+
+    // A game won by a play at the target.
     if (domino.result.ending !== 'stopped' && domino.last?.kind === 'play') {
         return [
             { sound: 'tile', at: PLAY_LANDS_MS },
@@ -388,6 +416,87 @@ function dominoEndCues(domino: RoomDomino | RoomDomino365 | null): RoomCue[] {
     }
 
     return [now0('close')];
+}
+
+/**
+ * A game of «Telefon 365» as its cues read it (ADR 039 decision 68): its
+ * state, and the state of the same game the page heard exactly one ply
+ * before — what `phone` and `cap` compare with —, or null when the page
+ * did not hear that one.
+ */
+type Heard365 = { domino: RoomDomino365; before: RoomDomino365 | null };
+
+function heard365(state: RoomState, before: RoomState | null): Heard365 | null {
+    const domino = domino365(state);
+
+    if (domino === null) {
+        return null;
+    }
+
+    const then =
+        before !== null && before.game?.id === state.game?.id
+            ? domino365(before)
+            : null;
+
+    return {
+        domino,
+        before: then !== null && then.ply === domino.ply - 1 ? then : null,
+    };
+}
+
+/** Whether a side came to the 300 line since the state a ply before: its `lined` true now, false then. */
+function cameToLine({ domino, before }: Heard365): boolean {
+    return (
+        before !== null &&
+        domino.sides.some(
+            (side) =>
+                side.lined &&
+                before.sides.some(
+                    (was) => was.side === side.side && !was.lined,
+                ),
+        )
+    );
+}
+
+/** Whether the latest play laid the telephone: `phone` set now and null in the state a ply before. */
+function madePhone({ domino, before }: Heard365): boolean {
+    return before !== null && before.phone === null && domino.phone !== null;
+}
+
+/**
+ * The latest play's own cue in «Telefon 365», `CUE_AFTER_TILE_MS` after
+ * its `tile` lands at `lands` — the first that holds of `knockout`, `cap`
+ * (only while `mayCap`: at a hand's end the sheet says it after),
+ * `doubles`, `phone` and `score` —, or none.
+ */
+function playCues(heard: Heard365, lands: number, mayCap: boolean): RoomCue[] {
+    const last = heard.domino.last;
+
+    if (last === null || last.kind !== 'play') {
+        return [];
+    }
+
+    const sound: RoomSoundName | null =
+        knockoutOf(heard.domino) !== null
+            ? 'knockout'
+            : mayCap && cameToLine(heard)
+              ? 'cap'
+              : last.laid.length > 1
+                ? 'doubles'
+                : madePhone(heard)
+                  ? 'phone'
+                  : last.points > 0
+                    ? 'score'
+                    : null;
+
+    return sound === null ? [] : [{ sound, at: lands + CUE_AFTER_TILE_MS }];
+}
+
+/** When a turn's play lands, or null for a turn without one. */
+function playLands(turn: TurnSteps | TurnSteps365): number | null {
+    const play = turn.steps.find((step) => step.kind === 'play');
+
+    return play === undefined || play.kind !== 'play' ? null : play.lands;
 }
 
 /** A live domino game of either kind, with its turn's one timeline. */
@@ -423,7 +532,10 @@ function hearDomino(
     { domino, steps }: DominoTurn,
     now: number | null,
     quiet: Heard,
+    phoned: Heard365 | null,
 ): Heard {
+    const lands = playLands(steps);
+
     switch (domino.phase) {
         case 'countdown':
             return now === null
@@ -451,24 +563,53 @@ function hearDomino(
                         ? domino.hand.number === 1
                             ? [now0('go')]
                             : []
-                        : stepCues(steps),
+                        : [
+                              ...stepCues(steps),
+                              ...(phoned === null || lands === null
+                                  ? []
+                                  : playCues(phoned, lands, true)),
+                          ],
                 beats:
                     clock && left !== null
                         ? { clock: [{ sound: 'clock', at: left, ends: true }] }
                         : {},
             };
         }
-        case 'sheet':
+        case 'sheet': {
+            const rises = steps.ends + AFTER_STEPS_MS;
+            const sheet =
+                phoned !== null && phoned.domino.phase === 'sheet'
+                    ? phoned.domino.sheet
+                    : null;
+            // «Telefon 365»: a tied hand's pips go to the pot; the 300 line kept points, or a side came to it.
+            const capped =
+                phoned !== null &&
+                sheet !== null &&
+                (sheet.lines.some((line) => line.line === 'capped') ||
+                    cameToLine(phoned));
+
             return {
                 ...quiet,
                 cues: [
                     ...stepCues(steps),
+                    ...(phoned === null || lands === null
+                        ? []
+                        : playCues(phoned, lands, false)),
                     {
-                        sound: 'hand',
-                        at: steps.ends + AFTER_STEPS_MS,
+                        sound: sheet?.ending === 'tied' ? 'pot' : 'hand',
+                        at: rises,
                     },
+                    ...(capped
+                        ? [
+                              {
+                                  sound: 'cap' as const,
+                                  at: rises + CAP_AFTER_SHEET_MS,
+                              },
+                          ]
+                        : []),
                 ],
             };
+        }
         default:
             return quiet;
     }
@@ -517,11 +658,16 @@ function hearMatch(match: RoomMatch, now: number | null, quiet: Heard): Heard {
     };
 }
 
-/** The room's moments, as the screen plays them — or a carrying phone, at its final's pace. */
+/**
+ * The room's moments, as the screen plays them — or a carrying phone, at
+ * its final's pace; `before`, the state the page heard before this one,
+ * for what «Telefon 365» reads against it.
+ */
 function hearScreen(
     state: RoomState | null,
     now: number | null,
     pace: RoomSpeaker = 'screen',
+    before: RoomState | null = null,
 ): Heard {
     const moment = momentKey(roomMoment(state), 'phase');
     const quiet: Heard = {
@@ -543,12 +689,14 @@ function hearScreen(
         return { ...quiet, players };
     }
 
+    const phoned = heard365(state, before);
+
     if (state.game.phase === 'over') {
         return {
             ...quiet,
             cues: [
                 ...endCues(state.match),
-                ...dominoEndCues(eitherDomino(state)),
+                ...dominoEndCues(eitherDomino(state), phoned),
                 ...finalCues(state, pace),
             ],
             players,
@@ -561,7 +709,7 @@ function hearScreen(
         const turn = dominoTurn(state);
 
         if (turn !== null) {
-            return hearDomino(turn, now, quiet);
+            return hearDomino(turn, now, quiet, phoned);
         }
 
         return state.match === null
@@ -734,8 +882,12 @@ export function carriesRoom(state: RoomState | null): boolean {
 }
 
 /** A carrying phone hears as the screen does, at its own final's pace, and as itself. */
-function hearBoth(state: RoomState | null, now: number | null): Heard {
-    const room = hearScreen(state, now, 'phone');
+function hearBoth(
+    state: RoomState | null,
+    now: number | null,
+    before: RoomState | null,
+): Heard {
+    const room = hearScreen(state, now, 'phone', before);
     const own = hearPhone(state, now, true);
 
     return {
@@ -747,14 +899,18 @@ function hearBoth(state: RoomState | null, now: number | null): Heard {
     };
 }
 
-/** What `ear` means for `speaker`. */
-function hear(ear: RoomEar, speaker: RoomSpeaker): Heard {
+/** What `ear` means for `speaker` — after `before`, the state heard before it, when the page heard one. */
+function hear(
+    ear: RoomEar,
+    speaker: RoomSpeaker,
+    before: RoomState | null = null,
+): Heard {
     if (speaker === 'screen') {
-        return hearScreen(ear.state, ear.now);
+        return hearScreen(ear.state, ear.now, 'screen', before);
     }
 
     return carriesRoom(ear.state)
-        ? hearBoth(ear.state, ear.now)
+        ? hearBoth(ear.state, ear.now, before)
         : hearPhone(ear.state, ear.now, false);
 }
 
@@ -870,7 +1026,7 @@ export function roomCues(
         options.tauntsHidden ?? false,
     );
     const before = hear(previous, speaker);
-    const heard = hear(current, speaker);
+    const heard = hear(current, speaker, previous.state);
 
     if (heard.moment !== before.moment) {
         const late =

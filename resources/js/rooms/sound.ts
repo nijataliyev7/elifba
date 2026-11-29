@@ -74,6 +74,12 @@ export const ROOM_SOUNDS = {
         'draw',
         'knock',
         'hand',
+        'score',
+        'phone',
+        'doubles',
+        'pot',
+        'cap',
+        'knockout',
     ],
     phone: ['tap', 'undo', 'sent', 'right', 'wrong', 'offer', 'turn'],
 } as const;

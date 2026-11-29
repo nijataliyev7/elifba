@@ -47,8 +47,9 @@ import { domino101, domino365, eitherDomino } from './variant';
  * `barred` alone, the lock and the choice of doubles; a play of several
  * doubles one step; the points' label and the knockout's stamp; the strip,
  * its change and its moment; the sheet in the state's numbers; the line's
- * parts; and the cues — every moment as «101»'s —, the final after a
- * knockout's stamp. Nothing here sums, scores or judges.
+ * parts; and the cues — «101»'s, and the owner's six at their moments
+ * (ADR 039 decision 68; each of them in `sound-cues.test.ts`) —, the final
+ * after a knockout's stamp. Nothing here sums, scores or judges.
  */
 
 const fixtures = import.meta.glob<unknown>(
@@ -670,7 +671,7 @@ describe('the line under the table of «Telefon 365»', () => {
     });
 });
 
-describe('the cues of «Telefon 365»: every moment as «101»’s (ADR 039 decision 55)', () => {
+describe('the cues of «Telefon 365»: «101»’s, and the owner’s six at their moments (ADR 039 decisions 55 and 68)', () => {
     /** The same state at another ply — or in play — as the page heard it before. */
     function before(source: State, ply: number, phase?: 'play'): State {
         const d = domino365(source);
@@ -716,11 +717,12 @@ describe('the cues of «Telefon 365»: every moment as «101»’s (ADR 039 deci
     const sounds = (played: RoomCue[]) =>
         played.map((cue) => [cue.sound, cue.at]);
 
-    it('plays one `tile` for a play of several doubles, `draw` and `knock` at their steps, `hand` as the sheet rises', () => {
+    it('plays one `tile` for a play of several doubles, and `doubles` after it; `draw` and `knock` at their steps; `pot` as a tied hand’s sheet rises', () => {
         const doubles = state('doubles');
 
         expect(sounds(cues(before(doubles, 1), doubles, 'screen'))).toEqual([
             ['tile', 510],
+            ['doubles', 710],
         ]);
         expect(
             sounds(cues(before(state('barred'), 1), state('barred'), 'screen')),
@@ -742,7 +744,7 @@ describe('the cues of «Telefon 365»: every moment as «101»’s (ADR 039 deci
             ['tile', 510],
             ['knock', 510],
             ['knock', 1410],
-            ['hand', 2610],
+            ['pot', 2610],
         ]);
         expect(
             sounds(
@@ -751,15 +753,16 @@ describe('the cues of «Telefon 365»: every moment as «101»’s (ADR 039 deci
         ).toEqual([['tile', 510]]);
     });
 
-    it('closes the game after its last play, its final after a knockout’s stamp, and nothing new', () => {
+    it('closes a knockout with `knockout` after its tile and `close` with its final after the stamp, and plays nothing of a round or a match', () => {
         const knockout = state('knockout');
         // A game's end is heard after a live state of the game.
         const live = state('play');
         const played = cues(live, knockout, 'screen');
 
-        expect(sounds(played).slice(0, 2)).toEqual([
+        expect(sounds(played).slice(0, 3)).toEqual([
             ['tile', 510],
-            ['close', 810],
+            ['knockout', 710],
+            ['close', KNOCKOUT_MS.final],
         ]);
 
         // The same end without the knockout: the final's cues 3030 ms sooner.
@@ -771,7 +774,9 @@ describe('the cues of «Telefon 365»: every moment as «101»’s (ADR 039 deci
             },
         } as State;
         const final = (list: RoomCue[]) =>
-            list.filter((cue) => cue.sound !== 'tile' && cue.sound !== 'close');
+            list.filter(
+                (cue) => !['tile', 'knockout', 'close'].includes(cue.sound),
+            );
         const later = final(played).map((cue) => cue.at);
         const sooner = final(cues(live, target, 'screen')).map((cue) => cue.at);
 
@@ -788,18 +793,7 @@ describe('the cues of «Telefon 365»: every moment as «101»’s (ADR 039 deci
             ['close', 0],
         ]);
 
-        const never = new Set([
-            'score',
-            'phone',
-            'doubles',
-            'pot',
-            'cap',
-            'knockout',
-            'double',
-            'move',
-            'capture',
-            'crown',
-        ]);
+        const never = new Set(['double', 'move', 'capture', 'crown']);
 
         for (const name of GAMES) {
             for (const speaker of ['screen', 'phone'] as const) {

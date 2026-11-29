@@ -2,14 +2,17 @@ import { describe, expect, it } from 'vite-plus/test';
 import { RoomState } from '@/rooms/contract';
 import type { RoomState as State } from '@/rooms/contract';
 import type { RoomSpeaker } from '@/rooms/sound';
-import { finalRows, finalTimeline } from './final';
+import { KNOCKOUT_MS } from './domino/points';
+import { finalDelay, finalRows, finalTimeline } from './final';
 import { REVEAL_MS } from './motion';
 import {
     CALL_AFTER_CHEER_MS,
     CALL_GAP_MS,
     callsReady,
+    CAP_AFTER_SHEET_MS,
     carriesRoom,
     CLOCK_MS,
+    CUE_AFTER_TILE_MS,
     FANFARE_MS,
     holdsSeat,
     LEAD_MS,
@@ -2114,6 +2117,435 @@ describe('roomCues in a domino game (ADR 038 decisions 53 and 90)', () => {
                     )) {
                         expect(never).not.toContain(cue.sound);
                     }
+                }
+            }
+        }
+    });
+});
+
+describe('roomCues in a game of «Telefon 365»: the owner’s six (ADR 039 decisions 67–70)', () => {
+    const SIX = ['score', 'phone', 'doubles', 'pot', 'cap', 'knockout'];
+    const CUE = 510 + CUE_AFTER_TILE_MS;
+
+    const t = (name: string) => state(`domino365.${name}`);
+
+    type Domino365 = Extract<NonNullable<State['domino']>, { phone: unknown }>;
+
+    function domino(source: State): Domino365 {
+        const found = source.domino;
+
+        if (found === null || !('phone' in found)) {
+            throw new Error('a game of «Telefon 365» is needed');
+        }
+
+        return found;
+    }
+
+    /** The state with its game's `domino` changed: what a page heard at another ply. */
+    function with365(source: State, patch: Partial<Domino365>): State {
+        return { ...source, domino: { ...domino(source), ...patch } } as State;
+    }
+
+    /** The state the page heard `back` plies before this one — in play, the telephone not yet laid, nobody at the line — unless `keep` says what it held then. */
+    function earlier(
+        source: State,
+        keep: { phone?: boolean; lined?: boolean } = {},
+        back = 1,
+    ): State {
+        const now = domino(source);
+        const live = {
+            ...source,
+            game: { ...source.game, phase: 'live' },
+        } as State;
+
+        return with365(live, {
+            ply: now.ply - back,
+            phase: 'play',
+            turn: 0,
+            since_ms: now.starts_ms,
+            flag_ms: now.starts_ms + 30_000,
+            sheet: null,
+            result: null,
+            phone: keep.phone === true ? now.phone : null,
+            sides: now.sides.map((side) => ({
+                ...side,
+                lined: keep.lined === true ? side.lined : false,
+            })),
+        } as Partial<Domino365>);
+    }
+
+    /** The latest play changed: `laid` cut to `tiles` tiles, `points` written. */
+    function played(source: State, tiles: number, points: number): State {
+        const last = domino(source).last;
+
+        if (last === null || last.kind !== 'play') {
+            throw new Error('a play is needed');
+        }
+
+        return with365(source, {
+            last: { ...last, laid: last.laid.slice(0, tiles), points },
+        } as Partial<Domino365>);
+    }
+
+    function cues(
+        previous: State | null,
+        current: State,
+        speaker: RoomSpeaker,
+        screen = true,
+    ): RoomCue[] {
+        const room = (one: State) => withScreen(one, screen);
+
+        return roomCues(
+            previous === null
+                ? null
+                : { state: room(previous), now: previous.server_ms },
+            { state: room(current), now: current.server_ms },
+            speaker,
+        );
+    }
+
+    const sounds = (list: RoomCue[]) => list.map((cue) => [cue.sound, cue.at]);
+    const six = (list: RoomCue[]) =>
+        sounds(list.filter((cue) => SIX.includes(cue.sound)));
+
+    it('plays `score` 200 ms after the tile of a play that scored, and nothing more for one that did not', () => {
+        const one = played(t('doubles'), 1, 10);
+
+        expect(sounds(cues(earlier(one), one, 'screen'))).toEqual([
+            ['tile', 510],
+            ['score', CUE],
+        ]);
+        // The hand's first tile, which scored nothing: its tile alone.
+        expect(sounds(cues(t('countdown'), t('play'), 'screen'))).toEqual([
+            ['tile', 510],
+        ]);
+        expect(
+            sounds(
+                cues(
+                    earlier(t('watch'), { phone: true }),
+                    t('watch'),
+                    'screen',
+                ),
+            ),
+        ).toEqual([['tile', 510]]);
+    });
+
+    it('plays `doubles` for several doubles laid in one play — one tile, one cue', () => {
+        const doubles = t('doubles');
+
+        expect(sounds(cues(earlier(doubles), doubles, 'screen'))).toEqual([
+            ['tile', 510],
+            ['doubles', CUE],
+        ]);
+    });
+
+    it('plays `phone` for the play that laid the telephone, read against the state a ply before', () => {
+        const screen = t('screen');
+
+        expect(sounds(cues(earlier(screen), screen, 'screen'))).toEqual([
+            ['tile', 510],
+            ['phone', CUE],
+        ]);
+        // The telephone already lay a ply before: this play laid none.
+        expect(
+            sounds(cues(earlier(screen, { phone: true }), screen, 'screen')),
+        ).toEqual([['tile', 510]]);
+    });
+
+    it('plays `cap` for a play that took a side to the 300 line, after its draw', () => {
+        const barred = t('barred');
+
+        expect(sounds(cues(earlier(barred), barred, 'screen'))).toEqual([
+            ['tile', 510],
+            ['draw', 510],
+            ['cap', CUE],
+        ]);
+        // The side stood at the line already.
+        expect(
+            sounds(
+                cues(
+                    earlier(barred, { lined: true, phone: true }),
+                    barred,
+                    'screen',
+                ),
+            ),
+        ).toEqual([
+            ['tile', 510],
+            ['draw', 510],
+        ]);
+    });
+
+    it('plays one cue a play, by the page’s precedence: knockout, cap, doubles, phone, score', () => {
+        const doubles = t('doubles');
+        const lined = with365(doubles, {
+            sides: domino(doubles).sides.map((side, index) => ({
+                ...side,
+                lined: index === 0,
+            })),
+            phone: 4,
+        });
+
+        // A play of doubles that laid the telephone and took a side to the line, and scored: `cap`.
+        expect(six(cues(earlier(lined), lined, 'screen'))).toEqual([
+            ['cap', CUE],
+        ]);
+        // Without the line: `doubles` before `phone`.
+        expect(
+            six(cues(earlier(lined, { lined: true }), lined, 'screen')),
+        ).toEqual([['doubles', CUE]]);
+        // One tile that laid the telephone and scored: `phone` before `score`.
+        const one = played(lined, 1, 10);
+
+        expect(six(cues(earlier(one, { lined: true }), one, 'screen'))).toEqual(
+            [['phone', CUE]],
+        );
+        // A knockout of doubles: `knockout`, and nothing else of the six.
+        expect(
+            six(cues(earlier(t('knockout')), t('knockout'), 'screen')),
+        ).toEqual([['knockout', CUE]]);
+    });
+
+    it('reads `phone` and `cap` only against the state exactly one ply before, of the same game', () => {
+        const barred = t('barred');
+        const screen = t('screen');
+
+        // A page that missed a ply: neither, the rest from the state alone.
+        expect(six(cues(earlier(barred, {}, 2), barred, 'screen'))).toEqual([]);
+        expect(six(cues(earlier(screen, {}, 2), screen, 'screen'))).toEqual([]);
+        const doubles = with365(t('doubles'), {
+            sides: domino(t('doubles')).sides.map((side) => ({
+                ...side,
+                lined: true,
+            })),
+        });
+
+        expect(six(cues(earlier(doubles, {}, 3), doubles, 'screen'))).toEqual([
+            ['doubles', CUE],
+        ]);
+        // Another game's state, a ply before by its count: nothing read against it.
+        const other = earlier(barred);
+        const another = {
+            ...other,
+            game: { ...other.game, id: '01kaqrx0000000000000000000' },
+        } as State;
+
+        expect(six(cues(another, barred, 'screen'))).toEqual([]);
+    });
+
+    it('plays `pot` in place of `hand` as a tied hand’s sheet rises', () => {
+        const tied = t('sheet.tied');
+
+        expect(
+            sounds(
+                cues(
+                    earlier(tied, { lined: true, phone: true }),
+                    tied,
+                    'screen',
+                ),
+            ),
+        ).toEqual([
+            ['tile', 510],
+            ['knock', 510],
+            ['knock', 1410],
+            ['pot', 2610],
+        ]);
+        // A hand someone finished: `hand`, as in «101».
+        const finished = t('sheet.finished');
+
+        expect(
+            sounds(
+                cues(earlier(finished, { phone: true }), finished, 'screen'),
+            ),
+        ).toEqual([
+            ['tile', 510],
+            ['hand', 810],
+        ]);
+    });
+
+    it('plays `cap` 500 ms after a sheet whose 300 line kept points, or that took a side to it — once', () => {
+        const capped = t('sheet.capped');
+        const rises = 810;
+
+        expect(
+            sounds(cues(earlier(capped, { phone: true }), capped, 'screen')),
+        ).toEqual([
+            ['tile', 510],
+            ['hand', rises],
+            ['cap', rises + CAP_AFTER_SHEET_MS],
+        ]);
+        // The line kept points: heard from the sheet alone, by a page that missed a ply too.
+        expect(
+            six(cues(earlier(capped, { phone: true }, 4), capped, 'screen')),
+        ).toEqual([['cap', rises + CAP_AFTER_SHEET_MS]]);
+        // A side the hand took to the line without a `capped` line: once, at the sheet, not at the play.
+        const reached = with365(t('sheet.finished'), {
+            sides: domino(t('sheet.finished')).sides.map((side, index) => ({
+                ...side,
+                lined: index === 0,
+            })),
+            last: {
+                ...domino(t('sheet.finished')).last!,
+                points: 15,
+            } as Domino365['last'],
+        });
+
+        expect(
+            six(cues(earlier(reached, { phone: true }), reached, 'screen')),
+        ).toEqual([
+            ['score', CUE],
+            ['cap', rises + CAP_AFTER_SHEET_MS],
+        ]);
+    });
+
+    it('ends a knockout with its tile, `knockout` 20 ms after the stamp, and `close` as the end opens with its final', () => {
+        const knockout = t('knockout');
+        const heard = cues(earlier(knockout), knockout, 'screen');
+
+        expect(sounds(heard).slice(0, 3)).toEqual([
+            ['tile', 510],
+            ['knockout', KNOCKOUT_MS.stamp + 20],
+            ['close', KNOCKOUT_MS.final],
+        ]);
+        expect(finalDelay(knockout)).toBe(KNOCKOUT_MS.final);
+        expect(
+            heard
+                .filter(
+                    (cue) => !['tile', 'knockout', 'close'].includes(cue.sound),
+                )
+                .every((cue) => cue.at >= KNOCKOUT_MS.final),
+        ).toBe(true);
+        // A page that missed the plies before still hears the knockout: it is the state's own.
+        expect(six(cues(t('play'), knockout, 'screen'))).toEqual([
+            ['knockout', CUE],
+        ]);
+    });
+
+    it('ends a game at 365 with its last tile and `close`, and a stopped game with `close`: no slot’s cue', () => {
+        for (const name of ['over', 'double']) {
+            const over = t(name);
+
+            expect(
+                sounds(
+                    cues(earlier(over, { phone: true }), over, 'screen'),
+                ).slice(0, 2),
+                name,
+            ).toEqual([
+                ['tile', 510],
+                ['close', 810],
+            ]);
+            expect(six(cues(earlier(over), over, 'screen')), name).toEqual([]);
+        }
+
+        expect(sounds(cues(t('play'), t('stopped'), 'screen'))).toEqual([
+            ['close', 0],
+        ]);
+    });
+
+    it('is the room’s: a phone plays the six only while it carries the room, and a seat’s phone with a screen hears its turn alone', () => {
+        const barred = t('barred');
+        const before = earlier(barred);
+
+        // The seat to move, with a screen: its turn after the draw, nothing of the six.
+        expect(sounds(cues(before, barred, 'phone'))).toEqual([
+            ['turn', 1060],
+            ['buzz', 1060],
+        ]);
+        // Without a screen it carries the room.
+        expect(sounds(cues(before, barred, 'phone', false))).toEqual([
+            ['tile', 510],
+            ['draw', 510],
+            ['cap', CUE],
+            ['turn', 1060],
+            ['buzz', 1060],
+        ]);
+        // A watcher's phone with a screen: nothing; without one, the room's.
+        const watch = with365(t('watch'), { last: domino(t('doubles')).last });
+
+        expect(cues(earlier(watch), watch, 'phone')).toEqual([]);
+        expect(six(cues(earlier(watch), watch, 'phone', false))).toEqual([
+            ['doubles', CUE],
+        ]);
+        // A seat's phone at a sheet or a knockout, with a screen: nothing of the six.
+        for (const [previous, current] of [
+            [earlier(t('sheet.capped'), { phone: true }), t('sheet.capped')],
+            [
+                earlier(t('sheet.tied'), { lined: true, phone: true }),
+                t('sheet.tied'),
+            ],
+            [earlier(t('knockout')), t('knockout')],
+            [earlier(t('doubles')), t('doubles')],
+        ] as const) {
+            expect(six(cues(previous, current, 'phone'))).toEqual([]);
+            expect(six(cues(previous, current, 'phone', false)).length).toBe(1);
+        }
+    });
+
+    it('sounds once per moment the page saw begin: never for the same state again, a reload or a state heard late', () => {
+        const doubles = t('doubles');
+
+        expect(cues(doubles, doubles, 'screen')).toEqual([]);
+        expect(cues(null, doubles, 'screen')).toEqual([]);
+        expect(cues(null, t('sheet.capped'), 'screen')).toEqual([]);
+        expect(cues(null, t('knockout'), 'screen')).toEqual([]);
+        expect(cues(null, doubles, 'phone', false)).toEqual([]);
+
+        const since = domino(doubles).since_ms ?? 0;
+        const late = roomCues(
+            { state: withScreen(earlier(doubles)), now: since - 1000 },
+            { state: withScreen(doubles), now: since + STALE_MS + 500 },
+            'screen',
+        );
+
+        expect(late).toEqual([]);
+        // Heard again within the moment, after it was announced: nothing more.
+        const first = { state: withScreen(doubles), now: doubles.server_ms };
+        const again = {
+            state: withScreen(doubles),
+            now: doubles.server_ms + 400,
+        };
+
+        expect(
+            six(
+                roomCues(
+                    {
+                        state: withScreen(earlier(doubles)),
+                        now: doubles.server_ms - 50,
+                    },
+                    first,
+                    'screen',
+                ),
+            ),
+        ).toEqual([['doubles', CUE]]);
+        expect(roomCues(first, again, 'screen')).toEqual([]);
+    });
+
+    it('leaves «101» as it was: a game of `domino_101` never plays the six', () => {
+        const d = (name: string) => state(`domino.${name}`);
+        const back = (source: State, ply: number): State =>
+            ({
+                ...source,
+                domino: { ...source.domino, ply },
+            }) as State;
+        const pairs: [State | null, State][] = [
+            [d('chosen'), d('countdown')],
+            [back(d('play'), (d('play').domino?.ply ?? 1) - 1), d('play')],
+            [back(d('drew'), (d('drew').domino?.ply ?? 1) - 1), d('drew')],
+            [back(d('away'), (d('away').domino?.ply ?? 1) - 1), d('away')],
+            [d('play'), d('sheet.blocked')],
+            [d('play'), d('sheet.tied')],
+            [d('play'), d('sheet.finished')],
+            [d('play'), d('sheet.void')],
+            [d('sheet.blocked'), d('opener')],
+            [d('play'), d('over')],
+            [d('play'), d('stopped')],
+        ];
+
+        for (const [previous, current] of pairs) {
+            for (const speaker of ['screen', 'phone'] as const) {
+                for (const screen of [true, false]) {
+                    expect(
+                        six(cues(previous, current, speaker, screen)),
+                    ).toEqual([]);
                 }
             }
         }

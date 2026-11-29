@@ -96,9 +96,9 @@ The app shows the same list on its `/credits` page.
 - Source: <https://github.com/sgossner/VSCO-2-CE>
 - Changes: Downloaded from commit 440300901dfe9275fd84e0b7763af1f8443ae62e and checked by SHA-256; mixed down to mono, trimmed, faded, some pitched by resampling, layered, given a small synthetic room where noted and levelled to one loudness, then encoded as 96 kb/s MP3 by scripts/room-sounds/make.py, whose README lists each cue's recordings
 
-### Sounds of the adults' room games synthesised by scripts/room-sounds/make.py: the screen's question, ranking, place and join, a board game's capture and crown, and a phone's undo, «answer sent», «wrong», a draw offer and a domino game's turn
+### Sounds of the adults' room games synthesised by scripts/room-sounds/make.py: the screen's question, ranking, place and join, a board game's capture and crown, «Telefon 365»'s score, and a phone's undo, «answer sent», «wrong», a draw offer and a domino game's turn
 
-- Files: `content/assets/rooms/sounds/question.mp3`, `content/assets/rooms/sounds/ranking.mp3`, `content/assets/rooms/sounds/place.mp3`, `content/assets/rooms/sounds/join.mp3`, `content/assets/rooms/sounds/capture.mp3`, `content/assets/rooms/sounds/crown.mp3`, `content/assets/rooms/sounds/undo.mp3`, `content/assets/rooms/sounds/sent.mp3`, `content/assets/rooms/sounds/wrong.mp3`, `content/assets/rooms/sounds/offer.mp3`, `content/assets/rooms/sounds/turn.mp3`
+- Files: `content/assets/rooms/sounds/question.mp3`, `content/assets/rooms/sounds/ranking.mp3`, `content/assets/rooms/sounds/place.mp3`, `content/assets/rooms/sounds/join.mp3`, `content/assets/rooms/sounds/capture.mp3`, `content/assets/rooms/sounds/crown.mp3`, `content/assets/rooms/sounds/undo.mp3`, `content/assets/rooms/sounds/sent.mp3`, `content/assets/rooms/sounds/wrong.mp3`, `content/assets/rooms/sounds/offer.mp3`, `content/assets/rooms/sounds/turn.mp3`, `content/assets/rooms/sounds/score.mp3`
 - Author: Elifba contributors
 - License: [MIT License](https://opensource.org/license/mit) (`MIT`)
 - Source: <https://github.com/nijataliyev7/elifba>
@@ -142,6 +142,46 @@ The app shows the same list on its `/credits` page.
 - License: [CC0 1.0 Universal](https://creativecommons.org/publicdomain/zero/1.0/) (`CC0-1.0`)
 - Source: <https://freesound.org/people/RobertWulfman/sounds/220839/>
 - Changes: Downloaded without a login as Freesound's preview of sound 220839 (220839_3908792-hq.mp3) and checked by SHA-256; 1.2 s cut from 1.77 s, below 70 Hz and above 9 kHz removed, faded in over 50 ms and out over 350 ms, levelled and encoded as 96 kb/s MP3 by scripts/room-sounds/make.py
+
+### «Telefon 365»'s telephone: a domino put on a table, its two touches («Domino pieces 2»)
+
+- Files: `content/assets/rooms/sounds/phone.mp3`
+- Author: Macif
+- License: [CC0 1.0 Universal](https://creativecommons.org/publicdomain/zero/1.0/) (`CC0-1.0`)
+- Source: <https://freesound.org/people/Macif/sounds/329100/>
+- Changes: Downloaded without a login as Freesound's preview of sound 329100 (329100_3035766-hq.mp3) and checked by SHA-256; 420 ms cut from 6.265 s, below 70 Hz and above 9 kHz removed, faded in over 1 ms and out over 120 ms, levelled and encoded as 96 kb/s MP3 by scripts/room-sounds/make.py
+
+### «Telefon 365»'s several doubles: mahjong tiles falling on a corkboard («tiles fall on corkboard»)
+
+- Files: `content/assets/rooms/sounds/doubles.mp3`
+- Author: Detective_Lemons
+- License: [CC0 1.0 Universal](https://creativecommons.org/publicdomain/zero/1.0/) (`CC0-1.0`)
+- Source: <https://freesound.org/people/Detective_Lemons/sounds/785585/>
+- Changes: Downloaded without a login as Freesound's preview of sound 785585 (785585_16768120-hq.mp3) and checked by SHA-256; 500 ms cut from 0.53 s, below 70 Hz and above 9 kHz removed, faded in over 1 ms and out over 180 ms, levelled and encoded as 96 kb/s MP3 by scripts/room-sounds/make.py
+
+### «Telefon 365»'s pot: tiles shuffling past one another («tile shuffle.wav»)
+
+- Files: `content/assets/rooms/sounds/pot.mp3`
+- Author: element4rt
+- License: [CC0 1.0 Universal](https://creativecommons.org/publicdomain/zero/1.0/) (`CC0-1.0`)
+- Source: <https://freesound.org/people/element4rt/sounds/454848/>
+- Changes: Downloaded without a login as Freesound's preview of sound 454848 (454848_9292592-hq.mp3) and checked by SHA-256; 800 ms cut from 0.04 s, below 70 Hz and above 9 kHz removed, faded in over 1 ms and out over 250 ms, levelled and encoded as 96 kb/s MP3 by scripts/room-sounds/make.py
+
+### «Telefon 365»'s 300 line: a line of dominoes falling one against the next («YVONNE Dominoes.wav»)
+
+- Files: `content/assets/rooms/sounds/cap.mp3`
+- Author: gutiyvon
+- License: [CC0 1.0 Universal](https://creativecommons.org/publicdomain/zero/1.0/) (`CC0-1.0`)
+- Source: <https://freesound.org/people/gutiyvon/sounds/465579/>
+- Changes: Downloaded without a login as Freesound's preview of sound 465579 (465579_9677721-hq.mp3) and checked by SHA-256; 600 ms cut from 0.70 s, below 70 Hz and above 9 kHz removed, faded in over 1 ms and out over 200 ms, levelled and encoded as 96 kb/s MP3 by scripts/room-sounds/make.py
+
+### «Telefon 365»'s knockout: a domino slammed on a café table («algerian domino players.wav»)
+
+- Files: `content/assets/rooms/sounds/knockout.mp3`
+- Author: bruno.auzet
+- License: [CC0 1.0 Universal](https://creativecommons.org/publicdomain/zero/1.0/) (`CC0-1.0`)
+- Source: <https://freesound.org/people/bruno.auzet/sounds/524696/>
+- Changes: Downloaded without a login as Freesound's preview of sound 524696 (524696_11519060-hq.mp3) and checked by SHA-256; 600 ms cut from 82.935 s, below 150 Hz and above 9 kHz removed, faded in over 1 ms and out over 250 ms, levelled and encoded as 96 kb/s MP3 by scripts/room-sounds/make.py
 
 ### The adults' word list: everyday Azerbaijani nouns and adjectives for the word games, starting from the theme packs' words, with the spellings that are correct too; written for Elifba, copied from no dictionary or list
 

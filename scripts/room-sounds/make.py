@@ -2,7 +2,8 @@
 """
 The sounds of a room game (docs/architecture.md §12 "Room content", ADR
 025 "Sound", ADR 028; a board game's four, ADR 034 decision 31; a domino
-game's five, ADR 038 decision 90): the screen's — the room's speaker — and
+game's five, ADR 038 decision 90; «Telefon 365»'s six, ADR 039 decision
+67): the screen's — the room's speaker — and
 a phone's quiet cues of its own. Each file is made here from recordings of
 the VS Chamber Orchestra: Community Edition (CC0-1.0, downloaded from a
 pinned commit and checked by SHA-256), from Freesound recordings (CC0-1.0,
@@ -17,7 +18,9 @@ loudness and writes the mono MP3 files a room page plays. Plain Python 3
 The recordings are cached outside the repository (`--cache`, by default
 ~/.cache/elifba/room-sounds) and never committed. scripts/room-sounds/README.md
 says what each cue is made of. No voice, no speech, no music bed and no
-loop: each file is one event, played once for its moment.
+loop: each file is one event, played once for its moment. (`knockout` is
+cut from a real game in a café: the start of a voiced sound lies faintly
+in its fade, and no word — ADR 039 decision 69.)
 """
 
 import argparse
@@ -111,6 +114,16 @@ FREESOUND = {
     "domino-draw": ("705348_15297425-hq.mp3", "1af8a11e4211e2321b201f19e5d04befe191cf774ef387145bb414360d488fcb"),
     # «Shuffling Dominos» by RobertWulfman, https://freesound.org/people/RobertWulfman/sounds/220839/, CC0-1.0
     "shuffle-wulfman": ("220839_3908792-hq.mp3", "854fb251baceffb38a794009fb216a28566f6207d44e6c3fe7ca2627f82d2314"),
+    # «Domino pieces 2» by Macif, https://freesound.org/people/Macif/sounds/329100/, CC0-1.0
+    "domino-pieces-2": ("329100_3035766-hq.mp3", "21547f79eae38ae1ae7f494e0ac4fffaddf61258baca5ea9888040611197afe0"),
+    # «tiles fall on corkboard» by Detective_Lemons, https://freesound.org/people/Detective_Lemons/sounds/785585/, CC0-1.0
+    "mahjong-corkboard": ("785585_16768120-hq.mp3", "2655e1c6d8d6680a88c00c0f4d9641704bbcd1ec3962664b9425e70745a143bb"),
+    # «tile shuffle.wav» by element4rt, https://freesound.org/people/element4rt/sounds/454848/, CC0-1.0
+    "tile-shuffle-element4rt": ("454848_9292592-hq.mp3", "e4bf8223aea1a7374dd0f6024a3199ce42e6004d2857a16402ab7e2c98709c7d"),
+    # «YVONNE Dominoes.wav» by gutiyvon, https://freesound.org/people/gutiyvon/sounds/465579/, CC0-1.0
+    "dominoes-falling-gutiyvon": ("465579_9677721-hq.mp3", "932551a3e0ec555e173c5bf992c54e38e51945cd024ee11abc94e62e5c7d140a"),
+    # «algerian domino players.wav» by bruno.auzet, https://freesound.org/people/bruno.auzet/sounds/524696/, CC0-1.0
+    "algerian-dominoes": ("524696_11519060-hq.mp3", "b5033ba60a6a6bd4df861767dd08002c2e3c416a0353041926568ce29a136aa9"),
 }
 
 FFMPEG = shutil.which("ffmpeg") or "/opt/homebrew/bin/ffmpeg"
@@ -687,6 +700,54 @@ def hand():
     return fade_in(cut("shuffle-wulfman", 1.77, 1.2, fade=0.35), 0.05)
 
 
+# ── the screen: «Telefon 365»'s moments (ADR 039 decisions 24 and 67) ────
+# As the owner chose them by ear on the third round's page (Y10S2,
+# 2026-11-29): each recipe is the page's own text, so each file is the
+# auditioned one byte for byte. Each sounds after a play's `tile`, or in
+# place of `hand` (`pot`), never alone.
+
+
+def score():
+    """A play that scored («xal» f, our synthesis): three short wooden bead taps, each a little higher —
+    900, 1050 and 1230 Hz, 0.09 s apart — as beads are counted."""
+    r = rng("xal-count")
+    out = silence(0.45)
+    for i, f0 in enumerate((900.0, 1050.0, 1230.0)):
+        place(out, 0.09 * i, wood(r, f0, 0.14, 0.03, body=0.15), 1.0)
+    return out
+
+
+def phone():
+    """The play that made the telephone («telefon» c): Macif «Domino pieces 2» (Freesound 329100, CC0-1.0),
+    a domino put on a table, its two touches as they fell (6.28 s and 6.45 s), 6.265 s in, 0.42 s."""
+    return cut("domino-pieces-2", 6.265, 0.42, fade=0.12)
+
+
+def doubles():
+    """Several doubles laid in one play («qoşalar» f): Detective_Lemons «tiles fall on corkboard» (Freesound
+    785585, CC0-1.0), mahjong tiles falling on a corkboard, the first of them, 0.53 s in, 0.50 s."""
+    return cut("mahjong-corkboard", 0.53, 0.5, fade=0.18)
+
+
+def pot():
+    """A tied hand's pips go to the pot («seka» b), in place of `hand`: element4rt «tile shuffle.wav»
+    (Freesound 454848, CC0-1.0), tiles shuffling past one another, 0.04 s in, 0.80 s."""
+    return cut("tile-shuffle-element4rt", 0.04, 0.8, fade=0.25)
+
+
+def cap():
+    """A side at the 300 line («üç yüz» a): gutiyvon «YVONNE Dominoes.wav» (Freesound 465579, CC0-1.0), a
+    line of dominoes falling one against the next, 0.70 s in, 0.60 s."""
+    return cut("dominoes-falling-gutiyvon", 0.7, 0.6, fade=0.2)
+
+
+def knockout():
+    """A knockout («nokaut» e): bruno.auzet «algerian domino players.wav» (Freesound 524696, CC0-1.0), the
+    hardest slam of a real game in a café, 82.935 s in, 0.60 s; below 150 Hz removed. The café is still
+    heard under it, faintly, and a voiced sound begins in its fade; no word is in it (ADR 039 decision 69)."""
+    return cut("algerian-dominoes", 82.935, 0.6, low=150.0, fade=0.25)
+
+
 # ── a phone's quiet cues ─────────────────────────────────────────────────
 
 
@@ -817,6 +878,12 @@ CUES = {
     "draw": draw,
     "knock": knock,
     "hand": hand,
+    "score": score,
+    "phone": phone,
+    "doubles": doubles,
+    "pot": pot,
+    "cap": cap,
+    "knockout": knockout,
     "tap": tap,
     "undo": undo,
     "sent": sent,

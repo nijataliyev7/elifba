@@ -2019,6 +2019,31 @@
         "set": { "sounds.double": "rooms/sounds/tile.mp3" },
         "problem": "rooms/sounds.json: sounds has an unknown key `double`"
     },
+    "rooms sounds: «Telefon 365»'s score without a file": {
+        "file": "rooms/sounds.json",
+        "unset": ["sounds.score"],
+        "problem": "rooms/sounds.json: sounds needs `score`"
+    },
+    "rooms sounds: a pot that is the hand's file": {
+        "file": "rooms/sounds.json",
+        "set": { "sounds.pot": "rooms/sounds/hand.mp3" },
+        "problem": "rooms/sounds.json: sounds.pot \"rooms/sounds/hand.mp3\" is already the file of sounds.hand"
+    },
+    "rooms sounds: a knockout that is not there": {
+        "file": "rooms/sounds.json",
+        "set": { "sounds.knockout": "rooms/sounds/slam.mp3" },
+        "problem": "rooms/sounds.json: sounds.knockout: content/assets/rooms/sounds/slam.mp3 does not exist"
+    },
+    "rooms sounds: a cap in the children's chime": {
+        "file": "rooms/sounds.json",
+        "set": { "sounds.cap": "sounds/chime.mp3" },
+        "problem": "rooms/sounds.json: sounds.cap \"sounds/chime.mp3\" must be under content/assets/rooms/sounds/"
+    },
+    "rooms sounds: a slot's own name for a cue": {
+        "file": "rooms/sounds.json",
+        "set": { "sounds.seka": "rooms/sounds/pot.mp3" },
+        "problem": "rooms/sounds.json: sounds has an unknown key `seka`"
+    },
     "rooms rivalry: no file": {
         "file": "rooms/rivalry.json",
         "delete": ["rooms/rivalry.json"],

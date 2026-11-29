@@ -5,8 +5,8 @@ namespace App\Domain\Content\Enums;
 /**
  * The sounds of a room game (docs/architecture.md §12 "Room content", ADR
  * 025 "Sound", ADR 028; a board game's four, ADR 034 decision 31; a domino
- * game's five, ADR 038 decision 90), one
- * file each in `content/rooms/sounds.json`. The page decides when one
+ * game's five, ADR 038 decision 90; «Telefon 365»'s six, ADR 039 decision
+ * 67), one file each in `content/rooms/sounds.json`. The page decides when one
  * plays (`components/rooms/sound-cues.ts`, which names the same values);
  * nothing audible before the reveal tells right from wrong: `Clock` is the
  * same for everyone and `Sent` one sound for every answer, and `Right` and
@@ -68,6 +68,24 @@ enum RoomSound: string
 
     /** The screen, in a domino game: a hand ended and its sheet rises. */
     case Hand = 'hand';
+
+    /** The screen, in «Telefon 365»: a play that scored, after its `Tile`. */
+    case Score = 'score';
+
+    /** The screen, in «Telefon 365»: the play that made the telephone, after its `Tile`. */
+    case Phone = 'phone';
+
+    /** The screen, in «Telefon 365»: several doubles laid in one play, after its `Tile`. */
+    case Doubles = 'doubles';
+
+    /** The screen, in «Telefon 365»: a tied hand's pips go to the pot, in place of `Hand`. */
+    case Pot = 'pot';
+
+    /** The screen, in «Telefon 365»: a side came to the 300 line, or the line kept a hand's points. */
+    case Cap = 'cap';
+
+    /** The screen, in «Telefon 365»: a knockout, after the play's `Tile`. */
+    case Knockout = 'knockout';
 
     /** A phone: the viewer's own tap, the same for every item. */
     case Tap = 'tap';
