@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vite-plus/test';
+import { describe, expect, expectTypeOf, it } from 'vite-plus/test';
 import { finalDelay, finalRows } from '@/components/rooms/final';
 import {
     rivalPair,
@@ -9,10 +9,15 @@ import {
 } from '@/components/rooms/rivalry';
 import { readyCallAt, roomCues } from '@/components/rooms/sound-cues';
 import type { RoomCue } from '@/components/rooms/sound-cues';
-import { RoomState } from '@/rooms/contract';
+import { RoomAct, RoomState } from '@/rooms/contract';
 import type { RoomDomino365, RoomState as State } from '@/rooms/contract';
 import type { RoomSpeaker } from '@/rooms/sound';
-import { lineParts } from './line';
+import {
+    lineParts,
+    PHONE_BAND_GROWS_PX,
+    PHONE_LINE_PX,
+    phoneLineRows,
+} from './line';
 import type { LineInput } from './line';
 import {
     KNOCKOUT_MS,
@@ -22,6 +27,7 @@ import {
     stripMovesAt,
 } from './points';
 import { sheetView365 } from './sheet';
+import { PHONE_CHIP_PX, PHONE_PX } from './stage';
 import { balanceChanges365, sideKey } from './sides';
 import {
     barredWhy,
@@ -36,7 +42,7 @@ import {
     togetherPath,
     toggleDouble,
 } from './taps';
-import type { Mine365, TickedDouble } from './taps';
+import type { Mine365, PlayPath365, TickedDouble } from './taps';
 import { PLAY_LANDS_MS, STEP_MS, stepCounts365, turnSteps365 } from './turn';
 import { domino101, domino365, eitherDomino } from './variant';
 
@@ -266,6 +272,75 @@ describe('the taps of «Telefon 365» (ADR 039 decisions 51 and 52)', () => {
                 expect(togetherOffered(other), name).toBe(false);
                 expect(togetherPath(other, []), name).toBeNull();
             }
+        }
+    });
+
+    it('posts a path typed by the act’s schema, never by hand, and one the schema takes', () => {
+        type Posted = Extract<RoomAct, { kind: 'play' }>['path'];
+
+        expectTypeOf<PlayPath365>().toEqualTypeOf<Posted>();
+        expectTypeOf(
+            tapTile365(null, null, '6-6').send,
+        ).toEqualTypeOf<Posted | null>();
+        expectTypeOf(
+            tapTarget365(null, null, 'up').send,
+        ).toEqualTypeOf<Posted | null>();
+        expectTypeOf(togetherPath(null, [])).toEqualTypeOf<Posted | null>();
+
+        // @ts-expect-error — a tile, its end and a third item is no play.
+        const odd: PlayPath365 = ['6-5', 'up', '6-5'];
+        // @ts-expect-error — an end is one of four.
+        const middle: PlayPath365 = ['6-5', 'middle'];
+
+        expect([odd, middle]).toHaveLength(2);
+
+        // Every path the taps build from the fixtures' own plays is an act the schema takes.
+        const posted: Posted[] = [];
+
+        for (const name of GAMES) {
+            const mine = domino(name).mine;
+
+            for (const play of mine?.legal ?? []) {
+                const tap = tapTile365(mine, null, play.tile);
+
+                if (tap.send !== null) {
+                    posted.push(tap.send);
+                }
+
+                for (const end of targetsOf365(mine, tap.picked)) {
+                    const send = tapTarget365(mine, tap.picked, end).send;
+
+                    if (send !== null) {
+                        posted.push(send);
+                    }
+                }
+            }
+
+            for (const play of mine?.together ?? []) {
+                const send = togetherPath(
+                    mine,
+                    play.map((pair) => ({ tile: pair.tile, end: pair.end })),
+                );
+
+                if (send !== null) {
+                    posted.push(send);
+                }
+            }
+        }
+
+        expect(posted.length).toBeGreaterThan(4);
+
+        for (const path of posted) {
+            expect(
+                RoomAct.safeParse({
+                    event_id: '01kaqs6m3n4p5q6r7s8t9vwxyz',
+                    game_id: '01kaqs0a1b2c3d4e5f6g7h8j9k',
+                    kind: 'play',
+                    ply: 7,
+                    path,
+                }).success,
+                path.join(' '),
+            ).toBe(true);
         }
     });
 });
@@ -627,6 +702,44 @@ describe('the line under the table of «Telefon 365»', () => {
         expect(keys('countdown')).toEqual([
             ['rooms.domino.starts_in', 'hourglass'],
         ]);
+    });
+
+    it('draws a lifted tile’s reason on a phone in full beside «Ucu seçin…» on one line, the band clear of the viewer’s chip and its ring', () => {
+        const lifted = lineParts(
+            domino('barred'),
+            input('barred', {
+                picking: true,
+                reason: { tile: '6-5', why: 'both' },
+            }),
+        ).slice(-2);
+
+        expect(lifted.map((part) => part.band === true)).toEqual([false, true]);
+
+        // Two parts in the band: the reason up to two lines, never cut short; «Ucu seçin…» one line, as decision 51 writes it.
+        const rows = phoneLineRows(lifted);
+
+        expect(rows.parts).toEqual([2, 1]);
+        expect(rows.grows).toBe(true);
+        // The band stands on the line's bottom and grows upward by what that needs — no further over the felt than
+        // the room under the viewer's chip's ring: the chips' row stands its edge in, the ring reaches out its width.
+        expect(rows.growth).toBe(
+            2 * PHONE_LINE_PX.small + PHONE_LINE_PX.large - PHONE_PX.line,
+        );
+        expect(rows.growth).toBe(PHONE_BAND_GROWS_PX);
+        expect(rows.growth).toBeGreaterThan(0);
+        expect(rows.growth).toBeLessThanOrEqual(
+            PHONE_CHIP_PX.edge - PHONE_CHIP_PX.ring,
+        );
+
+        // One part keeps its two lines inside the row; another seat's turn its one line a part, a name cut.
+        expect(phoneLineRows(lifted.slice(-1))).toEqual({
+            parts: [2],
+            grows: false,
+            growth: 0,
+        });
+        expect(
+            phoneLineRows(lineParts(domino('watch'), input('watch'))),
+        ).toEqual({ parts: [1, 1], grows: false, growth: 0 });
     });
 
     it('opens the first hand with `3-2` by its name, a later one with any tile', () => {

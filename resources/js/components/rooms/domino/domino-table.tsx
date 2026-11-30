@@ -12,23 +12,23 @@ import {
     layoutChain,
     PHONE_CHAIN,
     SCREEN_CHAIN,
-    upright,
 } from '@/components/rooms/domino/chain';
 import { dominoSeatName, sideTone } from '@/components/rooms/domino/names';
+import type { StampLine } from '@/components/rooms/domino/names';
 import {
     othersInTurn,
     partnerOf,
     seatPlaces,
 } from '@/components/rooms/domino/places';
-import type { SeatPlace } from '@/components/rooms/domino/places';
 import {
+    chainBox,
     chipLines,
     flies,
     flightFrames,
     flyReady,
     markBelow,
-    PHONE_CHIP_PX,
     stepKey,
+    targetButton,
 } from '@/components/rooms/domino/stage';
 import { KNOCKOUT_MS } from '@/components/rooms/domino/points';
 import { Stepped, StepMark } from '@/components/rooms/domino/stepped';
@@ -110,19 +110,15 @@ export type DrawnLayout = {
 /**
  * The knockout's stamp on the table («möhür», docs/frontend.md rule 15
  * "Telefon 365", ADR 039 decision 54): its words — «Nokaut» large, «:name
- * · bir gedişdə 35 xal» under it.
+ * · bir gedişdə 35 xal» under it, cut round the name (`knockoutLine()`).
  */
-export type DominoStamp = { title: string; line: string };
+export type DominoStamp = { title: string; line: StampLine };
 
 /** The last seconds of a turn, when the seat's ring turns the wrong colour with `Timer`. */
 const URGENT_S = 5;
 
 /** How long «Bazar :count×» stands on a chip after its step begins. */
 const DRAW_SHOWN_MS = 1600;
-
-/** The band of a phone's table its chips take at the top and at the bottom: 6px, a 36px chip and 4px. */
-const PHONE_CHIP_ROW =
-    PHONE_CHIP_PX.edge + PHONE_CHIP_PX.height + PHONE_CHIP_PX.gap;
 
 /** The size of a box, measured when it is drawn and when the window changes it. */
 function useBoxSize(box: RefObject<HTMLElement | null>): {
@@ -265,50 +261,6 @@ function classicPath(pending: AnyPlayPath | null): PlayPath | null {
 /** A drawn end's words: its target's name («Yuxarı uca · :number») or its place in the table's name («yuxarı :number»). */
 export function endWordsKey(end: DrawnEnd, target: boolean): string {
     return `rooms.domino.${end.arm ? 'arm' : 'end'}_${target ? 'at' : 'side'}.${end.side}`;
-}
-
-/** Where the chain's box stands in the table, in px. */
-function chainBox(
-    width: number,
-    height: number,
-    places: SeatPlace[],
-    big: boolean,
-    chips = true,
-): { left: number; top: number; width: number; height: number } {
-    if (!chips) {
-        const pad = Math.min(width, height) * 0.05;
-
-        return {
-            left: pad,
-            top: pad,
-            width: Math.max(0, width - 2 * pad),
-            height: Math.max(0, height - 2 * pad),
-        };
-    }
-
-    if (!big) {
-        // A phone's chips are two lines (36px) 6px from the table's top and bottom edges.
-        return {
-            left: 4,
-            top: PHONE_CHIP_ROW,
-            width: Math.max(0, width - 8),
-            height: Math.max(0, height - 2 * PHONE_CHIP_ROW),
-        };
-    }
-
-    const chip = Math.max(56, height * 0.13);
-    const sides = places.includes('left') || places.includes('right');
-    // A side seat's chip is at most 15vw wide, 1.4vw from the edge.
-    const side = sides ? Math.min(width * 0.19, 360) : width * 0.03;
-    const top = places.includes('top') ? chip + height * 0.03 : height * 0.04;
-    const bottom = chip + height * 0.03;
-
-    return {
-        left: side,
-        top,
-        width: Math.max(0, width - 2 * side),
-        height: Math.max(0, height - top - bottom),
-    };
 }
 
 /**
@@ -580,36 +532,22 @@ export function DominoTable({
                     {onTarget !== undefined &&
                         layout.targets
                             .filter((target) => targets.includes(target.end))
-                            .map((target) => {
-                                const [hx, hy] = upright(target.angle)
-                                    ? [0.5, 1]
-                                    : [1, 0.5];
-                                const x =
-                                    (target.x - layout.viewBox[0]) *
-                                    layout.unit;
-                                const y =
-                                    (target.y - layout.viewBox[1]) *
-                                    layout.unit;
-                                const w = Math.max(44, hx * 2 * layout.unit);
-                                const h = Math.max(44, hy * 2 * layout.unit);
-
-                                return (
-                                    <button
-                                        key={target.end}
-                                        type="button"
-                                        data-target={target.end}
-                                        aria-label={targetName(target.end)}
-                                        onClick={() => onTarget(target.end)}
-                                        className="absolute z-10 rounded-lg outline-none focus-visible:ring-[3px] focus-visible:ring-white/80"
-                                        style={{
-                                            left: x - w / 2,
-                                            top: y - h / 2,
-                                            width: w,
-                                            height: h,
-                                        }}
-                                    />
-                                );
-                            })}
+                            .map((target) => (
+                                <button
+                                    key={target.end}
+                                    type="button"
+                                    data-target={target.end}
+                                    aria-label={targetName(target.end)}
+                                    onClick={() => onTarget(target.end)}
+                                    className="absolute z-10 rounded-lg outline-none focus-visible:ring-[3px] focus-visible:ring-white/80"
+                                    style={targetButton(
+                                        target,
+                                        layout,
+                                        area,
+                                        size,
+                                    )}
+                                />
+                            ))}
                 </div>
             )}
 
@@ -637,7 +575,10 @@ export function DominoTable({
                     <div className="absolute inset-x-1.5 top-1.5 z-[5] flex justify-center gap-1.5">
                         {othersInTurn(count, own).map(chip)}
                     </div>
-                    <div className="absolute inset-x-1.5 bottom-1.5 z-[5] flex items-end justify-between gap-1.5">
+                    <div
+                        data-chip-row="bottom"
+                        className="absolute inset-x-1.5 bottom-1.5 z-[5] flex items-end justify-between gap-1.5"
+                    >
                         {chip(own ?? 0)}
                         {boneyard && (
                             <Boneyard
@@ -690,7 +631,8 @@ export function DominoTable({
 /**
  * The knockout's moment on the table («möhür», ADR 039 decision 54): at
  * `KNOCKOUT_MS.stamp` the felt dims and a stamp tilted −8° stands in its
- * middle — «Nokaut» large, who played the 35 under it —, scaling in from
+ * middle — «Nokaut» large, who played the 35 under it, a long name cut so
+ * the stamp stays inside the felt —, scaling in from
  * 1.8 as it fades in; under `prefers-reduced-motion` the dim and the stamp
  * stand at once at that moment, neither fading nor turning in. It starts
  * when it is drawn, which is the moment the page saw begin.
@@ -735,10 +677,10 @@ function Stamp({ stamp, big }: { stamp: DominoStamp; big: boolean }) {
                 data-knockout-stamp
                 style={{ transform: 'translate(-50%, -50%) rotate(-8deg)' }}
                 className={cn(
-                    'pointer-events-none absolute top-1/2 left-1/2 z-30 flex flex-col items-center border-domino-ink text-center whitespace-nowrap text-domino-ink',
+                    'pointer-events-none absolute top-1/2 left-1/2 z-30 flex w-max flex-col items-center border-domino-ink text-center whitespace-nowrap text-domino-ink',
                     big
-                        ? 'rounded-[3vh] border-[1vh] px-[6vh] py-[2vh]'
-                        : 'rounded-xl border-4 px-5 py-2',
+                        ? 'max-w-[calc(100%-8vh)] rounded-[3vh] border-[1vh] px-[6vh] py-[2vh]'
+                        : 'max-w-[calc(100%-1.5rem)] rounded-xl border-4 px-5 py-2',
                 )}
             >
                 <b
@@ -751,11 +693,25 @@ function Stamp({ stamp, big }: { stamp: DominoStamp; big: boolean }) {
                 </b>
                 <small
                     className={cn(
-                        'font-semibold',
+                        'flex max-w-full min-w-0 font-semibold',
                         big ? 'mt-[0.6vh] text-[3.4vh]' : 'mt-1 text-[13px]',
                     )}
                 >
-                    {stamp.line}
+                    {stamp.line.before !== '' && (
+                        <span className="shrink-0 whitespace-pre">
+                            {stamp.line.before}
+                        </span>
+                    )}
+                    {stamp.line.name !== '' && (
+                        <span data-knockout-name className="min-w-0 truncate">
+                            {stamp.line.name}
+                        </span>
+                    )}
+                    {stamp.line.after !== '' && (
+                        <span className="shrink-0 whitespace-pre">
+                            {stamp.line.after}
+                        </span>
+                    )}
                 </small>
             </div>
         </>

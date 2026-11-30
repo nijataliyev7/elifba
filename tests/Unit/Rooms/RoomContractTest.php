@@ -614,6 +614,26 @@ it('carries a game of «Telefon 365» in a shape of its own, tied to its mechani
         ->and($roundTrips([...$sheet, 'domino' => [...$sheet['domino'], 'sheet' => [...$sheet['domino']['sheet'], 'lines' => [['side' => 0, 'line' => 'opened', 'points' => 13]]]]]))->toBeFalse()
         ->and(fn () => RoomStateData::fromArray([...$hundred, 'domino' => [...$hundred['domino'], 'last' => [...$hundred['domino']['last'], 'end' => 'up']]]))->toThrow(InvalidArgumentException::class);
 
+    // …and refused as zod refuses them (decision 45): «101» writes no `capped` line and opens no hand by
+    // `three_two` or `blank_double`; «Telefon 365» never by the fewest pips (`fewest`, T3–T5).
+    $hundredSheet = roomFixture('state.domino.sheet.finished');
+    $why = static fn (array $state, string $why): array => [...$state, 'domino' => [...$state['domino'], 'hand' => [...$state['domino']['hand'], 'why' => $why]]];
+    $next = static fn (array $state, string $why): array => [...$state, 'domino' => [...$state['domino'], 'sheet' => [...$state['domino']['sheet'], 'next' => [...$state['domino']['sheet']['next'], 'why' => $why]]]];
+
+    expect($roundTrips($hundredSheet))->toBeTrue()
+        ->and($roundTrips($sheet))->toBeTrue()
+        ->and($roundTrips([...$hundredSheet, 'domino' => [...$hundredSheet['domino'], 'sheet' => [...$hundredSheet['domino']['sheet'], 'lines' => [['side' => 0, 'line' => 'capped', 'points' => 5]]]]]))->toBeFalse()
+        ->and($roundTrips($why($hundredSheet, 'three_two')))->toBeFalse()
+        ->and($roundTrips($why($hundred, 'blank_double')))->toBeFalse()
+        ->and($roundTrips($next($hundredSheet, 'three_two')))->toBeFalse()
+        ->and($roundTrips($why($play, 'fewest')))->toBeFalse()
+        ->and($roundTrips($next($sheet, 'fewest')))->toBeFalse()
+        // Each game's own reasons still come back: «101»'s `fewest`, «Telefon 365»'s `blank_double`.
+        ->and($roundTrips($why($hundred, 'fewest')))->toBeTrue()
+        ->and($roundTrips($next($hundredSheet, 'fewest')))->toBeTrue()
+        ->and($roundTrips($why($play, 'blank_double')))->toBeTrue()
+        ->and($roundTrips($next($sheet, 'three_two')))->toBeTrue();
+
     // What the shape holds to, as the zod schemas do.
     $refused = static function (array $state, array $domino, string $why): void {
         expect(fn () => RoomStateData::fromArray([...$state, 'domino' => [...$state['domino'], ...$domino]]))

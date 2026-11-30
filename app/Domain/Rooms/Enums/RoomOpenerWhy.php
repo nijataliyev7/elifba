@@ -36,6 +36,18 @@ enum RoomOpenerWhy: string
     /** The seat's partner gave it the opening (R9). */
     case Given = 'given';
 
+    /** Whether «101» opens a hand for this reason (R6–R9): never by `3-2` or `0-0`, which are «Telefon 365»'s (ADR 039 decision 45). */
+    public function in101(): bool
+    {
+        return $this !== self::ThreeTwo && $this !== self::BlankDouble;
+    }
+
+    /** Whether «Telefon 365» opens a hand for this reason (T3–T5): never by the fewest pips (ADR 039 decision 45). */
+    public function in365(): bool
+    {
+        return $this !== self::Fewest;
+    }
+
     /** Whether the seat opens by the right of R8 — with any tile it holds. */
     public function byRight(): bool
     {

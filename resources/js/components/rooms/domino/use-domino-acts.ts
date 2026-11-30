@@ -91,11 +91,6 @@ const wait = (ms: number) =>
 /** What a tap did, in either game: «101»'s taps say no reason. */
 type AnyTap = DominoTap | DominoTap365;
 
-/** A path `taps.ts` made from the state's own plays, as the act posts it: the contract's tuple of one to four pairs. */
-function asPath(path: readonly string[]): AnyPlayPath {
-    return path as unknown as AnyPlayPath;
-}
-
 /**
  * A seat's taps and acts on its own phone (docs/frontend.md rule 15
  * "Domino" → "Taps", "Away"; ADR 038 decisions 46, 88 and 26): taps choose
@@ -239,7 +234,7 @@ export function useDominoActs({
         }
 
         if (result.send !== null) {
-            play(asPath(result.send));
+            play(result.send);
         }
     };
 
@@ -339,7 +334,7 @@ export function useDominoActs({
             }
 
             setChoice(null);
-            play(asPath(send));
+            play(send);
         },
         yieldOpening: () => {
             const ply = domino.ply;

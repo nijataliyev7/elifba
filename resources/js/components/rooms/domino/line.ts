@@ -1,3 +1,4 @@
+import { PHONE_PX } from '@/components/rooms/domino/stage';
 import {
     turnSteps,
     viewerSeat,
@@ -53,6 +54,73 @@ export type LineInput = {
     /** «Telefon 365»: how many doubles are ticked while several are chosen; null outside the choice. */
     ticked?: number | null;
 };
+
+/**
+ * A line of words in the band on a phone when it holds two parts, in px:
+ * the part said small (`text-xs`, `leading-[15px]`) — what the seat drew,
+ * why a tile may not go to an end, a turn the server played — and the
+ * band's own words (`text-sm`, `leading-4`).
+ */
+export const PHONE_LINE_PX = { small: 15, large: 16 } as const;
+
+/**
+ * How far the band grows over the felt on a phone when it holds two parts:
+ * the part said small in two lines and the band's own words in one, less
+ * the line's 44px — within the room under the viewer's chip's ring
+ * (`PHONE_CHIP_PX.edge − PHONE_CHIP_PX.ring`), so it covers nothing of a
+ * chip, its ring, a tile or a target.
+ */
+export const PHONE_BAND_GROWS_PX =
+    2 * PHONE_LINE_PX.small + PHONE_LINE_PX.large - PHONE_PX.line;
+
+/** How a phone draws the line's parts: each part's most lines, whether the band grows, and by how many px. */
+export type PhoneLineRows = {
+    parts: (1 | 2)[];
+    grows: boolean;
+    growth: number;
+};
+
+/**
+ * How a phone draws the parts it shows (the last two; docs/frontend.md
+ * rule 15 "Domino" → "The line under the table", "Telefon 365" → "Taps";
+ * ADR 039 decision 51): one part in up to two lines, inside the line's
+ * 44px; two parts in the seat's band — what it drew, why a tile may not go
+ * to an end, a turn the server played, before the band's own words — the
+ * part said small in up to two lines — never cut short beside «Geri» or
+ * with the row to itself; beside a wider button («Qoşaları birlikdə qoy»,
+ * «Tərəfdaşım açsın») it may still be —, the band's own words («Ucu
+ * seçin…», «Sizin növbənizdir») in one, the band growing upward
+ * from the line's bottom by `growth` px over the felt's bottom edge, short
+ * of the viewer's chip and its ring, so the line keeps its 44px and the
+ * table never moves; two parts outside the band (another seat's turn) one
+ * line each, a long name cut.
+ */
+export function phoneLineRows(parts: readonly LinePart[]): PhoneLineRows {
+    if (parts.length < 2) {
+        return { parts: parts.map(() => 2), grows: false, growth: 0 };
+    }
+
+    if (!parts.some((part) => part.band === true)) {
+        return { parts: parts.map(() => 1), grows: false, growth: 0 };
+    }
+
+    const lines = parts.map((part): 1 | 2 => (part.band === true ? 1 : 2));
+    const tall = parts.reduce(
+        (sum, part, index) =>
+            sum +
+            lines[index] *
+                (part.band === true
+                    ? PHONE_LINE_PX.large
+                    : PHONE_LINE_PX.small),
+        0,
+    );
+
+    return {
+        parts: lines,
+        grows: true,
+        growth: Math.max(0, tall - PHONE_PX.line),
+    };
+}
 
 /** Either game's state, as the line reads it: what the two shapes share. */
 type LineDomino = RoomDomino | RoomDomino365;

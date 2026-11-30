@@ -1,4 +1,5 @@
 import type {
+    RoomAct,
     RoomDomino365End,
     RoomDomino365Mine,
     RoomDominoEnd,
@@ -101,8 +102,8 @@ export function targetsOf(
 /** What a page of «Telefon 365» reads of a seat's own part: what it may play, together, and may not. */
 export type Mine365 = Pick<RoomDomino365Mine, 'legal' | 'together' | 'barred'>;
 
-/** A play of «Telefon 365» as it is posted (ADR 039 decision 9): `[tile]`, `[tile, end]`, or two to four doubles `[tile, end, tile, end …]`. */
-export type PlayPath365 = string[];
+/** A play of «Telefon 365» as it is posted (ADR 039 decision 9): `[tile]`, `[tile, end]`, or two to four doubles `[tile, end, tile, end …]` — the act schema's own path, never written by hand. */
+export type PlayPath365 = Extract<RoomAct, { kind: 'play' }>['path'];
 
 /** Why the tiles a seat holds may not go to an end they fit: one reason, or both at two ends. */
 export type BarredWhy = 'five' | 'closing' | 'both';
@@ -285,6 +286,22 @@ export function toggleDouble(
         : [...ticked, { tile: pair.tile, end: pair.end }];
 }
 
+/** A play of several doubles as it is posted: its two to four pairs one after another; null for any other count, which `together` never lists. */
+function pairsPath(pairs: readonly TickedDouble[]): PlayPath365 | null {
+    const [a, b, c, d] = pairs;
+
+    switch (pairs.length) {
+        case 2:
+            return [a.tile, a.end, b.tile, b.end];
+        case 3:
+            return [a.tile, a.end, b.tile, b.end, c.tile, c.end];
+        case 4:
+            return [a.tile, a.end, b.tile, b.end, c.tile, c.end, d.tile, d.end];
+        default:
+            return null;
+    }
+}
+
 /**
  * What «Göndər» posts: the play `together` lists that is exactly the
  * doubles ticked — its pairs one after another, in the state's order —;
@@ -298,7 +315,5 @@ export function togetherPath(
         (one) => one.length === ticked.length && holds(one, ticked),
     );
 
-    return play === undefined
-        ? null
-        : play.flatMap((pair) => [pair.tile, pair.end]);
+    return play === undefined ? null : pairsPath(play);
 }

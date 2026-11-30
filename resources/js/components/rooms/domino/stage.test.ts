@@ -237,6 +237,15 @@ describe('the hand in one list (c2.3, d2.3, d1.8)', () => {
     });
 });
 
+/** The table's own source: the classes its chips are drawn with. */
+const TABLE_SOURCE = Object.values(
+    import.meta.glob<string>('./domino-table.tsx', {
+        query: '?raw',
+        import: 'default',
+        eager: true,
+    }),
+)[0];
+
 describe("a seat's chip (d1.4)", () => {
     it('is two lines on a phone, so three chips across 375px keep their names', () => {
         expect(chipLines(false, false)).toBe(2);
@@ -252,6 +261,22 @@ describe("a seat's chip (d1.4)", () => {
         expect(
             PHONE_CHIP_PX.edge + PHONE_CHIP_PX.height + PHONE_CHIP_PX.gap,
         ).toBe(46);
+    });
+
+    it('is drawn as `PHONE_CHIP_PX` says: the bottom row its edge in, the turn’s ring its width out — the room the line’s band may grow into', () => {
+        // Tailwind's spacing step is 4px: `bottom-1.5` is 6px.
+        expect(TABLE_SOURCE).toContain(
+            `inset-x-1.5 bottom-${PHONE_CHIP_PX.edge / 4} `,
+        );
+        expect(TABLE_SOURCE).toContain(`top-${PHONE_CHIP_PX.edge / 4} z-[5]`);
+        expect(TABLE_SOURCE).toContain(
+            `'ring-[${PHONE_CHIP_PX.ring}px] ring-rival-left'`,
+        );
+        expect(TABLE_SOURCE).toContain(
+            `'ring-[${PHONE_CHIP_PX.ring}px] ring-rival-right'`,
+        );
+        expect(TABLE_SOURCE).not.toMatch(/ring-\[(?!3px\])\d+px\] ring-rival/);
+        expect(PHONE_CHIP_PX.edge - PHONE_CHIP_PX.ring).toBe(3);
     });
 });
 

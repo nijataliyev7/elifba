@@ -11,6 +11,8 @@ import {
     upright,
 } from './chain';
 import type { ChainBox, ChainLayout } from './chain';
+import { PHONE_BAND_GROWS_PX } from './line';
+import { chainBox, PHONE_CHIP_ROW, targetButton } from './stage';
 
 /*
  * The line where it meets the table's edge (docs/frontend.md rule 15
@@ -160,6 +162,140 @@ const fixtures = import.meta.glob<unknown>(
     { eager: true, import: 'default' },
 );
 
+const oracle = import.meta.glob<unknown>(
+    '../../../../../tests/Fixtures/rooms/domino/hands.json',
+    { eager: true, import: 'default' },
+);
+
+type OracleTurn = {
+    legal: [string, string[]][];
+    line: [string, number, number][];
+};
+
+/**
+ * Each lifted tile of «101» — one that fits both ends — and the line it
+ * lifts on: every turn of the oracle's `hands.json`, on the line the turn
+ * before left, and every state fixture's `mine.legal`.
+ */
+const LIFTS: { line: RoomDomino['line']; ends: string[] }[] = [
+    ...Object.values(oracle).flatMap((source) =>
+        (source as { hands: { turns: OracleTurn[] }[] }).hands.flatMap((hand) =>
+            hand.turns.flatMap((turn, index) =>
+                index === 0
+                    ? []
+                    : turn.legal
+                          .filter(([, ends]) => ends.length > 1)
+                          .map(([, ends]) => ({
+                              line: hand.turns[index - 1].line.map(
+                                  ([tile, left, right]) => ({
+                                      tile,
+                                      left,
+                                      right,
+                                  }),
+                              ),
+                              ends,
+                          })),
+            ),
+        ),
+    ),
+    ...Object.values(fixtures).flatMap((source) => {
+        const domino = RoomState.parse(source).domino;
+
+        return domino === null || 'phone' in domino
+            ? []
+            : (domino.mine?.legal ?? [])
+                  .filter((play) => play.ends.length > 1)
+                  .map((play) => ({ line: domino.line, ends: play.ends }));
+    }),
+];
+
+/** The four boxes a phone's table gives the line, as «Telefon 365»'s (`arms.test.ts`). */
+const PHONE_BOXES: Record<string, ChainBox> = {
+    'phone 667, one row': { width: 351, height: 246, ...PHONE_CHAIN },
+    'phone 667, two rows': { width: 351, height: 148, ...PHONE_CHAIN },
+    'installed 647, one row': { width: 351, height: 226, ...PHONE_CHAIN },
+    'installed 647, two rows': { width: 351, height: 128, ...PHONE_CHAIN },
+};
+
+/**
+ * What a lifted tile's two buttons hold on a phone (rule 15 "Domino" →
+ * "Taps": at least 44px square however small the line is drawn; the felt
+ * clips what it holds and where a tap lands, so each wholly inside it, over
+ * its dashed tile), as the faults they do not — a button the felt held
+ * whole standing where it always stood, centred on its tile.
+ */
+function buttonFaults(
+    layout: ChainLayout,
+    ends: string[],
+    box: ChainBox,
+): string[] {
+    const eps = 1e-6;
+    const felt = {
+        width: box.width + 8,
+        height: box.height + 2 * PHONE_CHIP_ROW,
+    };
+    const area = chainBox(felt.width, felt.height, [], false);
+    const faults: string[] = [];
+
+    for (const target of layout.targets.filter((one) =>
+        ends.includes(one.end),
+    )) {
+        const button = targetButton(target, layout, area, felt);
+        const [l, t] = [area.left + button.left, area.top + button.top];
+        const [r, b] = [l + button.width, t + button.height];
+        const x = area.left + (target.x - layout.viewBox[0]) * layout.unit;
+        const y = area.top + (target.y - layout.viewBox[1]) * layout.unit;
+        const [tl, tt, tr, tb] = rect(target).map((value, index) =>
+            index % 2 === 0
+                ? area.left + (value - layout.viewBox[0]) * layout.unit
+                : area.top + (value - layout.viewBox[1]) * layout.unit,
+        );
+        const held =
+            x - button.width / 2 >= -eps &&
+            y - button.height / 2 >= -eps &&
+            x + button.width / 2 <= felt.width + eps &&
+            y + button.height / 2 <= felt.height + eps;
+
+        if (
+            l < -eps ||
+            t < -eps ||
+            r > felt.width + eps ||
+            b > felt.height + eps
+        ) {
+            faults.push(
+                `${target.end}: [${l}, ${t}, ${r}, ${b}] past the felt ${felt.width} × ${felt.height}`,
+            );
+        }
+
+        if (button.width < 44 - eps || button.height < 44 - eps) {
+            faults.push(`${target.end}: under 44px`);
+        }
+
+        if (l > tl + eps || t > tt + eps || r < tr - eps || b < tb - eps) {
+            faults.push(`${target.end}: not over its dashed tile`);
+        }
+
+        // The line's band, grown over the felt's bottom edge for two parts (what the seat drew, «Ucu seçin…»), never reaches a target.
+        if (b > felt.height - PHONE_BAND_GROWS_PX + eps) {
+            faults.push(
+                `${target.end}: under the band's ${PHONE_BAND_GROWS_PX}px over the felt`,
+            );
+        }
+
+        if (
+            held &&
+            Math.max(
+                Math.abs(x - button.width / 2 - l),
+                Math.abs(y - button.height / 2 - t),
+            ) > eps
+        ) {
+            faults.push(`${target.end}: moved though the felt held it`);
+        }
+    }
+
+    return faults;
+}
+
 describe('the line of a domino game, laid as a snake', () => {
     it('lays one tile at the largest unit, its targets either side', () => {
         for (const box of [PHONE, SCREEN]) {
@@ -270,6 +406,19 @@ describe('the line of a domino game, laid as a snake', () => {
         holds(empty, [], SCREEN);
         expect(empty.tiles).toEqual([]);
         expect(empty.unit).toBe(SCREEN.unitMax);
+    });
+
+    it('draws a lifted tile’s two targets as buttons inside the felt on a phone, 44px each way, over their dashed tiles', () => {
+        expect(LIFTS.length).toBeGreaterThan(100);
+
+        for (const [name, box] of Object.entries(PHONE_BOXES)) {
+            LIFTS.forEach((lift, index) => {
+                expect(
+                    buttonFaults(layoutChain(lift.line, box), lift.ends, box),
+                    `${name} · lift ${index}`,
+                ).toEqual([]);
+            });
+        }
     });
 
     it('lays every line of the fixtures on a phone and on the screen', () => {

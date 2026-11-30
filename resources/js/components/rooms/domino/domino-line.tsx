@@ -13,7 +13,11 @@ import {
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { computerOf } from '@/components/rooms/computer';
-import { lineParts, turnBeginsAt } from '@/components/rooms/domino/line';
+import {
+    lineParts,
+    phoneLineRows,
+    turnBeginsAt,
+} from '@/components/rooms/domino/line';
 import type { LineIcon, LinePart } from '@/components/rooms/domino/line';
 import { dominoSeatName } from '@/components/rooms/domino/names';
 import type { BarredWhy } from '@/components/rooms/domino/taps';
@@ -40,8 +44,16 @@ const ICONS: Record<LineIcon, LucideIcon> = {
  * The line under the table (docs/frontend.md rule 15 "Domino" → "The line
  * under the table", "Whose turn it is"): words with an icon, as right and
  * wrong are (`lineParts()`). On a phone one 44px row — at most two parts,
- * each on a line of its own — beside «Geri» while a tile is lifted and
- * «Tərəfdaşım açsın» while the seat may give the opening. For the seat to
+ * each on a line of its own (`phoneLineRows()`) — beside «Geri» while a
+ * tile is lifted and «Tərəfdaşım açsın» while the seat may give the
+ * opening; in a band of two parts the part said small — what the seat
+ * drew, why a tile may not go to an end — takes up to two lines, never cut
+ * short beside «Geri» or with the row to itself (beside «Qoşaları birlikdə
+ * qoy» or «Tərəfdaşım açsın» it may be), the band's own words («Ucu
+ * seçin…») one, and the band
+ * grows upward from the row's bottom by at most `PHONE_BAND_GROWS_PX`,
+ * short of the viewer's chip and its ring, so the row keeps its 44px and
+ * the table never moves. For the seat to
  * move the row is the band, filled in the left side's deep colour, which
  * pops in once — after the turn's steps — when the page saw the turn
  * begin, and stands still otherwise and under reduced motion. On the
@@ -121,6 +133,8 @@ export function DominoLine({
     });
     const shown = big ? parts : parts.slice(-2);
     const icon = big ? 'size-[3vh] shrink-0' : 'size-4 shrink-0';
+    // A phone's rows: how many lines a part takes, and whether the band grows over the felt for two parts.
+    const grows = !big && phoneLineRows(shown).grows;
     const band = shown.some((part) => part.band === true);
     const delay = !arrived
         ? 0
@@ -131,14 +145,22 @@ export function DominoLine({
     // The seat's turn begins when the steps before it end (ADR 038 decision 89): the band waits for them.
     const waits = band && motion && delay > 0;
     const before = shown.filter((part) => part.band !== true);
-    const render = (list: LinePart[], inBand: boolean) =>
-        list.map((part) => {
+    const render = (list: LinePart[], inBand: boolean) => {
+        const rows = phoneLineRows(list);
+
+        return list.map((part, index) => {
             const Icon = ICONS[part.icon];
+            const grown = !big && rows.grows;
+            // In a band that grows the part said small takes two lines, its icon at the start of the first so the
+            // second takes the band's whole width; the band's own words take one (`phoneLineRows()`).
+            const small = grown && rows.parts[index] === 2;
+            const own = grown && rows.parts[index] === 1;
 
             return (
                 <span
                     key={part.id}
                     data-part={part.key}
+                    data-band-own={own ? '' : undefined}
                     className={cn(
                         'flex min-w-0 items-center gap-1.5',
                         !inBand && 'text-muted-foreground',
@@ -148,19 +170,31 @@ export function DominoLine({
                             'text-xs font-normal opacity-90',
                     )}
                 >
-                    <Icon aria-hidden className={icon} />
+                    {!small && <Icon aria-hidden className={icon} />}
                     <span
                         className={cn(
                             'min-w-0',
                             !big &&
-                                (list.length > 1 ? 'truncate' : 'line-clamp-2'),
+                                (rows.parts[index] === 1
+                                    ? 'truncate'
+                                    : 'line-clamp-2'),
+                            small && 'leading-[15px]',
+                            // One 16px line, its clip 2px taller each way so no descender or accent is cut.
+                            own && '-my-0.5 py-0.5 leading-4',
                         )}
                     >
+                        {small && (
+                            <Icon
+                                aria-hidden
+                                className="mr-1.5 inline-block size-3.5 align-top"
+                            />
+                        )}
                         {t(part.key, part.params)}
                     </span>
                 </span>
             );
         });
+    };
 
     return (
         <div
@@ -168,10 +202,11 @@ export function DominoLine({
             aria-live="polite"
             data-line
             className={cn(
-                'flex items-center',
+                'flex',
                 big
-                    ? 'flex-wrap gap-x-[2vh] gap-y-[0.6vh] text-[max(1rem,2.6vh)]'
-                    : 'min-h-11 gap-2 text-sm',
+                    ? 'flex-wrap items-center gap-x-[2vh] gap-y-[0.6vh] text-[max(1rem,2.6vh)]'
+                    : // One 44px row on a phone; a band taller than it stands on the row's bottom and grows upward.
+                      'h-11 items-end gap-2 text-sm',
             )}
         >
             {band ? (
@@ -179,7 +214,12 @@ export function DominoLine({
                 <div
                     key={`band:${domino.ply}`}
                     data-turn-band=""
-                    className="relative grid min-w-0 flex-1"
+                    data-band-grows={grows ? '' : undefined}
+                    className={cn(
+                        'relative grid min-w-0 flex-1',
+                        // Over the felt's chips, under a target's button (z-10), the sheet and the labels.
+                        !big && 'z-[6]',
+                    )}
                 >
                     {waits && before.length > 0 && (
                         // Until the turn's steps end, what came before it; then the band.
@@ -235,7 +275,7 @@ export function DominoLine({
                         'flex min-w-0 flex-1',
                         big
                             ? 'flex-wrap gap-x-[2vh]'
-                            : 'flex-col justify-center',
+                            : 'flex-col justify-center self-stretch',
                     )}
                 >
                     {render(shown, false)}

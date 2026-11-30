@@ -1,3 +1,4 @@
+import { upright } from '@/components/rooms/domino/chain';
 import type { SeatPlace } from '@/components/rooms/domino/places';
 import { handRows } from '@/components/rooms/domino/places';
 import { PLAY_MS } from '@/components/rooms/domino/turn';
@@ -138,8 +139,105 @@ export function chipLines(big: boolean, upright: boolean): 1 | 2 {
     return !big || upright ? 2 : 1;
 }
 
-/** A phone's chips: 36px tall, 6px from the table's edge and 4px from the line's box (46px in all). */
-export const PHONE_CHIP_PX = { height: 36, edge: 6, gap: 4 } as const;
+/**
+ * A phone's chips: 36px tall, 6px from the table's edge (`top-1.5`,
+ * `bottom-1.5`) and 4px from the line's box (46px in all); the turn's ring
+ * reaches 3px out of the seat to move's chip (`ring-[3px]`). The table
+ * draws them so (`stage.test.ts` reads its classes).
+ */
+export const PHONE_CHIP_PX = { height: 36, edge: 6, gap: 4, ring: 3 } as const;
+
+/** The band of a phone's table its chips take at the top and at the bottom: 6px, a 36px chip and 4px. */
+export const PHONE_CHIP_ROW =
+    PHONE_CHIP_PX.edge + PHONE_CHIP_PX.height + PHONE_CHIP_PX.gap;
+
+/** A box in px: where it stands in its parent and its size. */
+export type PxBox = {
+    left: number;
+    top: number;
+    width: number;
+    height: number;
+};
+
+/** Where the line's box stands in the table (the felt) of `width` × `height` px, in px. */
+export function chainBox(
+    width: number,
+    height: number,
+    places: SeatPlace[],
+    big: boolean,
+    chips = true,
+): PxBox {
+    if (!chips) {
+        const pad = Math.min(width, height) * 0.05;
+
+        return {
+            left: pad,
+            top: pad,
+            width: Math.max(0, width - 2 * pad),
+            height: Math.max(0, height - 2 * pad),
+        };
+    }
+
+    if (!big) {
+        // A phone's chips are two lines (36px) 6px from the table's top and bottom edges.
+        return {
+            left: 4,
+            top: PHONE_CHIP_ROW,
+            width: Math.max(0, width - 8),
+            height: Math.max(0, height - 2 * PHONE_CHIP_ROW),
+        };
+    }
+
+    const chip = Math.max(56, height * 0.13);
+    const sides = places.includes('left') || places.includes('right');
+    // A side seat's chip is at most 15vw wide, 1.4vw from the edge.
+    const side = sides ? Math.min(width * 0.19, 360) : width * 0.03;
+    const top = places.includes('top') ? chip + height * 0.03 : height * 0.04;
+    const bottom = chip + height * 0.03;
+
+    return {
+        left: side,
+        top,
+        width: Math.max(0, width - 2 * side),
+        height: Math.max(0, height - top - bottom),
+    };
+}
+
+/** The smallest a target's button is, each way (docs/frontend.md rule 15 "Domino" → "Taps"). */
+export const TARGET_BUTTON_PX = 44;
+
+/**
+ * A lifted tile's target as its button, in px in the line's box
+ * (docs/frontend.md rule 15 "Domino" → "Taps", "Telefon 365" → "Taps"; ADR
+ * 038 decision 46, ADR 039 decision 49), of either game's layout: at least
+ * 44 × 44 and the target tile's size, centred on the dashed tile — and,
+ * where that would reach past the felt, which clips what it holds and where
+ * a tap lands, pushed back inside it along that axis, so the whole button
+ * is tapped and still covers its dashed tile (which lies inside the box).
+ * It moves no tile and no target: `layoutArms()` and `layoutChain()` decide
+ * those.
+ */
+export function targetButton(
+    target: { x: number; y: number; angle: number },
+    layout: { unit: number; viewBox: [number, number, number, number] },
+    area: PxBox,
+    felt: { width: number; height: number },
+): PxBox {
+    const [hx, hy] = upright(target.angle) ? [0.5, 1] : [1, 0.5];
+    const width = Math.max(TARGET_BUTTON_PX, hx * 2 * layout.unit);
+    const height = Math.max(TARGET_BUTTON_PX, hy * 2 * layout.unit);
+    const x = (target.x - layout.viewBox[0]) * layout.unit;
+    const y = (target.y - layout.viewBox[1]) * layout.unit;
+    const inside = (at: number, size: number, from: number, to: number) =>
+        Math.max(from, Math.min(at, Math.max(from, to - size)));
+
+    return {
+        left: inside(x - width / 2, width, -area.left, felt.width - area.left),
+        top: inside(y - height / 2, height, -area.top, felt.height - area.top),
+        width,
+        height,
+    };
+}
 
 /**
  * Whether a step's mark («Bazar :count×», «PAS») stands under its seat's

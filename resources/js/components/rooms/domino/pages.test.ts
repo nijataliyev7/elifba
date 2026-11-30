@@ -3,7 +3,7 @@ import { nextShown } from '@/components/rooms/use-arrival';
 import { RoomState } from '@/rooms/contract';
 import type { RoomDomino, RoomPlayer } from '@/rooms/contract';
 import { withPending } from './domino-table';
-import { lineParts, turnBeginsAt } from './line';
+import { lineParts, phoneLineRows, turnBeginsAt } from './line';
 import { dominoSeatName, dominoSideName, sideTone } from './names';
 import {
     firstName,
@@ -13,6 +13,7 @@ import {
     seatPlaces,
 } from './places';
 import { sheetView, toTarget } from './sheet';
+import { PHONE_CHIP_PX } from './stage';
 import { seatGroups, withTable, withTableSeat } from './table-choice';
 import {
     endsOf,
@@ -317,6 +318,24 @@ describe('the line under the table', () => {
             ['rooms.domino.drew_own', { count: 4 }],
             ['rooms.domino.your_turn', {}],
         ]);
+
+        // On a phone what it drew takes up to two lines in the band, in full, beside «Ucu seçin…» on one, as «Telefon 365»'s reason does.
+        const lifted = lineParts(domino101(drew) ?? never(), {
+            ...input(drew.me.player_id),
+            picking: true,
+        });
+
+        expect(lifted.map((part) => part.key)).toEqual([
+            'rooms.domino.drew_own',
+            'rooms.domino.pick_end',
+        ]);
+        expect(phoneLineRows(lifted)).toMatchObject({
+            parts: [2, 1],
+            grows: true,
+        });
+        expect(phoneLineRows(lifted).growth).toBeLessThanOrEqual(
+            PHONE_CHIP_PX.edge - PHONE_CHIP_PX.ring,
+        );
 
         const watch = state('watch');
 

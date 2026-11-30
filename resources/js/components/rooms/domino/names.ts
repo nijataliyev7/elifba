@@ -36,6 +36,48 @@ export function dominoSeatName(
     return short && id !== null ? firstName(name) : name;
 }
 
+/** The knockout stamp's line cut round the seat's name, which the stamp truncates: `name` empty when none stands in it. */
+export type StampLine = { before: string; name: string; after: string };
+
+/**
+ * The knockout stamp's line (docs/frontend.md rule 15 "Telefon 365" → "The
+ * knockout", ADR 039 decision 54): «Siz · bir gedişdə 35 xal» on the phone
+ * of the seat that played the 35, else «:name · bir gedişdə 35 xal» — the
+ * seat's first name on a phone, as its chip and the points' label name it,
+ * its full name on the screen (`big`) — cut round the name, so that a long
+ * one is cut and the rest of the line never is.
+ */
+export function knockoutLine(
+    t: Translate,
+    players: readonly Pick<RoomPlayer, 'id' | 'name'>[],
+    domino: Pick<RoomDomino, 'seats'>,
+    level: RoomComputerLevel | null,
+    seat: number,
+    own: boolean,
+    big: boolean,
+): StampLine {
+    if (own) {
+        return {
+            before: t('rooms.domino.knockout.line_own'),
+            name: '',
+            after: '',
+        };
+    }
+
+    const mark = '\u0000';
+    const said = t('rooms.domino.knockout.line', { name: mark });
+    const at = said.indexOf(mark);
+    const name = dominoSeatName(t, players, domino, level, seat, !big);
+
+    return at < 0
+        ? { before: said, name: '', after: '' }
+        : {
+              before: said.slice(0, at),
+              name,
+              after: said.slice(at + mark.length),
+          };
+}
+
 /**
  * A strip row's name by its key (`sideKey()`): a seat's, or a pair's two
  * first names — and, on a phone at `pairs` (`viewer` sitting), «Onlar» for

@@ -25,6 +25,12 @@ use InvalidArgumentException;
  */
 final readonly class RoomDominoSheetData
 {
+    /** The lines a hand of «101» writes (R20–R26) — never «Telefon 365»'s `capped` (ADR 039 decision 45). */
+    private const array LINES = [
+        RoomLedgerLine::Gained, RoomLedgerLine::Opened, RoomLedgerLine::Waited, RoomLedgerLine::Released, RoomLedgerLine::BurntRival,
+        RoomLedgerLine::BurntThird, RoomLedgerLine::BankAdded, RoomLedgerLine::BankTaken, RoomLedgerLine::BankBurnt,
+    ];
+
     /**
      * @param  list<RoomDominoLeftArray>  $left
      * @param  list<RoomDominoCountArray>  $counts
@@ -50,6 +56,8 @@ final readonly class RoomDominoSheetData
             array_filter($named, static fn (string $tile): bool => DominoTile::tryOf($tile) === null) !== [] => 'A tile is named as one of the 28.',
             $won !== ($winner !== null) => 'A finished or blocked hand has its winner, a tied or void hand none.',
             ($next === null) !== ($until_ms === null) => 'The next hand is named exactly while one follows.',
+            array_filter($lines, static fn (array $line): bool => ! in_array($line['line'], self::LINES, true)) !== [] => 'A hand of «101» writes its own lines of the account.',
+            $next !== null && ! $next['why']->in101() => 'A hand of «101» opens for its own reasons.',
             $ending === RoomHandEnding::Void && ($gain !== 0 || $lines !== []) => 'A void hand counts nothing.',
             default => null,
         };

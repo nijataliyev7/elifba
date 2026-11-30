@@ -121,6 +121,36 @@ export function knockoutOf(
         : { seat: last.seat, side: seat.side, points: last.points };
 }
 
+/** How near the viewport's edge a points label may stand, in px. */
+export const LABEL_MARGIN_PX = 8;
+
+/**
+ * Where a play's points label stands (its centre, in px from the frame's
+ * left, as `translate(-50%, …)` centres it): over its tile's `centre` (in
+ * the viewport's px), moved in only as far as keeps the whole label 8px
+ * inside the viewport, so a tile at the felt's edge never cuts its words or
+ * widens the page; a label wider than the viewport stands in its middle.
+ */
+export function labelLeft({
+    centre,
+    width,
+    frameLeft,
+    viewport,
+    margin = LABEL_MARGIN_PX,
+}: {
+    centre: number;
+    width: number;
+    frameLeft: number;
+    viewport: number;
+    margin?: number;
+}): number {
+    const from = margin + width / 2;
+    const to = viewport - margin - width / 2;
+    const x = from > to ? viewport / 2 : Math.min(Math.max(centre, from), to);
+
+    return x - frameLeft;
+}
+
 /**
  * A play's points label as the page's words say it — «:name +:points
  * yerdən», `rooms.domino.points` or `points_own` translated with the

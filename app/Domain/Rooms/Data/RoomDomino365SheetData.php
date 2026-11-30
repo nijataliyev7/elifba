@@ -62,6 +62,7 @@ final readonly class RoomDomino365SheetData
             $won !== ($winner !== null) => 'A finished or blocked hand has its winner, a tied or void hand none.',
             ($next === null) !== ($until_ms === null) => 'The next hand is named exactly while one follows.',
             array_filter($lines, static fn (array $line): bool => ! in_array($line['line'], self::LINES, true)) !== [] => 'A hand of «Telefon 365» writes its bonus, the pot and what the 300 line kept.',
+            $next !== null && ! $next['why']->in365() => 'A hand of «Telefon 365» opens for its own reasons, never by the fewest pips.',
             $ending === RoomHandEnding::Void && ($gain !== 0 || $pips !== 0 || $lines !== []) => 'A void hand counts nothing.',
             ! $won && $gain !== 0 => 'Only a won hand has a bonus.',
             $won && ($gain % 5 !== 0 || $gain < $pips || $gain - $pips >= 5) => 'The bonus is the pips rounded up to five.',

@@ -14,6 +14,9 @@ import {
     targetGap,
 } from './arms';
 import type { ArmsBox, ArmsLayout, ArmsLine } from './arms';
+import { PHONE_BAND_GROWS_PX } from './line';
+import { chainBox, PHONE_CHIP_ROW, targetButton } from './stage';
+import type { PxBox } from './stage';
 import { domino365 } from './variant';
 
 /*
@@ -142,6 +145,132 @@ const LIFTS: { line: ArmsLine; ends: string[] }[] = [
 ];
 
 type Rect = [number, number, number, number];
+
+/** The four boxes a phone's table gives the line (rule 15 "A game on a seat's phone"). */
+const PHONE_BOXES = [
+    'phone 667, one row',
+    'phone 667, two rows',
+    'installed 647, one row',
+    'installed 647, two rows',
+] as const;
+
+/** A phone's felt round the line's box: 4px either side, a chips' row above and below (`chainBox()`). */
+function feltOf(box: ArmsBox): { width: number; height: number } {
+    return { width: box.width + 8, height: box.height + 2 * PHONE_CHIP_ROW };
+}
+
+/**
+ * What a lifted tile's buttons hold on a phone (rule 15 "Taps": at least
+ * 44px, each over its dashed tile; the felt clips what it holds and where a
+ * tap lands, so each wholly inside it), as the faults they do not; and the
+ * pairs of the lift's buttons that meet — `before`, centred on their tiles
+ * as the table drew them before they were kept inside, and `after`, which
+ * must meet no pair `before` did not.
+ */
+function buttonFaults(
+    layout: { unit: number; viewBox: [number, number, number, number] },
+    shown: { end: string; x: number; y: number; angle: number }[],
+    area: PxBox,
+    felt: { width: number; height: number },
+): { faults: string[]; before: string[] } {
+    const eps = 1e-6;
+    const faults: string[] = [];
+    const centred = (target: (typeof shown)[number]): Rect => {
+        const button = targetButton(target, layout, area, {
+            width: Number.POSITIVE_INFINITY,
+            height: Number.POSITIVE_INFINITY,
+        });
+        const x = (target.x - layout.viewBox[0]) * layout.unit;
+        const y = (target.y - layout.viewBox[1]) * layout.unit;
+
+        return [
+            x - button.width / 2,
+            y - button.height / 2,
+            x + button.width / 2,
+            y + button.height / 2,
+        ];
+    };
+    const drawn: Rect[] = shown.map((target) => {
+        const button = targetButton(target, layout, area, felt);
+        const [l, t, r, b] = [
+            area.left + button.left,
+            area.top + button.top,
+            area.left + button.left + button.width,
+            area.top + button.top + button.height,
+        ];
+        const [tl, tt, tr, tb] = rect(target).map((value, index) =>
+            index % 2 === 0
+                ? area.left + (value - layout.viewBox[0]) * layout.unit
+                : area.top + (value - layout.viewBox[1]) * layout.unit,
+        );
+
+        if (
+            l < -eps ||
+            t < -eps ||
+            r > felt.width + eps ||
+            b > felt.height + eps
+        ) {
+            faults.push(
+                `${target.end}: [${l}, ${t}, ${r}, ${b}] past the felt ${felt.width} × ${felt.height}`,
+            );
+        }
+
+        if (button.width < 44 - eps || button.height < 44 - eps) {
+            faults.push(
+                `${target.end}: ${button.width} × ${button.height} under 44px`,
+            );
+        }
+
+        if (l > tl + eps || t > tt + eps || r < tr - eps || b < tb - eps) {
+            faults.push(`${target.end}: not over its dashed tile`);
+        }
+
+        // The line's band, grown over the felt's bottom edge for two parts, never reaches a target.
+        if (b > felt.height - PHONE_BAND_GROWS_PX + eps) {
+            faults.push(
+                `${target.end}: under the band's ${PHONE_BAND_GROWS_PX}px over the felt`,
+            );
+        }
+
+        // A button the felt held whole stands where it always stood: centred on its tile.
+        const [cl, ct, cr, cb] = centred(target).map(
+            (value, index) => value + (index % 2 === 0 ? area.left : area.top),
+        );
+
+        if (
+            cl >= -eps &&
+            ct >= -eps &&
+            cr <= felt.width + eps &&
+            cb <= felt.height + eps &&
+            Math.max(Math.abs(cl - l), Math.abs(ct - t)) > eps
+        ) {
+            faults.push(`${target.end}: moved though the felt held it`);
+        }
+
+        return [l, t, r, b];
+    });
+    const pairs = (rects: Rect[]) =>
+        rects.flatMap((a, i) =>
+            rects
+                .slice(i + 1)
+                .map((b, j) => [a, b, i, i + 1 + j] as const)
+                .filter(([one, other]) => overlap(one, other))
+                .map(
+                    ([, , one, other]) =>
+                        `${shown[one].end}/${shown[other].end}`,
+                ),
+        );
+    const before = pairs(shown.map(centred));
+    const after = pairs(drawn);
+
+    faults.push(
+        ...after
+            .filter((pair) => !before.includes(pair))
+            .map((pair) => `${pair}: buttons meet only once kept inside`),
+    );
+
+    return { faults, before };
+}
 
 function rect(item: { x: number; y: number; angle: number }): Rect {
     const [hx, hy] = armsUpright(item.angle) ? [0.5, 1] : [1, 0.5];
@@ -404,6 +533,44 @@ describe('the line of «Telefon 365», laid as «dik»', () => {
                     );
                 }
             }
+        },
+        SWEEP_MS,
+    );
+
+    it(
+        'draws every lifted tile’s target as a button inside the felt on a phone, 44px each way, over its dashed tile, meeting no other it did not meet before',
+        () => {
+            const known: string[] = [];
+
+            for (const name of PHONE_BOXES) {
+                const box = BOXES[name];
+                const felt = feltOf(box);
+                const area = chainBox(felt.width, felt.height, [], false);
+
+                expect([area.width, area.height]).toEqual([
+                    box.width,
+                    box.height,
+                ]);
+
+                LIFTS.forEach((lift, index) => {
+                    const layout = layoutArms(lift.line, box);
+                    const shown = layout.targets.filter((target) =>
+                        lift.ends.includes(target.end),
+                    );
+                    const found = buttonFaults(layout, shown, area, felt);
+
+                    expect(found.faults, `${name} · lift ${index}`).toEqual([]);
+                    known.push(
+                        ...found.before.map(
+                            (pair) => `${name} · lift ${index}: ${pair}`,
+                        ),
+                    );
+                });
+            }
+
+            // Two 60px buttons of one lift may meet where their centres stand 44px apart (decision 49
+            // spaces centres, not buttons): a known few, never made more by keeping them inside.
+            expect(known.length).toBeLessThanOrEqual(8);
         },
         SWEEP_MS,
     );

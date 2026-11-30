@@ -523,9 +523,11 @@ it('words the domino pages in exactly the keys docs/frontend.md rule 15 "Domino"
  * the case: a coin, a stake (two words for it), a rating, a rank, a grade, a
  * streak, experience, an evaluation, a currency, an entry fee, a profile and
  * a level — «səviyyə», which the computer's level alone may say
- * (`rooms.computer.level.*`, ADR 036).
+ * (`rooms.computer.level.*`, ADR 036) — and the studied app's «Dominant»
+ * for the double win, which is «İkiqat qələbə» (ADR 039 decision 3, rule 15
+ * "Telefon 365"); one stem, so English says it in no case either.
  */
-const ROOM_NEVER_SAID = ['sikkə', 'mərc', 'stavka', 'reytinq', 'rütbə', 'dərəcə', 'seriya', 'təcrübə', 'qiymətləndirmə', 'valyuta', 'giriş haqqı', 'profil', 'səviyyə'];
+const ROOM_NEVER_SAID = ['sikkə', 'mərc', 'stavka', 'reytinq', 'rütbə', 'dərəcə', 'seriya', 'təcrübə', 'qiymətləndirmə', 'valyuta', 'giriş haqqı', 'profil', 'səviyyə', 'dominant'];
 
 /**
  * The same words in English, each a whole word: a coin, a currency, a stake,
@@ -588,6 +590,8 @@ it('finds a word of ADR 038 decision 61 however it is cased, and nothing in a ti
         'Səviyyə 4', 'Giriş haqqı', 'Valyuta', 'Profiliniz', 'Stavka',
         'Stake: 24', 'Coins · 7', 'Rating +25', 'Rank: master', 'Streak: 3', 'Level 4', 'Level :count', 'LEVELS', 'You levelled up',
         'Entry fee', '+50 XP', 'Your profile', 'Place your bet', 'Currency', 'A wager', 'Experience',
+        // The double win is «İkiqat qələbə», never the studied app's word for it (ADR 039 decision 3, rule 15 "Telefon 365").
+        'Dominant!', 'DOMİNANT', 'A dominant win',
     ] as $text) {
         expect(neverSaidInRoomText('rooms.domino.sheet.title', $text))->not->toBe([], $text);
     }
@@ -612,6 +616,9 @@ it('says no coin, stake, rating, rank, streak, level or profile on a domino page
         expect(neverSaidOnDominoPages($translations))->toBe([], "{$locale}: ADR 038 decision 61")
             // The check holds: one such word in a copy of the strings is found.
             ->and(neverSaidOnDominoPages([...$translations, 'rooms.rivalry.bank' => $locale === 'az' ? 'Mərc: :count' : 'Stake: :count']))
-            ->toBe(['rooms.rivalry.bank' => [$locale === 'az' ? 'mərc' : 'stake']], $locale);
+            ->toBe(['rooms.rivalry.bank' => [$locale === 'az' ? 'mərc' : 'stake']], $locale)
+            // …and so is «Dominant» on «Telefon 365»'s end, in either language (ADR 039 decision 3).
+            ->and(neverSaidOnDominoPages([...$translations, 'rooms.domino.double' => 'Dominant']))
+            ->toBe(['rooms.domino.double' => ['dominant']], $locale);
     }
 });

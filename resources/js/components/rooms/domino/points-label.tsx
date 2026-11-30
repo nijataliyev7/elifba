@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
 import type { RefObject } from 'react';
-import { POINTS_MS } from '@/components/rooms/domino/points';
+import { labelLeft, POINTS_MS } from '@/components/rooms/domino/points';
 import { reducedMotion } from '@/components/rooms/motion-dom';
 import { cn } from '@/lib/utils';
 
@@ -9,6 +9,9 @@ const RISE_MS = 260;
 
 /** How long before it shows the label first looks for its tile. */
 const MEASURE_BEFORE_MS = 60;
+
+/** How large the label is as it lands on its side's balance. */
+const LANDS_SCALE = 0.5;
 
 /** Where the label stands over its tile: centred above it. */
 const OVER = 'translate(-50%, -120%)';
@@ -28,8 +31,11 @@ const OVER = 'translate(-50%, -120%)';
  * the moment, as a hand's end or the line under it changes its box —; it
  * flies to the balance in the strip (`[data-strip-side]`) from where it
  * then stands, and where the strip shows no such side it fades where it
- * stands. Its moments count from when it is drawn — the moment the page
- * saw begin. It takes no tap.
+ * stands. Over a tile at the felt's edge it stands as far in as keeps it
+ * whole, 8px inside the viewport (`labelLeft()`), and once it landed — or,
+ * still, went — it leaves the layout: nothing of it is cut or widens the
+ * page. Its moments count from when it is drawn — the moment the page saw
+ * begin. It takes no tap.
  */
 export function PointsLabel({
     root,
@@ -71,7 +77,12 @@ export function PointsLabel({
                 const frameBox = box.getBoundingClientRect();
                 const rect = over.getBoundingClientRect();
 
-                label.style.left = `${rect.left + rect.width / 2 - frameBox.left}px`;
+                label.style.left = `${labelLeft({
+                    centre: rect.left + rect.width / 2,
+                    width: label.offsetWidth,
+                    frameLeft: frameBox.left,
+                    viewport: document.documentElement.clientWidth,
+                })}px`;
                 label.style.top = `${rect.top - frameBox.top}px`;
                 label.style.visibility = 'visible';
             }
@@ -80,19 +91,25 @@ export function PointsLabel({
                 frame = window.requestAnimationFrame(place);
             }
         };
+        // Landed — or, standing still, gone —, it leaves the layout, so nothing of it widens the page.
+        const done = () => {
+            window.cancelAnimationFrame(frame);
+            label.style.display = 'none';
+        };
         const looks = window.setTimeout(
             place,
             Math.max(0, POINTS_MS.shown - MEASURE_BEFORE_MS),
         );
 
         if (still) {
-            animations.push(
-                label.animate([{ opacity: 1 }, { opacity: 1 }], {
-                    delay: POINTS_MS.shown,
-                    duration: POINTS_MS.still - POINTS_MS.shown,
-                    fill: 'none',
-                }),
-            );
+            const stands = label.animate([{ opacity: 1 }, { opacity: 1 }], {
+                delay: POINTS_MS.shown,
+                duration: POINTS_MS.still - POINTS_MS.shown,
+                fill: 'none',
+            });
+
+            stands.onfinish = done;
+            animations.push(stands);
 
             return () => {
                 window.clearTimeout(looks);
@@ -135,8 +152,16 @@ export function PointsLabel({
             const to = balance?.getBoundingClientRect() ?? null;
             const x = parseFloat(label.style.left) || 0;
             const y = parseFloat(label.style.top) || 0;
+            // It lands on the balance, at half its size, as far in as keeps it whole: every frame of the flight is then inside.
             const dx =
-                to === null ? 0 : to.left + to.width / 2 - frameBox.left - x;
+                to === null
+                    ? 0
+                    : labelLeft({
+                          centre: to.left + to.width / 2,
+                          width: label.offsetWidth * LANDS_SCALE,
+                          frameLeft: frameBox.left,
+                          viewport: document.documentElement.clientWidth,
+                      }) - x;
             const dy =
                 to === null ? 0 : to.top + to.height / 2 - frameBox.top - y;
             const flight = label.animate(
@@ -144,7 +169,7 @@ export function PointsLabel({
                     { opacity: 1, transform: `${OVER} scale(1)` },
                     {
                         opacity: to === null ? 0 : 0.2,
-                        transform: `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px)) scale(0.5)`,
+                        transform: `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px)) scale(${LANDS_SCALE})`,
                     },
                 ],
                 {
@@ -154,6 +179,7 @@ export function PointsLabel({
                 },
             );
 
+            flight.onfinish = done;
             animations.forEach((animation) => animation.cancel());
             animations.push(flight);
         }, POINTS_MS.flies);

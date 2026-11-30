@@ -320,15 +320,34 @@ it('keeps the domains apart', function (): void {
         ->and(File::isDirectory(app_path('Domain/Rooms')))->toBeTrue();
 });
 
+/**
+ * How the server compares a mechanic with a board or a domino game's, or
+ * looks at which driver it got (ADR 034 decision 3, ADR 038 decision 2): the
+ * case beside `==`, `===`, `!=`, `!==`, a match arm's `=>` or `,`, or in a
+ * list `in_array()` reads, by its short name or in full
+ * (`\App\…\RoomMechanic::Domino365`); its value compared quoted
+ * (`->value === 'draughts'`); `instanceof` a driver; a driver's `::class`.
+ */
+const SERVER_KIND_COMPARE = '/[=!]==?\s*(?:\\\\?(?:\w+\\\\)*)?RoomMechanic::(Draughts|Domino101|Domino365)\b|RoomMechanic::(Draughts|Domino101|Domino365)\s*([=!]==?|=>|,\s*(?:\\\\?(?:\w+\\\\)*)?RoomMechanic::\w+\s*=>)|\bin_array\([^;]*RoomMechanic::(Draughts|Domino101|Domino365)\b|->value\s*[=!]==?\s*[\'"](draughts|domino_101|domino_365)[\'"]|instanceof\s+(?:\\\\?(?:\w+\\\\)*)?(RaceDriver|BoardDriver|DominoDriver)\b|\b(RaceDriver|BoardDriver|DominoDriver)::class/';
+
+/**
+ * A domino game's mechanic named on the server however it is asked — its
+ * case, by any operator, in a list or in full, or its value in either quote
+ * (`->value === 'domino_365'`, `RoomMechanic::from('domino_101')`) — and
+ * either game's rules by their class (not after `::`, the case).
+ */
+const SERVER_DOMINO_MECHANIC = '/\bRoomMechanic::Domino(101|365)\b|[\'"]domino_(101|365)[\'"]/';
+
 it('asks for a game\'s kind in one place on the server', function (): void {
     // ADR 034 decision 3: the kind is read by `RoomGameDriver::of()` and by the
     // data classes that hold a shape by kind; nothing else in Rooms asks for it,
     // compares a mechanic with a board or domino game's or looks at which driver
-    // it got (ADR 038 decision 2: three drivers).
+    // it got (ADR 038 decision 2: three drivers) — but the domino driver, which
+    // gives each domino mechanic its rules and its shape (ADR 039 decision 46).
     $readers = [];
     $compares = [];
 
-    foreach (phpFilesUnder(app_path('Domain/Rooms')) as $path) {
+    foreach ([...phpFilesUnder(app_path('Domain/Rooms')), ...phpFilesUnder(app_path('Http/Controllers/Rooms'))] as $path) {
         $file = str_replace(base_path().'/', '', $path);
         $code = (string) file_get_contents($path);
 
@@ -337,8 +356,7 @@ it('asks for a game\'s kind in one place on the server', function (): void {
             $readers[] = $file;
         }
 
-        if (! str_starts_with($file, 'app/Domain/Rooms/Support/Drivers/')
-            && preg_match('/[=!]==\s*RoomMechanic::(Draughts|Domino101|Domino365)|RoomMechanic::(Draughts|Domino101|Domino365)\s*([=!]==|=>)|instanceof\s+(RaceDriver|BoardDriver|DominoDriver)|\b(RaceDriver|BoardDriver|DominoDriver)::class/', $code) === 1) {
+        if ($file !== 'app/Domain/Rooms/Support/Drivers/DominoDriver.php' && preg_match(SERVER_KIND_COMPARE, $code) === 1) {
             $compares[] = $file;
         }
     }
@@ -358,17 +376,32 @@ it('asks which rules a domino game plays by in one place, its driver', function 
     // ADR 038 decision 2, ADR 039 decision 46: `DominoDriver::variantOf()` gives the game's
     // `DominoVariant` and `shapeOf()` its state's shape; nothing else in Rooms but the rules
     // themselves names «101»'s or «Telefon 365»'s, nor either shape's class by the mechanic.
+    // The mechanic itself is named where it is offered (`RoomPlayable`), by the driver, and by
+    // «Telefon 365»'s rules for its computer's seed — however it is asked, nowhere else.
     $names = [];
+    $mechanics = [];
 
-    foreach (phpFilesUnder(app_path('Domain/Rooms')) as $path) {
+    foreach ([...phpFilesUnder(app_path('Domain/Rooms')), ...phpFilesUnder(app_path('Http/Controllers/Rooms'))] as $path) {
         $file = str_replace(base_path().'/', '', $path);
+        $code = (string) file_get_contents($path);
 
-        if (! str_starts_with($file, 'app/Domain/Rooms/Support/Domino/') && preg_match('/(?<!::)\bDomino(101|365)\b/', (string) file_get_contents($path)) === 1) {
+        if (! str_starts_with($file, 'app/Domain/Rooms/Support/Domino/') && preg_match('/(?<!::)\bDomino(101|365)\b/', $code) === 1) {
             $names[] = $file;
+        }
+
+        if (preg_match(SERVER_DOMINO_MECHANIC, $code) === 1) {
+            $mechanics[] = $file;
         }
     }
 
+    sort($mechanics);
+
     expect($names)->toBe(['app/Domain/Rooms/Support/Drivers/DominoDriver.php'])
+        ->and($mechanics)->toBe([
+            'app/Domain/Rooms/Support/Domino/Domino365.php',
+            'app/Domain/Rooms/Support/Drivers/DominoDriver.php',
+            'app/Domain/Rooms/Support/RoomPlayable.php',
+        ])
         ->and((string) file_get_contents(app_path('Domain/Rooms/Data/RoomStateData.php')))->toContain('DominoDriver::shapeOf(')->toContain('DominoDriver::dominoFromArray(');
 });
 
@@ -454,14 +487,89 @@ it('asks for a game\'s kind in one place per concern on the page side', function
     ]);
 });
 
+/**
+ * A domino game's mechanic named on a page however it is asked: the bare
+ * token, quoted or not (`'domino_365'`, `RoomDominoMechanic.enum.domino_365`,
+ * `mechanics['domino_101']`) — but inside a translation key
+ * (`rooms.mechanics.domino_365.name`).
+ */
+const PAGE_DOMINO_MECHANIC = '/(?<!mechanics\.)\bdomino_(101|365)\b/';
+
+/**
+ * The domino mechanics' schema taken apart — its values, its cases, a part
+ * of it — which only the contract does; asking it (`safeParse`) is the
+ * kind's own check (`kindOf()`).
+ */
+const PAGE_DOMINO_ENUM = '/\bRoomDominoMechanic\s*\.\s*(enum|Enum|options|extract|exclude)\b/';
+
+/**
+ * The keys of the state's `domino` that one game's shape has and the
+ * other's has not, at any depth, read from the contract's fixtures — what a
+ * page would narrow the shape by (`'lined' in side`, `'tries' in mine`).
+ *
+ * @return list<string>
+ */
+function dominoShapeOnlyKeys(): array
+{
+    $keys = static function (string $pattern): array {
+        $found = [];
+        $walk = static function (mixed $value) use (&$walk, &$found): void {
+            if (! is_array($value)) {
+                return;
+            }
+
+            foreach ($value as $key => $inner) {
+                if (is_string($key)) {
+                    $found[$key] = true;
+                }
+
+                $walk($inner);
+            }
+        };
+
+        foreach (glob(base_path("tests/Fixtures/rooms/{$pattern}")) ?: [] as $fixture) {
+            $walk(json_decode((string) file_get_contents($fixture), true)['domino'] ?? null);
+        }
+
+        return array_keys($found);
+    };
+    $hundred = $keys('state.domino.*.json');
+    $telefon = $keys('state.domino365.*.json');
+    $only = [...array_diff($telefon, $hundred), ...array_diff($hundred, $telefon)];
+    sort($only);
+
+    return $only;
+}
+
+/**
+ * A page that narrows the state's `domino` itself, by a key only one shape
+ * has (`dominoShapeOnlyKeys()`, read once by a caller that scans many files)
+ * — in an `in` check in any quotes, `Object.hasOwn()`, or the key compared
+ * with `undefined` — in its code, not in a comment.
+ *
+ * @param  list<string>|null  $keys
+ */
+function narrowsDominoShape(string $code, ?array $keys = null): bool
+{
+    $code = (string) preg_replace(['#^\s*(?:/\*|\*|//).*$#m', '#\s//.*$#m'], '', $code);
+    $keys = implode('|', array_map(static fn (string $key): string => preg_quote($key, '/'), $keys ?? dominoShapeOnlyKeys()));
+
+    return preg_match('/([\'"`])('.$keys.')\1\s+in\s+[\w$(!]/', $code) === 1
+        || preg_match('/\bObject\.hasOwn\(\s*[^,()]+,\s*([\'"`])('.$keys.')\1\s*\)/', $code) === 1
+        || preg_match('/\??\.('.$keys.')\s*[!=]==?\s*undefined\b|\bundefined\s*[!=]==?\s*[\w$]+(?:\??\.[\w$]+)*\??\.('.$keys.')\b/', $code) === 1;
+}
+
 it('asks which domino game a state holds in one function of the pages, and names neither domino mechanic elsewhere (ADR 039 decision 46)', function (): void {
     // `dominoOf()` narrows the state's `domino` by `game.mechanic`; `domino101()` and `domino365()`
     // are each game's, `eitherDomino()` what the two shapes share (ADR 039 decision 56). The contract
-    // names the mechanics, and a game's drawing has a case per mechanic; nothing else names either,
-    // or narrows the shape itself.
+    // names the mechanics, and a game's drawing has a case per mechanic; nothing else names either —
+    // quoted, by the schema's case or taken from the schema — or narrows the shape itself, in the
+    // domino parts too.
     $js = resource_path('js');
     $named = [];
+    $enum = [];
     $narrowed = [];
+    $keys = dominoShapeOnlyKeys();
 
     foreach (File::allFiles($js) as $file) {
         $path = str_replace($js.'/', '', $file->getPathname());
@@ -472,11 +580,15 @@ it('asks which domino game a state holds in one function of the pages, and names
 
         $code = (string) file_get_contents($file->getPathname());
 
-        if (preg_match('/[\'"`]domino_(101|365)[\'"`]/', $code) === 1) {
+        if (preg_match(PAGE_DOMINO_MECHANIC, $code) === 1) {
             $named[] = $path;
         }
 
-        if (preg_match('/[\'"`](phone|scored|sum|arms)[\'"`]\s+in\b/', $code) === 1) {
+        if (preg_match(PAGE_DOMINO_ENUM, $code) === 1) {
+            $enum[] = $path;
+        }
+
+        if (narrowsDominoShape($code, $keys)) {
             $narrowed[] = $path;
         }
     }
@@ -484,7 +596,10 @@ it('asks which domino game a state holds in one function of the pages, and names
     sort($named);
 
     expect($named)->toBe(['components/rooms/domino/variant.ts', 'components/rooms/game-drawing.tsx', 'rooms/contract.ts'])
+        ->and($enum)->toBe(['rooms/contract.ts'])
         ->and($narrowed)->toBe(['components/rooms/domino/variant.ts'])
+        // The keys come from both shapes: «Telefon 365»'s own and «101»'s own.
+        ->and(dominoShapeOnlyKeys())->toContain('phone', 'scored', 'sum', 'arms', 'lined', 'together', 'barred', 'laid', 'tries', 'dry')
         ->and((string) file_get_contents("{$js}/components/rooms/domino/variant.ts"))->toContain('export function dominoOf(')->toContain('game.mechanic')
         ->toContain('export function domino101(')->toContain('export function domino365(')->toContain('export function eitherDomino(');
 });
@@ -516,6 +631,61 @@ it('sees a page look at a game\'s kind in every form it may be written, and not 
         "const mechanic = 'anagram';",
     ] as $code) {
         expect(preg_match(PAGE_KIND_PATTERN, $code))->toBe(0, $code);
+    }
+});
+
+it('sees a domino game\'s mechanic or shape asked in every form it may be written, on the server and the pages', function (): void {
+    // On the server: the case compared in a driver that is not the domino one, its value, a list, the full name.
+    foreach ([
+        'return $game->mechanic === RoomMechanic::Domino365;',
+        'return $game->mechanic !== \\App\\Domain\\Content\\Enums\\RoomMechanic::Domino101;',
+        'RoomMechanic::Draughts => new BoardDriver,',
+        'if ($driver instanceof DominoDriver) {}',
+        'return in_array($m, [RoomMechanic::Draughts], true);',
+        "return \$m->value === 'draughts';",
+        'return $m == RoomMechanic::Draughts;',
+        'RoomMechanic::Draughts, RoomMechanic::Domino101 => new BoardDriver,',
+    ] as $code) {
+        expect(preg_match(SERVER_KIND_COMPARE, $code))->toBe(1, $code);
+    }
+
+    foreach ([
+        'return $game->mechanic === RoomMechanic::Domino365;',
+        "return \$game->mechanic->value === 'domino_365';",
+        'return in_array($game->mechanic, [RoomMechanic::Domino365], true);',
+        'return $game->mechanic === \\App\\Domain\\Content\\Enums\\RoomMechanic::Domino101;',
+        'RoomMechanic::from("domino_101")',
+    ] as $code) {
+        expect(preg_match(SERVER_DOMINO_MECHANIC, $code))->toBe(1, $code);
+    }
+
+    expect(preg_match(SERVER_DOMINO_MECHANIC, 'final class Domino365 implements DominoVariant'))->toBe(0)
+        ->and(preg_match(SERVER_KIND_COMPARE, 'RoomMechanic::Spelling => new RaceDriver,'))->toBe(0);
+
+    // On the pages: the mechanic by the schema's case or a key, the schema taken apart, the shape narrowed.
+    foreach ([
+        'const y11 = game.mechanic === RoomDominoMechanic.enum.domino_365;',
+        "if (game.mechanic === 'domino_101') {}",
+        'const drawn = views[`domino_365`];',
+    ] as $code) {
+        expect(preg_match(PAGE_DOMINO_MECHANIC, $code))->toBe(1, $code);
+    }
+
+    foreach (['RoomDominoMechanic.enum.domino_365', 'RoomDominoMechanic.options', 'RoomDominoMechanic.extract([\'domino_101\'])'] as $code) {
+        expect(preg_match(PAGE_DOMINO_ENUM, $code))->toBe(1, $code);
+    }
+
+    foreach (["domino.sides.some((side) => 'lined' in side)", "if ('together' in mine) {}", "const laid = 'laid' in last;", "if (!('tries' in mine)) {}", 'return "phone" in domino;', "Object.hasOwn(domino, 'arms')", 'if (domino.phone !== undefined) {}', 'return mine?.together === undefined;', 'if (undefined !== state.domino.arms) {}', "const x = 'sum' in d; // read the sum"] as $code) {
+        expect(narrowsDominoShape($code))->toBeTrue($code);
+    }
+
+    foreach (["t('rooms.mechanics.domino_365.name')", 't(`rooms.mechanics.${mechanic}.line`)'] as $code) {
+        expect(preg_match(PAGE_DOMINO_MECHANIC, $code))->toBe(0, $code);
+    }
+
+    foreach (["const burnt = 'burnt' in line && line.burnt;", " * An upright tile's face — `near` in the upper half", "if ('reason' in result) {}", 'RoomDominoMechanic.safeParse(mechanic)', "const end = 1; // 'phone' in domino, once", 'if (result.reason !== undefined) {}'] as $code) {
+        expect(narrowsDominoShape($code))->toBeFalse($code)
+            ->and(preg_match(PAGE_DOMINO_ENUM, $code))->toBe(0, $code);
     }
 });
 
@@ -749,6 +919,131 @@ it('keeps the voice library inside the room\'s voice module', function (): void 
     $unread = array_values(array_filter(array_keys($reached), static fn (string $path): bool => is_file("{$js}/{$path}")
         && preg_match('/import\\.meta\\.glob\\s*\\(|\\bimport\\s*\\(\\s*(?:\\/\\*.*?\\*\\/\\s*)*[^\'"`\\s\\/]/s', (string) file_get_contents("{$js}/{$path}")) === 1));
     expect($unread)->toBe([]);
+});
+
+/**
+ * The app the domino games' rules were studied in (ADR 038's status line, and
+ * docs/, record where they came from) is named by nothing that ships or tests
+ * them (ADR 038 decision 59, ADR 039 decisions 26–27) — and this file names it
+ * nowhere either, not even in parts: the SHA-256 of its one word, lowercased
+ * with «İ», «I» and «ı» as «i».
+ */
+const STUDIED_APP_WORD = 'e71d66b2b94578ddd09e7de20889ac9c4c3775b1aa774f986e3940eea44df575';
+
+/**
+ * The repository's own text that is not docs/: the code, its tests, the
+ * content and the scripts that make it, and the README files.
+ *
+ * @return list<string>
+ */
+function shippedTextFiles(): array
+{
+    $binary = ['mp3', 'ogg', 'wav', 'webm', 'webp', 'png', 'jpg', 'jpeg', 'gif', 'ico', 'woff', 'woff2', 'ttf', 'otf', 'pdf', 'zip', 'gz'];
+    $files = [];
+
+    // Made on a machine and never committed: the build, the dev server's mark, the framework's cache.
+    $made = [base_path('public/build').'/', base_path('public/hot'), base_path('bootstrap/cache').'/'];
+
+    foreach (['app', 'bootstrap', 'config', 'content', 'database', 'docker', 'lang', 'public', 'resources', 'routes', 'scripts', 'tests', '.github'] as $root) {
+        if (! is_dir(base_path($root))) {
+            continue;
+        }
+
+        $walk = new RecursiveIteratorIterator(new RecursiveDirectoryIterator(base_path($root), FilesystemIterator::SKIP_DOTS));
+
+        foreach ($walk as $file) {
+            $path = $file instanceof SplFileInfo ? $file->getPathname() : '';
+
+            if ($path !== '' && ! $file->isLink() && $file->isFile() && ! in_array(strtolower($file->getExtension()), $binary, true)
+                && array_filter($made, static fn (string $prefix): bool => str_starts_with($path, $prefix)) === []) {
+                $files[] = $path;
+            }
+        }
+    }
+
+    // The root's own files — the README files, the Dockerfile, the manifests, the examples of `.env` —
+    // but `.env` itself, which is this machine's and never committed.
+    foreach (glob(base_path('{,.}*'), GLOB_BRACE) ?: [] as $file) {
+        if (is_file($file) && ! is_link($file) && basename($file) !== '.env' && ! in_array(strtolower(pathinfo($file, PATHINFO_EXTENSION)), $binary, true)) {
+            $files[] = $file;
+        }
+    }
+
+    sort($files);
+
+    return $files;
+}
+
+/**
+ * Whether `$text` writes, before «domino» in any case, a word whose hash is
+ * one of `$hashes`: apart («X Domino», «X-Domino») or glued to it inside one
+ * token, as a package id writes it («az.xdomino.app», «somexdomino») — so the
+ * word's every ending is weighed, not the whole run of letters alone.
+ *
+ * @param  list<string>  $hashes
+ */
+function namesBeforeDomino(string $text, array $hashes): bool
+{
+    // «İ» and «ı» as «i» first: a caseless match takes neither for it («DOMİNO»).
+    $text = strtr($text, ['İ' => 'i', 'ı' => 'i']);
+
+    // A file that is not UTF-8 is read byte by byte, its letters the Latin ones.
+    // Between the word and «domino» at most a few marks, a URL's escape or an HTML entity:
+    // «X Domino», «X» Domino, X: Domino, X — Domino, X/Domino, X%20Domino, X&nbsp;Domino.
+    if (preg_match_all('/(\p{L}+)(?:[^\p{L}\p{N}]|%[0-9a-f]{2}|&#?\w+;){0,6}domino/iu', $text, $matches) === false) {
+        preg_match_all('/([a-z]+)(?:[^a-z0-9]|%[0-9a-f]{2}|&#?\w+;){0,6}domino/i', $text, $matches);
+    }
+
+    foreach ($matches[1] as $run) {
+        $word = mb_strtolower($run);
+
+        foreach (range(0, max(0, mb_strlen($word) - 1)) as $start) {
+            if (in_array(hash('sha256', mb_substr($word, $start)), $hashes, true)) {
+                return true;
+            }
+        }
+    }
+
+    return false;
+}
+
+it('names nothing of the app studied in what ships or tests it (ADR 038 decision 59, ADR 039 decisions 26–27)', function (): void {
+    $files = shippedTextFiles();
+    $named = array_values(array_filter(
+        $files,
+        // A file's path too: nothing is named after the app either.
+        static fn (string $path): bool => namesBeforeDomino(str_replace(base_path().'/', '', $path)."\n".file_get_contents($path), [STUDIED_APP_WORD]),
+    ));
+
+    expect(array_map(static fn (string $path): string => str_replace(base_path().'/', '', $path), $named))->toBe([])
+        ->and($files)->toContain(lang_path('az.json'), base_path('README.az.md'), app_path('Domain/Rooms/Support/Domino/Domino365.php'), base_path('Dockerfile'), base_path('package.json'), base_path('.env.example'))
+        ->not->toContain(base_path('docs/decisions/038-domino-101.md'), base_path('.env'));
+
+    // The check holds: a planted word before «domino», in every form it may be written, is found
+    // (the word's hash a test's own, so this file plants no name) — and the word alone is not.
+    $planted = [hash('sha256', 'elifba')];
+
+    foreach (['«Elifba Domino»', 'ELİFBA-DOMINO', 'ELİFBA DOMİNO', 'Elifba_domino', 'elifba  domino', 'ElifbaDomino', 'az.elifbadomino.app', 'com.someelifbadomino', '"rooms.mechanics.domino_365.line": "Elifba Domino kimi"', '«Elifba» Domino', '"Elifba" Domino', 'Elifba: Domino', 'Elifba — Domino', 'Elifba/Domino', 'Elifba%20Domino', 'Elifba&nbsp;Domino', "Elifba\nDomino", 'resources/js/elifba-domino.ts'] as $text) {
+        expect(namesBeforeDomino($text, $planted))->toBeTrue($text);
+    }
+
+    foreach (['Elifba', 'Domino «101»', 'eitherDomino', 'Elifba oyunları: domino', 'Elifbadan domino'] as $text) {
+        expect(namesBeforeDomino($text, $planted))->toBeFalse($text);
+    }
+
+    // The ordinary Azerbaijani word the name is made of («local», as in a local network) stays
+    // free: README.az.md says it, and is not caught — but the same word before «domino» is.
+    $readme = (string) file_get_contents(base_path('README.az.md'));
+    preg_match_all('/\p{L}+/u', $readme, $words);
+    $ordinary = array_values(array_filter(
+        $words[0],
+        static fn (string $word): bool => hash('sha256', mb_strtolower(strtr($word, ['İ' => 'i', 'I' => 'i', 'ı' => 'i']))) === STUDIED_APP_WORD,
+    ));
+
+    expect($ordinary)->not->toBeEmpty()
+        ->and(namesBeforeDomino($readme, [STUDIED_APP_WORD]))->toBeFalse()
+        ->and(namesBeforeDomino("{$ordinary[0]} Domino", [STUDIED_APP_WORD]))->toBeTrue()
+        ->and(namesBeforeDomino('az.'.mb_strtolower($ordinary[0]).'domino.app', [STUDIED_APP_WORD]))->toBeTrue();
 });
 
 it('lets the domino computer read what its seat has seen and nothing else', function (): void {

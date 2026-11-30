@@ -96,6 +96,7 @@ final readonly class RoomDomino365Data
             $playing !== ($turn !== null) || $playing !== ($since_ms !== null) || $playing !== ($flag_ms !== null) => 'Only a hand being played has a seat to move, since when and its flag.',
             $phase === RoomDominoPhase::Countdown && ($hand !== null || $line !== [] || $last !== null) => 'Before the first hand nothing is dealt or played.',
             $phase !== RoomDominoPhase::Countdown && ! $over && $hand === null => 'A hand is open, or was last.',
+            $hand !== null && ! $hand->why->in365() => 'A hand of «Telefon 365» opens for its own reasons, never by the fewest pips.',
             ($phase === RoomDominoPhase::Countdown || $playing) && $sheet !== null => 'A sheet shows only between hands and at the end.',
             $phase === RoomDominoPhase::Sheet && $sheet?->until_ms === null => 'The pause between hands has the sheet of the hand that ended, and the next opening.',
             $over && $sheet?->until_ms !== null => 'No hand follows a game that is over.',

@@ -6,7 +6,7 @@ import { computerOf } from '@/components/rooms/computer';
 import { useDominoArrival } from '@/components/rooms/domino/arrival';
 import { DominoTable } from '@/components/rooms/domino/domino-table';
 import { HandSheet } from '@/components/rooms/domino/hand-sheet';
-import { dominoSeatName } from '@/components/rooms/domino/names';
+import { dominoSeatName, knockoutLine } from '@/components/rooms/domino/names';
 import { KNOCKOUT_MS, knockoutOf } from '@/components/rooms/domino/points';
 import { viewerSide } from '@/components/rooms/domino/sides';
 import type { DominoSideRef } from '@/components/rooms/domino/sides';
@@ -257,7 +257,8 @@ export function DominoEnd({
  * the play of the 35 left it, that play flying in from its seat as any
  * play — on the phone of the seat that played it, standing at its end —,
  * the felt dimmed and the stamp «Nokaut» with who played it under it
- * («Siz · …» on that seat's phone).
+ * («Siz · …» on that seat's phone; the seat's first name on another phone,
+ * its full name on the screen — `knockoutLine()`).
  */
 function KnockoutStage({
     state,
@@ -279,7 +280,6 @@ function KnockoutStage({
     const level = computerOf(game);
     const arrival = useDominoArrival(game.id, drawn, true);
     const own = viewer !== null && viewerSeat(domino, viewer) === seat;
-    const name = dominoSeatName(t, state.players, domino, level, seat);
 
     return (
         <div
@@ -298,9 +298,15 @@ function KnockoutStage({
                 arrival={tableArrival(arrival, own)}
                 stamp={{
                     title: t('rooms.domino.knockout.stamp'),
-                    line: own
-                        ? t('rooms.domino.knockout.line_own')
-                        : t('rooms.domino.knockout.line', { name }),
+                    line: knockoutLine(
+                        t,
+                        state.players,
+                        domino,
+                        level,
+                        seat,
+                        own,
+                        big,
+                    ),
                 }}
                 className={big ? 'flex-1' : 'h-[min(26rem,62svh)]'}
             />

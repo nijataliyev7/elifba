@@ -4,7 +4,9 @@ import type { RoomDomino365, RoomState as State } from '@/rooms/contract';
 import { arrivalOf } from './arrival';
 import { drawnEnds, layoutArms, PHONE_ARMS } from './arms';
 import { endWordsKey, withPending365 } from './domino-table';
-import { pointsWords } from './points';
+import { PHONE_LINE_PX } from './line';
+import { knockoutLine } from './names';
+import { knockoutOf, labelLeft, pointsWords } from './points';
 import { sheetView365 } from './sheet';
 import { domino365, dominoDrawn } from './variant';
 
@@ -130,6 +132,63 @@ describe('an end named where it is drawn (decision 49)', () => {
     });
 });
 
+describe('the knockout’s stamp (decision 54)', () => {
+    const words: Record<string, string> = {
+        'rooms.domino.knockout.line': ':name · bir gedişdə 35 xal',
+        'rooms.domino.knockout.line_own': 'Siz · bir gedişdə 35 xal',
+        'rooms.computer.named': 'Kompüter (:level)',
+        'rooms.computer.level.2': 'Orta',
+    };
+    const t = (
+        key: string,
+        replacements: Record<string, string | number> = {},
+    ) =>
+        (words[key] ?? key).replace(
+            /:([a-z_]+)/g,
+            (placeholder, name: string) =>
+                name in replacements ? String(replacements[name]) : placeholder,
+        );
+
+    it('names the seat by its first name on a phone, in full on the screen, and «Siz» on its own phone — the name apart, to be cut', () => {
+        const knockout = state('domino365.knockout');
+        const drawn = phoned('knockout');
+        const seat = knockoutOf(drawn)?.seat ?? -1;
+        const long = knockout.players.map((player) =>
+            player.id === drawn.seats[seat]?.player_id
+                ? { ...player, name: 'Səbinə Məmmədova-Hüseynova' }
+                : player,
+        );
+
+        expect(seat).toBe(0);
+        expect(knockoutLine(t, long, drawn, null, seat, false, false)).toEqual({
+            before: '',
+            name: 'Səbinə',
+            after: ' · bir gedişdə 35 xal',
+        });
+        expect(knockoutLine(t, long, drawn, null, seat, false, true)).toEqual({
+            before: '',
+            name: 'Səbinə Məmmədova-Hüseynova',
+            after: ' · bir gedişdə 35 xal',
+        });
+        expect(knockoutLine(t, long, drawn, null, seat, true, false)).toEqual({
+            before: 'Siz · bir gedişdə 35 xal',
+            name: '',
+            after: '',
+        });
+        // The computer's seat by its level, on a phone too: it has no first name.
+        const computer = {
+            ...drawn,
+            seats: drawn.seats.map((one) =>
+                one.seat === seat ? { ...one, player_id: null } : one,
+            ),
+        };
+
+        expect(
+            knockoutLine(t, long, computer, 2, seat, false, false).name,
+        ).toBe('Kompüter (Orta)');
+    });
+});
+
 describe('a play’s points label and the sheet’s «Yerdən» (decisions 59 and 62)', () => {
     it('cuts the words round the points, the sign with them', () => {
         expect(pointsWords('Rauf +\u0000 yerdən', '\u0000', 15)).toEqual({
@@ -149,6 +208,47 @@ describe('a play’s points label and the sheet’s «Yerdən» (decisions 59 an
         });
     });
 
+    it('keeps the label inside the phone, 8px from either edge, over a tile at the felt’s edge', () => {
+        // «Kompüter (Orta) +20 yerdən» is about 193px wide on a phone.
+        expect(
+            labelLeft({ centre: 354, width: 193, frameLeft: 0, viewport: 375 }),
+        ).toBe(270.5);
+        expect(
+            labelLeft({ centre: 40, width: 193, frameLeft: 0, viewport: 375 }),
+        ).toBe(104.5);
+        // In the frame's own px: the frame stands 16px in.
+        expect(
+            labelLeft({
+                centre: 354,
+                width: 193,
+                frameLeft: 16,
+                viewport: 375,
+            }),
+        ).toBe(254.5);
+        // A label the phone holds stands centred over its tile.
+        expect(
+            labelLeft({
+                centre: 187,
+                width: 120,
+                frameLeft: 16,
+                viewport: 375,
+            }),
+        ).toBe(171);
+        // Wider than the phone, it stands in its middle.
+        expect(
+            labelLeft({ centre: 354, width: 400, frameLeft: 0, viewport: 375 }),
+        ).toBe(187.5);
+        // It lands on a balance at the strip's right end at half its size, as far in as keeps it whole.
+        expect(
+            labelLeft({
+                centre: 340,
+                width: 96.5,
+                frameLeft: 0,
+                viewport: 375,
+            }),
+        ).toBe(318.75);
+    });
+
     it('names each side with its points from the ends, the numbers the state’s', () => {
         const sheet = phoned('sheet.capped');
         const named = sheetView365(
@@ -166,5 +266,67 @@ describe('a play’s points label and the sheet’s «Yerdən» (decisions 59 an
             },
         });
         expect(named?.scored.params.counts).toBe('side 0 35 · side 1 25');
+    });
+});
+
+/** The components' own source: what they call and the classes they draw with (as `stage.test.ts` reads the table's). */
+const SOURCE = import.meta.glob<string>(
+    [
+        './points-label.tsx',
+        './domino-end.tsx',
+        './domino-table.tsx',
+        './domino-line.tsx',
+    ],
+    { query: '?raw', import: 'default', eager: true },
+);
+
+function source(name: string): string {
+    const found = SOURCE[`./${name}`];
+
+    if (found === undefined) {
+        throw new Error(`no source ${name}`);
+    }
+
+    return found;
+}
+
+describe('the components draw what the pure layer gives (ADR 039 decisions 71–74)', () => {
+    it('leaves a landed label out of the layout, in flight and standing still alike (decision 73)', () => {
+        const label = source('points-label.tsx');
+
+        expect(label).toContain('labelLeft(');
+        expect(label).toMatch(
+            /const done = \(\) => \{[^}]*label\.style\.display = 'none';/,
+        );
+        expect(label).toContain('stands.onfinish = done;');
+        expect(label).toContain('flight.onfinish = done;');
+    });
+
+    it('names the knockout’s seat by `knockoutLine()` and cuts the name inside the felt on a phone (decision 74)', () => {
+        expect(source('domino-end.tsx')).toContain('knockoutLine(');
+        expect(source('domino-table.tsx')).toContain(
+            "'max-w-[calc(100%-1.5rem)] rounded-xl border-4",
+        );
+        expect(source('domino-table.tsx')).toContain(
+            '<span data-knockout-name className="min-w-0 truncate">',
+        );
+    });
+
+    it('places every target’s button by `targetButton()` inside the felt (decision 72)', () => {
+        expect(source('domino-table.tsx')).toMatch(
+            /style=\{targetButton\(\s*target,\s*layout,\s*area,\s*size,?\s*\)\}/,
+        );
+    });
+
+    it('draws the band’s parts by `phoneLineRows()`, at the line heights it counts (decision 71)', () => {
+        const line = source('domino-line.tsx');
+
+        expect(line).toContain('const rows = phoneLineRows(list);');
+        // Tailwind's spacing step is 4px: `leading-4` is 16px.
+        expect(line).toContain(`small && 'leading-[${PHONE_LINE_PX.small}px]'`);
+        expect(line).toContain(`leading-${PHONE_LINE_PX.large / 4}'`);
+        // The inline icon is no taller than the small part's line: `size-3.5` is 14px.
+        expect(line).toContain('inline-block size-3.5 align-top');
+        expect(14).toBeLessThanOrEqual(PHONE_LINE_PX.small);
     });
 });
