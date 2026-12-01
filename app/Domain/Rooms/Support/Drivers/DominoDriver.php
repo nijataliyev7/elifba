@@ -4,6 +4,7 @@ namespace App\Domain\Rooms\Support\Drivers;
 
 use App\Domain\Content\Enums\RoomMechanic;
 use App\Domain\Content\Support\ContentRepository;
+use App\Domain\Rankings\Support\DenseRank;
 use App\Domain\Rooms\Actions\PlayComputerMove;
 use App\Domain\Rooms\Data\RoomActData;
 use App\Domain\Rooms\Data\RoomDomino365Data;
@@ -263,8 +264,7 @@ final class DominoDriver extends RoomGameDriver
         $domino = $this->replay($game, $nowMs, $room->isOpen() ? null : $nowMs);
         $own = $screen || $mine === null ? null : self::seatOf($game, $mine->id);
         $over = $domino->phase === RoomDominoPhase::Over;
-        $places = array_column($domino->ledger->standing(), 'place', 'side');
-        $result = $over ? $this->result($game, $domino, $nowMs, $places) : null;
+        $result = $over ? $this->result($game, $domino, $nowMs) : null;
 
         return ['live' => ! $over, 'round' => null, 'match' => null, 'domino' => self::shapeOf($game->mechanic) === RoomDomino365Data::class
             ? self::telefon($game, $domino, $own, $result)
@@ -774,15 +774,15 @@ final class DominoDriver extends RoomGameDriver
      * side first, then by place and seat; and those taunts.
      *
      * @param  DominoGame<DominoAccount>  $domino
-     * @param  array<int, int>  $places  each side's dense place by balance
      * @return array{ending: string, winner: int|null, dry: bool, standing: list<array{player_id: string|null, seat: int, side: int, points: int, place: int|null}>, spent: list<RoomSpentData>}
      */
-    private function result(RoomGame $game, DominoGame $domino, int $nowMs, array $places): array
+    private function result(RoomGame $game, DominoGame $domino, int $nowMs): array
     {
         $spent = RoomTauntCost::spent($game, $nowMs);
         $points = RoomRanking::net(self::outcomePoints($game, $domino), $spent);
         $table = $domino->table;
         $won = $domino->winner !== null;
+        $places = self::resultPlaces($domino);
         $rows = array_map(static fn (?string $player, int $seat): array => [
             'player_id' => $player,
             'seat' => $seat,
@@ -803,6 +803,37 @@ final class DominoDriver extends RoomGameDriver
                 array_filter(self::seats($game), static fn (?string $player): bool => $player !== null && ($spent[$player] ?? 0) > 0),
             )),
         ];
+    }
+
+    /**
+     * Each side's place in a finished game's result: the winning side is
+     * first — even when a knockout ended the game while another side led
+     * on points — and the other sides follow in dense rank by their balances.
+     *
+     * @param  DominoGame<DominoAccount>  $domino
+     * @return array<int, int>
+     */
+    private static function resultPlaces(DominoGame $domino): array
+    {
+        if ($domino->winner === null) {
+            return [];
+        }
+
+        $others = [];
+
+        foreach ($domino->ledger->balances() as $side => $balance) {
+            if ($side !== $domino->winner) {
+                $others[$side] = $balance;
+            }
+        }
+
+        $places = [$domino->winner => 1];
+
+        foreach (DenseRank::places($others) as $side => $place) {
+            $places[$side] = $place + 1;
+        }
+
+        return $places;
     }
 
     /**

@@ -355,6 +355,29 @@ it('ends a game by a knockout at its play — no draw, no sheet — and gives it
         ->toBe(collect($domino['seats'])->where('side', $winner)->pluck('player_id')->sort()->values()->all());
 });
 
+it('places a trailing side first when it wins Telefon 365 by knockout', function (): void {
+    $players = [$this->aygun, $this->tural, $this->leyla];
+    ['game' => $game] = telefonScripted($this->resad, $players, RoomTable::Pairs, 70, 87, [0]);
+    $accounts = telefonAccounts($game, [$this->resad, ...$players]);
+    $whole = DominoRooms::script(new Domino365, RoomTable::Pairs, 70, 1_000, $game->started_ms, DominoRooms::greedy(new Domino365, [0]));
+    $knock = $whole['acts'][87] ?? throw new RuntimeException('The script\'s 88th act.');
+    $mover = telefonMover($game, $this->resad, $accounts);
+
+    $this->travelTo(RoomClock::at(DominoRooms::peek($this->resad, $game->room)['since_ms'] + 1_000));
+    DominoRooms::play($mover, $game, $knock->path)->assertOk()->assertJsonPath('status', 'accepted');
+
+    $state = DominoRooms::state($this->resad, $game->room);
+    $domino = $state['domino'];
+    $standing = collect($domino['result']['standing']);
+
+    expect($state['game']['phase'])->toBe('over')
+        ->and($domino['result']['ending'])->toBe('knockout')
+        ->and($domino['result']['winner'])->toBe(1)
+        ->and(collect($domino['sides'])->pluck('balance', 'side')->all())->toBe([0 => 240, 1 => 150])
+        ->and($standing->where('side', 1)->pluck('place')->unique()->values()->all())->toBe([1])
+        ->and($standing->where('side', 0)->pluck('place')->unique()->values()->all())->toBe([2]);
+});
+
 it('gives each player of the winning side 6 after a double win (ADR 039 T28, decision 15)', function (): void {
     $players = [$this->aygun, $this->tural, $this->leyla];
     $whole = DominoRooms::script(new Domino365, RoomTable::Pairs, TELEFON_DOUBLE, 2_000, 0, DominoRooms::greedy(new Domino365, [0]));
