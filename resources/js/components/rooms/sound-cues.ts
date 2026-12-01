@@ -18,6 +18,7 @@ import {
     finalRows,
     finalTier,
     finalTimeline,
+    viewerLost,
 } from '@/components/rooms/final';
 import { KNOCKOUT_MS, knockoutOf } from '@/components/rooms/domino/points';
 import { momentKey, REVEAL_MS, roomMoment } from '@/components/rooms/motion';
@@ -295,6 +296,10 @@ function finalCues(state: RoomState, pace: RoomSpeaker): RoomCue[] {
         return [];
     }
 
+    if (pace === 'phone' && viewerLost(state, state.me.player_id)) {
+        return [];
+    }
+
     const places = groups
         .map((group, index) => ({
             tier: finalTier(group.place),
@@ -303,6 +308,7 @@ function finalCues(state: RoomState, pace: RoomSpeaker): RoomCue[] {
         .filter(({ tier }) => tier === 'second' || tier === 'third')
         .sort((a, b) => a.at - b.at)
         .map(({ at }): RoomCue => ({ sound: 'place', at: delay + at }));
+
     const winnerAt = delay + timeline.winnerAt;
 
     return [

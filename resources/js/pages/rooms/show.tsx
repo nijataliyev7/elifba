@@ -16,7 +16,7 @@ import { useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
 import InputError from '@/components/input-error';
 import { choiceParts } from '@/components/rooms/catalog';
-import type { GameSetupOptions } from '@/components/rooms/catalog';
+import type { ChoiceSeats, GameSetupOptions } from '@/components/rooms/catalog';
 import { TableLine, TableNote } from '@/components/rooms/domino/table-seats';
 import {
     SeatNext,
@@ -437,6 +437,24 @@ function HostRoom({
                             game={over}
                             placeLabels={placeLabels}
                             motion={motion}
+                            replay={
+                                <ReplayMedallion
+                                    starting={starting}
+                                    disabled={
+                                        starting ||
+                                        choice.pending !== null ||
+                                        parts.needs !== null
+                                    }
+                                    needs={parts.needs}
+                                    seats={
+                                        parts.second === 'seats'
+                                            ? parts.seats
+                                            : null
+                                    }
+                                    players={state.players}
+                                    onReplay={start}
+                                />
+                            }
                         />
                         {/* Who is ready for the next game (ADR 035): the chips without a ✕. */}
                         <section className="flex flex-col gap-2 pt-1">
@@ -528,69 +546,49 @@ function HostRoom({
                         }
                     />
                 )}
-                {parts.needs !== null ? (
-                    <p className="text-center text-sm text-muted-foreground">
-                        {t(parts.needs)}
-                    </p>
-                ) : (
-                    over !== null &&
-                    parts.second === 'seats' && (
-                        <SeatNext
-                            seats={parts.seats}
-                            players={state.players}
-                            className="text-center text-sm text-muted-foreground"
-                        />
-                    )
-                )}
-                <ReadyCount players={state.players} />
                 {over !== null ? (
-                    <>
-                        <div className="flex gap-2">
-                            <Button
-                                type="button"
-                                className="h-13 min-w-0 flex-1 text-base"
-                                disabled={
-                                    starting ||
-                                    choice.pending !== null ||
-                                    parts.needs !== null
-                                }
-                                onClick={start}
-                            >
-                                {starting ? <Spinner /> : <RotateCcw />}
-                                {t('rooms.start.replay')}
-                            </Button>
+                    <OtherGames
+                        catalog={catalog}
+                        current={setup.mechanic}
+                        choice={choice}
+                        disabled={starting}
+                        action={
                             <Button
                                 type="button"
                                 variant="outline"
-                                className="size-13 shrink-0"
+                                size="sm"
+                                className="h-7 shrink-0 gap-1.5 rounded-full px-2.5 text-xs"
                                 aria-label={t('rooms.setup.title')}
                                 onClick={() => setSettings(true)}
                             >
-                                <SlidersHorizontal className="size-5" />
+                                <SlidersHorizontal className="size-3.5" />
+                                {t('rooms.setup.title')}
                             </Button>
-                        </div>
-                        <OtherGames
-                            catalog={catalog}
-                            current={setup.mechanic}
-                            choice={choice}
-                            disabled={starting}
-                        />
-                    </>
-                ) : (
-                    <Button
-                        type="button"
-                        className="h-13 w-full text-base"
-                        disabled={
-                            present === 0 ||
-                            starting ||
-                            choice.pending !== null ||
-                            parts.needs !== null
                         }
-                        onClick={start}
-                    >
-                        {starting ? <Spinner /> : <Play />}
-                        {t('rooms.start.start', { count: present })}
-                    </Button>
+                    />
+                ) : (
+                    <>
+                        {parts.needs !== null && (
+                            <p className="text-center text-sm text-muted-foreground">
+                                {t(parts.needs)}
+                            </p>
+                        )}
+                        <ReadyCount players={state.players} />
+                        <Button
+                            type="button"
+                            className="h-13 w-full text-base"
+                            disabled={
+                                present === 0 ||
+                                starting ||
+                                choice.pending !== null ||
+                                parts.needs !== null
+                            }
+                            onClick={start}
+                        >
+                            {starting ? <Spinner /> : <Play />}
+                            {t('rooms.start.start', { count: present })}
+                        </Button>
+                    </>
                 )}
             </RoomActionBar>
 
@@ -606,26 +604,103 @@ function HostRoom({
     );
 }
 
+/** Sculpted 3D game-style replay capsule centered on the end view for the host. */
+function ReplayMedallion({
+    starting,
+    disabled,
+    needs,
+    seats,
+    players,
+    onReplay,
+}: {
+    starting: boolean;
+    disabled: boolean;
+    needs: string | null;
+    seats: ChoiceSeats | null;
+    players: RoomState['players'];
+    onReplay: () => void;
+}) {
+    const { t } = useTranslation();
+
+    return (
+        <div className="flex flex-col items-center gap-2.5 text-center motion-safe:animate-room-call-rise">
+            <div className="relative rounded-full border border-emerald-400/35 bg-background/55 p-1.5 shadow-[0_18px_40px_rgba(0,0,0,0.38)] backdrop-blur-md">
+                <button
+                    type="button"
+                    disabled={disabled}
+                    onClick={onReplay}
+                    className={cn(
+                        'group relative inline-flex h-15 items-center gap-3.5 rounded-full border border-emerald-300/60 bg-gradient-to-b from-emerald-400 via-emerald-500 to-emerald-600 pr-6 pl-2 text-white shadow-[0_5px_0_0_#065f46,0_12px_28px_-4px_rgba(16,185,129,0.55),inset_0_1.5px_0_0_rgba(255,255,255,0.45)] transition-all duration-150 outline-none',
+                        !disabled && 'motion-safe:animate-room-call-halo',
+                        'hover:-translate-y-0.5 hover:shadow-[0_7px_0_0_#065f46,0_18px_36px_-4px_rgba(16,185,129,0.7),inset_0_1.5px_0_0_rgba(255,255,255,0.6)] hover:brightness-105',
+                        'focus-visible:ring-[3px] focus-visible:ring-emerald-400/70',
+                        'active:translate-y-1 active:shadow-[0_1px_0_0_#065f46,0_4px_12px_-2px_rgba(16,185,129,0.4)]',
+                        'disabled:pointer-events-none disabled:opacity-55',
+                    )}
+                >
+                    <span className="grid size-11 shrink-0 place-items-center rounded-full bg-white text-emerald-700 shadow-[0_2px_6px_rgba(0,0,0,0.2),inset_0_1px_0_rgba(255,255,255,0.9)]">
+                        {starting ? (
+                            <Spinner className="size-5.5 text-emerald-700" />
+                        ) : (
+                            <RotateCcw
+                                aria-hidden
+                                className="size-5.5 stroke-[2.75] transition-transform duration-500 group-hover:-rotate-180"
+                            />
+                        )}
+                    </span>
+                    <span className="text-lg font-extrabold tracking-tight whitespace-nowrap drop-shadow-[0_1px_2px_rgba(0,0,0,0.25)]">
+                        {t('rooms.start.replay')}
+                    </span>
+                </button>
+            </div>
+
+            {needs !== null ? (
+                <p className="rounded-full bg-card/90 px-3 py-1 text-xs font-medium text-muted-foreground shadow-xs ring-1 ring-border/60">
+                    {t(needs)}
+                </p>
+            ) : (
+                seats !== null && (
+                    <SeatNext
+                        seats={seats}
+                        players={players}
+                        className="rounded-full bg-card/90 px-3 py-1 text-xs font-medium text-muted-foreground shadow-xs ring-1 ring-border/60"
+                    />
+                )
+            )}
+
+            <ReadyCount
+                players={players}
+                className="rounded-full bg-card/90 px-3 py-1 text-xs shadow-xs ring-1 ring-border/60"
+            />
+        </div>
+    );
+}
+
 /** «Başqa oyun:» and the other games as chips in a row that scrolls sideways, each choosing that game. */
 function OtherGames({
     catalog,
     current,
     choice,
     disabled,
+    action,
 }: {
     catalog: GameSetupOptions;
     /** The game just played: the state's choice. */
     current: RoomMechanic;
     choice: RoomChoice;
     disabled: boolean;
+    action?: ReactNode;
 }) {
     const { t } = useTranslation();
 
     return (
         <div className="flex flex-col gap-1.5">
-            <span className="text-xs font-medium text-muted-foreground">
-                {t('rooms.start.other')}
-            </span>
+            <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-medium text-muted-foreground">
+                    {t('rooms.start.other')}
+                </span>
+                {action}
+            </div>
             <ul className="-mx-4 flex [scrollbar-width:none] gap-2 overflow-x-auto px-4 pb-0.5 md:-mx-6 md:px-6">
                 {catalog.mechanics
                     .filter((game) => game.mechanic !== current)

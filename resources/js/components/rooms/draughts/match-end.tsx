@@ -1,4 +1,5 @@
-import { CircleStop, Handshake, Trophy } from 'lucide-react';
+import { CircleStop, Handshake, Medal, Trophy } from 'lucide-react';
+import type { ReactNode } from 'react';
 import { gameSummary } from '@/components/rooms/catalog';
 import { computerOf, seatKey, seatName } from '@/components/rooms/computer';
 import { seatOf } from '@/components/rooms/draughts/board';
@@ -32,6 +33,7 @@ export function MatchEnd({
     placeLabels,
     motion,
     big = false,
+    replay,
 }: {
     state: RoomState;
     game: RoomGame;
@@ -39,11 +41,19 @@ export function MatchEnd({
     placeLabels: string[];
     motion: RoomMotion;
     big?: boolean;
+    replay?: ReactNode;
 }) {
     const { t } = useTranslation();
     const result = match.result;
     const stopped = result.outcome === 'none';
     const winner = match.sides.find((side) => side.color === result.outcome);
+    const mine = big ? null : seatOf(match, state.me.player_id);
+    const won = !stopped && mine !== null && mine.color === result.outcome;
+    const lost =
+        !stopped &&
+        result.outcome !== 'draw' &&
+        mine !== null &&
+        mine.color !== result.outcome;
     const winnerName =
         winner === undefined
             ? null
@@ -57,17 +67,32 @@ export function MatchEnd({
         ? CircleStop
         : result.outcome === 'draw'
           ? Handshake
-          : Trophy;
+          : lost
+            ? Medal
+            : Trophy;
     const heading = stopped
         ? t('rooms.match.stopped')
-        : winnerName !== null
-          ? t('rooms.match.won', { name: winnerName })
-          : t('rooms.match.draw');
+        : won && winnerName !== null
+          ? `${t('rooms.game.won_you')} · ${t('rooms.match.won', { name: winnerName })}`
+          : lost && winnerName !== null
+            ? t('rooms.domino.lost_you', { names: winnerName })
+            : winnerName !== null
+              ? t('rooms.match.won', { name: winnerName })
+              : t('rooms.match.draw');
+
+    const endingText =
+        lost &&
+        (result.ending === 'no_moves' ||
+            result.ending === 'resigned' ||
+            result.ending === 'left' ||
+            result.ending === 'time')
+            ? t(`rooms.match.ending_lost.${result.ending}`)
+            : t(`rooms.match.ending.${result.ending}`);
 
     const head = (
         <EndHead
             icon={Icon}
-            muted={stopped}
+            muted={stopped || lost}
             lines={[
                 { text: `${t('rooms.game.over')} · ${gameSummary(t, game)}` },
                 { text: heading, strong: true },
@@ -75,7 +100,9 @@ export function MatchEnd({
                     ? []
                     : [
                           {
-                              text: t(`rooms.match.ending.${result.ending}`),
+                              text: lost
+                                  ? `${endingText} · ${t('rooms.game.consolation')}`
+                                  : endingText,
                               wrap: true,
                           },
                       ]),
@@ -131,7 +158,14 @@ export function MatchEnd({
         >
             {head}
             {final}
-            <div className="-mx-2">{board}</div>
+            <div className="relative -mx-2">
+                {board}
+                {replay !== undefined && replay !== null && (
+                    <div className="absolute inset-0 z-10 flex items-center justify-center rounded-lg bg-background/75 p-4 backdrop-blur-[2px]">
+                        {replay}
+                    </div>
+                )}
+            </div>
             <MoveListButton moves={match.moves} className="self-start" />
             <StandingCard state={state} placeLabels={placeLabels} />
         </section>

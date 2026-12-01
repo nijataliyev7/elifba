@@ -1770,11 +1770,11 @@ describe('roomCues in a match', () => {
             },
         });
     };
-    const endOf = (ended: State) =>
+    const endOf = (ended: State, speaker: RoomSpeaker = 'phone') =>
         roomCues(
             { state: matchComputer, now: starts + 15_000 },
             { state: ended, now: starts + 16_000 },
-            'phone',
+            speaker,
         );
     const cheerOf = (cues: RoomCue[]) =>
         cues.find((cue) => cue.sound === 'cheer');
@@ -1789,14 +1789,20 @@ describe('roomCues in a match', () => {
         });
     });
 
-    it('keeps the fanfare and cheers nobody when the computer wins', () => {
-        const cues = endOf(computerOver('black'));
+    it('keeps the fanfare and cheers nobody when the computer wins on the screen, and plays no victory fanfare on the losing player’s phone', () => {
+        const screenCues = endOf(computerOver('black'), 'screen');
 
-        expect(cues.map((cue) => cue.sound)).toContain('fanfare');
-        expect(cheerOf(cues)).toBeUndefined();
+        expect(screenCues.map((cue) => cue.sound)).toContain('fanfare');
+        expect(cheerOf(screenCues)).toBeUndefined();
         // No name's clip is asked for: nothing the cheer holds is a seat without a player.
-        expect(JSON.stringify(cues)).not.toContain('computer');
-        expect(JSON.stringify(cues)).not.toContain('null');
+        expect(JSON.stringify(screenCues)).not.toContain('computer');
+        expect(JSON.stringify(screenCues)).not.toContain('null');
+
+        const phoneCues = endOf(computerOver('black'), 'phone');
+
+        expect(phoneCues.map((cue) => cue.sound)).not.toContain('roll');
+        expect(phoneCues.map((cue) => cue.sound)).not.toContain('fanfare');
+        expect(cheerOf(phoneCues)).toBeUndefined();
     });
 
     it('cheers the one player of a draw with the computer, not two', () => {

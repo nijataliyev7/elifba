@@ -204,3 +204,26 @@ export function holdsFirst(
         ranking.some((row) => row.player_id === me && row.place === 1)
     );
 }
+
+/**
+ * Whether the viewer played in the game and lost: the final has a first
+ * place, the viewer has a row in it, and that row is not in first place.
+ */
+export function viewerLost(
+    state: Pick<RoomState, 'ranking' | 'match'> & {
+        domino?: RoomState['domino'];
+    },
+    me: string | null,
+): boolean {
+    if (me === null) {
+        return false;
+    }
+
+    const rows = finalRows(state);
+
+    return (
+        rows.some((row) => row.place === 1) &&
+        rows.some((row) => row.player_id === me) &&
+        !holdsFirst(rows, me)
+    );
+}

@@ -261,12 +261,14 @@ export function GameEnd({
     placeLabels,
     motion,
     big = false,
+    replay,
 }: {
     state: RoomState;
     game: RoomGame;
     placeLabels: string[];
     motion: RoomMotion;
     big?: boolean;
+    replay?: ReactNode;
 }) {
     const drawn = dominoDrawn(state);
 
@@ -278,6 +280,7 @@ export function GameEnd({
             placeLabels,
             motion,
             big,
+            replay,
         });
     }
 
@@ -289,8 +292,16 @@ export function GameEnd({
             placeLabels,
             motion,
             big,
+            replay,
         });
     }
 
-    return createElement(RaceEnd, { state, game, placeLabels, motion, big });
+    return createElement(RaceEnd, {
+        state,
+        game,
+        placeLabels,
+        motion,
+        big,
+        replay,
+    });
 }

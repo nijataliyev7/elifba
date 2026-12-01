@@ -8,6 +8,7 @@ import {
     finalTier,
     finalTimeline,
     holdsFirst,
+    viewerLost,
 } from './final';
 import dominoOver from '../../../../tests/Fixtures/rooms/state.domino.over.json';
 import dominoStopped from '../../../../tests/Fixtures/rooms/state.domino.stopped.json';
@@ -124,6 +125,116 @@ describe('holdsFirst', () => {
         expect(holdsFirst(rows, 'p2')).toBe(false);
         expect(holdsFirst(rows, null)).toBe(false);
         expect(holdsFirst(rows, 'nobody')).toBe(false);
+    });
+});
+
+describe('viewerLost', () => {
+    it('is true for a losing player in a race, false for the winner, a non-playing host, a watcher or an empty ranking', () => {
+        const race = RoomState.parse(raceOver);
+        const winner = race.ranking[0].player_id;
+        const loser = race.ranking[1].player_id;
+
+        expect(viewerLost(race, winner)).toBe(false);
+        expect(viewerLost(race, loser)).toBe(true);
+        expect(viewerLost(race, null)).toBe(false);
+        expect(viewerLost(race, 'watcher')).toBe(false);
+
+        const nobody = {
+            ...race,
+            ranking: race.ranking.map((row) => ({
+                ...row,
+                points: 0,
+                place: null,
+            })),
+        };
+
+        expect(viewerLost(nobody, loser)).toBe(false);
+    });
+
+    it('is true for a losing seat in a match (including against the computer), false in a draw, a stop or for a watcher', () => {
+        const match = RoomState.parse(over);
+
+        if (match.match?.phase !== 'over' || match.game?.kind !== 'board') {
+            throw new Error('a match over is needed');
+        }
+
+        const [winner, loser] = match.match.result.standing;
+
+        expect(viewerLost(match, winner.player_id)).toBe(false);
+        expect(viewerLost(match, loser.player_id)).toBe(true);
+        expect(viewerLost(match, '01kaqrx4bc5d6e7f8g9h0jkmnp')).toBe(false);
+
+        const draw = {
+            ...match,
+            match: {
+                ...match.match,
+                result: {
+                    ...match.match.result,
+                    outcome: 'draw' as const,
+                    ending: 'agreed' as const,
+                    standing: match.match.result.standing.map((row) => ({
+                        ...row,
+                        points: 1,
+                        place: 1 as const,
+                    })),
+                },
+            },
+        };
+
+        expect(viewerLost(draw, loser.player_id)).toBe(false);
+
+        const stopped = {
+            ...match,
+            match: {
+                ...match.match,
+                result: {
+                    ...match.match.result,
+                    outcome: 'none' as const,
+                    ending: 'stopped' as const,
+                    standing: match.match.result.standing.map((row) => ({
+                        ...row,
+                        points: 0,
+                        place: null,
+                    })),
+                },
+            },
+        };
+
+        expect(viewerLost(stopped, loser.player_id)).toBe(false);
+
+        const computerWon = {
+            ...match,
+            game: { ...match.game, computer: 2 },
+            match: {
+                ...match.match,
+                result: {
+                    ...match.match.result,
+                    standing: [
+                        { ...winner, player_id: null, points: 0 },
+                        loser,
+                    ],
+                },
+            },
+        };
+
+        expect(viewerLost(computerWon, loser.player_id)).toBe(true);
+    });
+
+    it('is true for a losing seat in a domino game, false for the winning side, a watcher or a stopped game', () => {
+        const domino = RoomState.parse(dominoOver);
+
+        expect(viewerLost(domino, '01kaqrx3mn4p5q6r7s8t9vwxyz')).toBe(false);
+        expect(viewerLost(domino, '01kaqrx5cd6e7f8g9h0jkmnpqr')).toBe(false);
+        expect(viewerLost(domino, '01kaqrx2ab3c4d5e6f7g8h9jkm')).toBe(true);
+        expect(viewerLost(domino, '01kaqrx4bc5d6e7f8g9h0jkmnp')).toBe(true);
+        // Kamal is in the room as a watcher, not seated.
+        expect(viewerLost(domino, '01kaqrx6de7f8g9h0jkmnpqrst')).toBe(false);
+        expect(
+            viewerLost(
+                RoomState.parse(dominoStopped),
+                '01kaqrx2ab3c4d5e6f7g8h9jkm',
+            ),
+        ).toBe(false);
     });
 });
 

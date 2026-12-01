@@ -1,6 +1,8 @@
-import { Trophy } from 'lucide-react';
+import { Medal, Trophy } from 'lucide-react';
+import type { ReactNode } from 'react';
 import { gameSummary } from '@/components/rooms/catalog';
 import { EndHead } from '@/components/rooms/end-head';
+import { finalRows, holdsFirst, viewerLost } from '@/components/rooms/final';
 import { GameFinal } from '@/components/rooms/final-standing';
 import type { RoomMotion } from '@/components/rooms/use-motion';
 import { useTranslation } from '@/hooks/use-translation';
@@ -20,14 +22,35 @@ export function RaceEnd({
     placeLabels,
     motion,
     big = false,
+    replay,
 }: {
     state: RoomState;
     game: RoomGame;
     placeLabels: string[];
     motion: RoomMotion;
     big?: boolean;
+    replay?: ReactNode;
 }) {
     const { t } = useTranslation();
+    const viewer = big ? null : state.me.player_id;
+    const rows = finalRows(state);
+    const won = holdsFirst(rows, viewer);
+    const lost = viewerLost(state, viewer);
+    const lines = won
+        ? [
+              { text: `${t('rooms.game.over')} · ${gameSummary(t, game)}` },
+              { text: t('rooms.game.won_you'), strong: true },
+          ]
+        : lost
+          ? [
+                { text: `${t('rooms.game.over')} · ${gameSummary(t, game)}` },
+                { text: t('rooms.game.lost_you'), strong: true },
+                { text: t('rooms.game.consolation'), wrap: true },
+            ]
+          : [
+                { text: t('rooms.game.over'), strong: true },
+                { text: gameSummary(t, game) },
+            ];
 
     return (
         <section
@@ -39,11 +62,9 @@ export function RaceEnd({
             )}
         >
             <EndHead
-                icon={Trophy}
-                lines={[
-                    { text: t('rooms.game.over'), strong: true },
-                    { text: gameSummary(t, game) },
-                ]}
+                icon={lost ? Medal : Trophy}
+                muted={lost}
+                lines={lines}
                 big={big}
             />
             {big && (
@@ -57,6 +78,9 @@ export function RaceEnd({
                 animate={motion.phase}
                 big={big}
             />
+            {!big && replay !== undefined && replay !== null && (
+                <div className="flex justify-center py-2">{replay}</div>
+            )}
         </section>
     );
 }

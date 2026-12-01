@@ -12,6 +12,7 @@ import {
     finalTier,
     finalTimeline,
     holdsFirst,
+    viewerLost,
 } from '@/components/rooms/final';
 import type { FinalTier } from '@/components/rooms/final';
 import { celebrate } from '@/components/rooms/motion-dom';
@@ -51,15 +52,19 @@ export function GameFinal({
     animate: boolean;
     big?: boolean;
 }) {
+    const viewer = big ? null : state.me.player_id;
+    const lost = viewerLost(state, viewer);
+
     return (
         <FinalStanding
             ranking={finalRows(state)}
             players={state.players}
             computer={computerOf(state.game)}
-            me={big ? null : state.me.player_id}
+            me={viewer}
             placeLabels={placeLabels}
             animate={animate}
-            forRoom={!big && carriesRoom(state)}
+            forRoom={!big && carriesRoom(state) && !lost}
+            lost={lost}
             spent={finalSpent(state)}
             big={big}
         />
@@ -96,6 +101,7 @@ export function FinalStanding({
     animate,
     big = false,
     forRoom = false,
+    lost = false,
     spent = [],
 }: {
     ranking: RoomRankedPlayer[];
@@ -110,6 +116,8 @@ export function FinalStanding({
     big?: boolean;
     /** A phone in a room without a screen: its confetti is the room's, whoever won. */
     forRoom?: boolean;
+    /** Whether the viewer played and lost: no confetti or first-place glow on their phone. */
+    lost?: boolean;
     /** The taunts counted at the game's end, by row: a match's «−1» beside its points (ADR 034 decision 22). */
     spent?: RoomSpent[];
 }) {
@@ -119,10 +127,11 @@ export function FinalStanding({
     const nameOf = (key: string) => seatName(t, players, key, computer);
     const costs = new Map(spent.map((cost) => [cost.player_id, cost.count]));
     const winnerAt = timeline.winnerAt;
+    const reveal = animate && !lost;
     const cheers =
-        animate &&
+        reveal &&
         winnerAt !== null &&
-        (big || forRoom || holdsFirst(ranking, me));
+        (big || holdsFirst(ranking, me) || (forRoom && me === null));
 
     useEffect(() => {
         if (!cheers || winnerAt === null) {
@@ -162,8 +171,9 @@ export function FinalStanding({
             nameOf={nameOf}
             costs={costs}
             me={me}
-            opensAt={animate ? timeline.opensAt[index] : null}
+            opensAt={reveal ? timeline.opensAt[index] : null}
             big={big}
+            lost={lost}
         />
     );
 
@@ -236,6 +246,7 @@ function Place({
     me,
     opensAt,
     big,
+    lost = false,
 }: {
     group: StandingGroup;
     tier: FinalTier;
@@ -245,13 +256,15 @@ function Place({
     me: string | null;
     opensAt: number | null;
     big: boolean;
+    lost?: boolean;
 }) {
     const { t } = useTranslation();
     const size = SIZE[tier ?? 'rest'][big ? 'big' : 'phone'];
+    const golden = tier === 'first' && !lost;
     const open: CSSProperties | undefined =
         opensAt === null ? undefined : { animationDelay: `${opensAt}ms` };
     const glow: CSSProperties | undefined =
-        opensAt === null || tier !== 'first'
+        opensAt === null || !golden
             ? undefined
             : { animationDelay: `${opensAt + 300}ms` };
     const Icon = tier === 'first' ? Trophy : Medal;
@@ -272,7 +285,7 @@ function Place({
                           'overflow-hidden border bg-card',
                           big ? 'rounded-2xl' : 'rounded-xl',
                       ),
-                tier === 'first' &&
+                golden &&
                     'border-amber-400 bg-amber-400/10 dark:border-amber-300/60',
                 glow && 'motion-safe:animate-room-glow',
             )}
@@ -281,7 +294,7 @@ function Place({
                 className={cn(
                     'flex flex-col items-center justify-center gap-0.5 border-r bg-muted/40 py-1.5 font-semibold text-muted-foreground',
                     big ? 'gap-[0.6vh] text-[2.4vh]' : 'text-sm',
-                    tier === 'first' &&
+                    golden &&
                         'border-amber-400/60 bg-amber-400/15 text-foreground dark:border-amber-300/40',
                     tier === null && big && 'text-[2.2vh]',
                 )}
@@ -292,7 +305,7 @@ function Place({
                         className={cn(
                             'flex items-center justify-center rounded-full',
                             big ? 'size-[6vh]' : 'size-8',
-                            tier === 'first'
+                            golden
                                 ? 'bg-amber-400 text-amber-950'
                                 : 'bg-muted text-foreground',
                         )}
@@ -320,8 +333,8 @@ function Place({
                                 'flex min-w-0 items-center gap-2 px-3 py-1.5',
                                 big && 'gap-[1.6vh] px-[2vh]',
                                 size,
-                                // The first place keeps its amber; «siz» says whose row it is.
-                                mine && tier !== 'first' && 'bg-accent',
+                                // The first place keeps its amber when golden; «siz» says whose row it is.
+                                mine && !golden && 'bg-accent',
                             )}
                         >
                             {isComputerKey(row.player_id) && (

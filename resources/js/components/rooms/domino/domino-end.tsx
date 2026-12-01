@@ -1,6 +1,14 @@
-import { CircleStop, Crown, DropletOff, Stamp, Trophy } from 'lucide-react';
+import {
+    CircleStop,
+    Crown,
+    DropletOff,
+    Medal,
+    Stamp,
+    Trophy,
+} from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { useEffect, useState } from 'react';
+import type { ReactNode } from 'react';
 import { gameSummary } from '@/components/rooms/catalog';
 import { computerOf } from '@/components/rooms/computer';
 import { useDominoArrival } from '@/components/rooms/domino/arrival';
@@ -50,6 +58,7 @@ export function DominoEnd({
     placeLabels,
     motion,
     big = false,
+    replay,
 }: {
     state: RoomState;
     game: RoomDominoGame;
@@ -57,6 +66,7 @@ export function DominoEnd({
     placeLabels: string[];
     motion: RoomMotion;
     big?: boolean;
+    replay?: ReactNode;
 }) {
     const { t } = useTranslation();
     const { domino, classic, phoned } = drawn;
@@ -102,6 +112,16 @@ export function DominoEnd({
     const stopped = result.ending === 'stopped';
     const winner = domino.sides.find((side) => side.side === result.winner);
     const mine = viewerSide<DominoSideRef>(domino, viewer);
+    const viewerWon =
+        !stopped &&
+        mine !== undefined &&
+        winner !== undefined &&
+        mine.side === winner.side;
+    const lost =
+        !stopped &&
+        mine !== undefined &&
+        winner !== undefined &&
+        mine.side !== winner.side;
     const names =
         winner === undefined
             ? ''
@@ -119,21 +139,30 @@ export function DominoEnd({
                   .join(' · ');
     const heading = stopped
         ? t('rooms.domino.stopped')
-        : mine !== undefined &&
-            winner !== undefined &&
-            mine.side === winner.side
+        : viewerWon
           ? t('rooms.domino.won_you')
-          : t('rooms.domino.won', { names });
+          : lost
+            ? t('rooms.domino.lost_you', { names })
+            : t('rooms.domino.won', { names });
     const score = domino.sides.map((side) => side.balance).join(' : ');
 
     const head = (
         <EndHead
-            icon={stopped ? CircleStop : Trophy}
-            muted={stopped}
+            icon={stopped ? CircleStop : lost ? Medal : Trophy}
+            muted={stopped || lost}
             lines={[
                 { text: `${t('rooms.game.over')} · ${gameSummary(t, game)}` },
                 { text: heading, strong: true },
-                ...(stopped ? [] : [{ text: score }]),
+                ...(stopped
+                    ? []
+                    : lost
+                      ? [
+                            {
+                                text: `${score} · ${t('rooms.game.consolation')}`,
+                                wrap: true,
+                            },
+                        ]
+                      : [{ text: score }]),
             ]}
             big={big}
         />
@@ -141,7 +170,7 @@ export function DominoEnd({
 
     // How the game was won beyond its score: «Quru qələbə» of «101»; «Nokaut», «İkiqat qələbə» of «Telefon 365».
     const marks: { key: string; data: string; Icon: LucideIcon }[] = [
-        ...(classic?.phase === 'over' && classic.result.dry
+        ...(!lost && classic?.phase === 'over' && classic.result.dry
             ? [{ key: 'rooms.domino.dry', data: 'dry', Icon: DropletOff }]
             : []),
         ...(phoned?.phase === 'over' && phoned.result.ending === 'knockout'
@@ -153,7 +182,7 @@ export function DominoEnd({
                   },
               ]
             : []),
-        ...(phoned?.phase === 'over' && phoned.result.double
+        ...(!lost && phoned?.phase === 'over' && phoned.result.double
             ? [{ key: 'rooms.domino.double', data: 'double', Icon: Crown }]
             : []),
     ];
@@ -245,8 +274,15 @@ export function DominoEnd({
             {head}
             {won}
             {final}
+            <div className="relative">
+                {table}
+                {replay !== undefined && replay !== null && (
+                    <div className="absolute inset-0 z-10 flex items-center justify-center rounded-xl bg-background/75 p-4 backdrop-blur-[2px]">
+                        {replay}
+                    </div>
+                )}
+            </div>
             {sheet}
-            {table}
             <StandingCard state={state} placeLabels={placeLabels} />
         </section>
     );
