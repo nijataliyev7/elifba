@@ -4,6 +4,7 @@ import type { RoomRankedPlayer } from '@/rooms/contract';
 import { COMPUTER_SEAT } from './computer';
 import {
     finalRows,
+    finalScores,
     finalSpent,
     finalTier,
     finalTimeline,
@@ -12,8 +13,10 @@ import {
 } from './final';
 import dominoOver from '../../../../tests/Fixtures/rooms/state.domino.over.json';
 import dominoStopped from '../../../../tests/Fixtures/rooms/state.domino.stopped.json';
+import dominoKnockout from '../../../../tests/Fixtures/rooms/state.domino365.knockout.json';
 import over from '../../../../tests/Fixtures/rooms/state.match.over.json';
 import raceOver from '../../../../tests/Fixtures/rooms/state.over.json';
+import raceSecond from '../../../../tests/Fixtures/rooms/state.over.second.json';
 import { standingGroups } from './standing-groups';
 import { domino101 } from '@/components/rooms/domino/variant';
 
@@ -139,16 +142,34 @@ describe('viewerLost', () => {
         expect(viewerLost(race, null)).toBe(false);
         expect(viewerLost(race, 'watcher')).toBe(false);
 
+        // A race nobody won a point in — stopped before a round closed — has no final, whatever the room's standing says.
         const nobody = {
             ...race,
-            ranking: race.ranking.map((row) => ({
+            final: (race.final ?? []).map((row) => ({
                 ...row,
                 points: 0,
                 place: null,
             })),
         };
 
+        expect(finalRows(nobody)).toEqual([]);
         expect(viewerLost(nobody, loser)).toBe(false);
+        expect(viewerLost(nobody, winner)).toBe(false);
+    });
+
+    it('goes by the game, not the room: who leads the room may have lost its second game (ADR 025 as amended 2026-12-04)', () => {
+        const second = RoomState.parse(raceSecond);
+        const leader = second.ranking[0].player_id;
+        const winner = second.final?.[0].player_id ?? null;
+
+        // Aygün leads the room over both games and came second in this one; Rəşad won it.
+        expect(winner).not.toBe(leader);
+        expect(finalRows(second)).toBe(second.final);
+        expect(finalRows(second)).not.toEqual(second.ranking);
+        expect(holdsFirst(finalRows(second), winner)).toBe(true);
+        expect(holdsFirst(finalRows(second), leader)).toBe(false);
+        expect(viewerLost(second, leader)).toBe(true);
+        expect(viewerLost(second, winner)).toBe(false);
     });
 
     it('is true for a losing seat in a match (including against the computer), false in a draw, a stop or for a watcher', () => {
@@ -255,9 +276,12 @@ describe('finalRows', () => {
         expect(finalRows(match)).not.toEqual(match.ranking);
         expect(finalRows(match).map((row) => row.place)).toEqual([1, 2]);
 
+        // A race over: its own ranking (the state's `final`), never the room's standing read as the game's.
         const race = RoomState.parse(raceOver);
 
-        expect(finalRows(race)).toBe(race.ranking);
+        expect(finalRows(race)).toBe(race.final);
+        // While it is live there is no `final`: the state's ranking is the game's.
+        expect(finalRows({ ...race, final: null })).toBe(race.ranking);
     });
 
     it('opens both first after a draw, and nothing after a stop', () => {
@@ -402,6 +426,31 @@ describe('a domino game’s final (ADR 038 decision 50)', () => {
                 expect(finalSpent(state), name).toEqual([]);
             }
         }
+    });
+
+    it('draws each row’s score from its side’s balance in the game, and none for a race, a match or a stopped game', () => {
+        // «101»: the pair that reached 103 beside the pair left at 0 — the room's points stay the rows' own.
+        expect([...(finalScores(RoomState.parse(dominoOver)) ?? [])]).toEqual([
+            [AYGUN, 103],
+            [LEYLA, 103],
+            [RESAD, 0],
+            [TURAL, 0],
+        ]);
+
+        // «Telefon 365» after a knockout: the balances as the 35 left them, whichever side then leads — nothing is added up.
+        const knockout = RoomState.parse(dominoKnockout);
+
+        expect(finalRows(knockout).map((row) => row.place)).toEqual([
+            1, 1, 2, 2,
+        ]);
+        expect([...(finalScores(knockout) ?? []).values()]).toEqual([
+            70, 70, 60, 60,
+        ]);
+
+        expect(finalScores(RoomState.parse(dominoStopped))).toBeNull();
+        expect(finalScores(RoomState.parse(over))).toBeNull();
+        expect(finalScores(RoomState.parse(raceOver))).toBeNull();
+        expect(finalScores({})).toBeNull();
     });
 
     it('opens nothing for a game the host stopped, and keys a computer’s row by its seat', () => {

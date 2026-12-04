@@ -7,6 +7,7 @@ import { DraughtsBoard } from '@/components/rooms/draughts/draughts-board';
 import { MatchActions } from '@/components/rooms/draughts/match-actions';
 import { MatchLine } from '@/components/rooms/draughts/match-line';
 import { MatchStrip } from '@/components/rooms/draughts/match-strip';
+import { SeatNote } from '@/components/rooms/draughts/seat-rows';
 import {
     ownArrival,
     useArrival,
@@ -167,6 +168,27 @@ export function LiveMatch({
                                     game={game}
                                     until={match.starts_ms}
                                     now={now}
+                                    // The colours change with every game: a seat reads its own before the first move.
+                                    line={
+                                        <SeatNote
+                                            seats={{
+                                                white:
+                                                    match.sides.find(
+                                                        (side) =>
+                                                            side.color ===
+                                                            'white',
+                                                    )?.player_id ?? null,
+                                                black:
+                                                    match.sides.find(
+                                                        (side) =>
+                                                            side.color ===
+                                                            'black',
+                                                    )?.player_id ?? null,
+                                                computer: game.computer,
+                                            }}
+                                            me={state.me.player_id}
+                                        />
+                                    }
                                 />
                             </div>
                         )}
@@ -177,6 +199,7 @@ export function LiveMatch({
                             arrival={own ? null : arrival}
                             taps={acts.taps}
                             marks={acts.marks}
+                            musts={acts.musts}
                             pending={acts.pending}
                             onTap={acts.tap}
                         />

@@ -1,5 +1,5 @@
 {
-    "v": 11,
+    "v": 12,
     "revision": 10,
     "server_ms": 1795534301900,
     "room": {
@@ -60,6 +60,28 @@
     "match": null,
     "domino": null,
     "ranking": [
+        {
+            "player_id": "01kaqrx3mn4p5q6r7s8t9vwxyz",
+            "points": 74,
+            "place": 1
+        },
+        {
+            "player_id": "01kaqrx2ab3c4d5e6f7g8h9jkm",
+            "points": 52,
+            "place": 2
+        },
+        {
+            "player_id": "01kaqrx4bc5d6e7f8g9h0jkmnp",
+            "points": 0,
+            "place": null
+        },
+        {
+            "player_id": "01kaqrx5cd6e7f8g9h0jkmnpqr",
+            "points": 0,
+            "place": null
+        }
+    ],
+    "final": [
         {
             "player_id": "01kaqrx3mn4p5q6r7s8t9vwxyz",
             "points": 74,

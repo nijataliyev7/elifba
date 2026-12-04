@@ -197,6 +197,21 @@ it('gives a closed room its games and rankings by name', function (): void {
         ->and(pagesPoints($first, $tural))->toBe(100)
         ->and(pagesPoints($second, $resad))->toBe(100);
 
+    // After the room's second game (ADR 025 as amended 2026-12-04) the state's `final` is that game's own ranking — Rəşad
+    // won it —, while `ranking` is the room's standing over both games, where all three stand first: a final never says
+    // «Siz uduzdunuz» to the game's winner by the points of an earlier game.
+    $state = pagesProps($this->actingAs($this->aygun)->get(route('rooms.show', $room)))['state'];
+
+    expect($state['v'])->toBe(12)
+        ->and($state['game']['phase'])->toBe('over')
+        ->and($state['final'])->toBe([
+            ['player_id' => $resad->id, 'points' => 100, 'place' => 1],
+            ['player_id' => $aygun->id, 'points' => 0, 'place' => null],
+            ['player_id' => $tural->id, 'points' => 0, 'place' => null],
+        ])
+        ->and(array_column($state['ranking'], 'place'))->toBe([1, 1, 1])
+        ->and(array_column($state['ranking'], 'points'))->toBe([100, 100, 100]);
+
     // While the room is open, its page has no results of games.
     $this->actingAs($this->aygun)->get(route('rooms.show', $room))
         ->assertInertia(fn (Assert $page) => $page->where('games', null));

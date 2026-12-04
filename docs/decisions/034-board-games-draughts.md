@@ -444,3 +444,13 @@ D6 is done. The program reaches `main` through the dashboard's «Merge into main
 2. **Its motion is the race's** (ADR 025): each second's figure drops in and the ring ripples, only in a countdown the page saw begin (`data-motion` from `useRoomMotion().phase`); a page opened on it draws it still; under reduced motion nothing moves. The layer takes no tap (`pointer-events: none`): in the countdown the board offers no move anyway.
 3. **No new part, word or sound.** `Countdown` counts to a moment it is given (`until`) — a round's `opens_ms`, a match's `starts_ms` — instead of reading a round; its words are `rooms.game.countdown` and the mechanic's `name` and `line`, as for a race. The `countdown` sound stays the room speaker's (decision 31).
 4. **Tests.** Seen in a browser at 375 × 667 and on a 1280 × 720 screen, light and dark: the countdown over the board from the start to `starts_ms`, gone at the first turn.
+
+## Amended 2026-12-04 — what a seat was not told
+
+Found by playing matches on phones at 375 × 667 and 390 × 844, light and dark (`~/elifba-shots/ux-audit`). No rule, act or state field of a match changes.
+
+35. **A compulsory capture shows its pieces.** The band said «vurmaq məcburidir» and no piece was marked: a tap on any other piece did nothing, without a word. Until a piece is lifted, the pieces a capture may begin with are ringed — the first squares of the state's `legal.paths`, drawn as sent (`MatchActs.musts`); the page computes no move, and nothing is ringed in a turn without a compulsory capture, so this is the rule shown and not a hint.
+36. **The countdown says the viewer's seat** on a phone — «Siz ağlarla oynayırsınız», «Siz qaralarla oynayırsınız», «Bu oyunu izləyəcəksiniz» — in place of the game's line: the colours change with every game (decision 8) and a seat's phone said so nowhere before the first move.
+37. **A draw offer that was not accepted says so** to the seat that made it, in the line under the board until the next move («Heç-heçə təklifiniz qəbul olunmadı»), read from the states the page drew.
+38. **The end.** The winner's phone says «Siz qalib gəldiniz» once (ADR 036 decision 23); the loser's reason and the word of comfort are two sentences on two lines, never «Vaxtınız bitdi. · Ruhdan düşməyin…»; the head's first line wraps. On the host's phone «Yenidən oyna» stands over the top of the ended board under a veil the pieces read through (no blur), so the host sees the position that ended the match and the next seats and the ready count stand above the bottom bar at 375 × 667.
+39. **The clock's line** says the increment as one: «Hər oyunçuya 5 dəqiqə, hər gedişdən sonra +3 saniyə» — «hər gedişə 3 saniyə» read as three seconds a move.

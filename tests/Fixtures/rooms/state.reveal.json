@@ -1,5 +1,5 @@
 {
-    "v": 11,
+    "v": 12,
     "revision": 6,
     "server_ms": 1795534234000,
     "room": {
@@ -183,6 +183,7 @@
             "place": null
         }
     ],
+    "final": null,
     "setup": {
         "kind": "race",
         "mechanic": "recall_order",

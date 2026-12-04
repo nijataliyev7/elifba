@@ -9,6 +9,7 @@ use App\Domain\Rooms\Data\RoomDomino365Data;
 use App\Domain\Rooms\Data\RoomDominoData;
 use App\Domain\Rooms\Data\RoomGameSetupData;
 use App\Domain\Rooms\Data\RoomMatchData;
+use App\Domain\Rooms\Data\RoomRankedPlayerData;
 use App\Domain\Rooms\Data\RoomRoundData;
 use App\Domain\Rooms\Enums\RoomActKind;
 use App\Domain\Rooms\Enums\RoomActStatus;
@@ -116,6 +117,21 @@ abstract class RoomGameDriver
      * `$nowMs`, before any of them (`RoomTauntBalance` takes them off).
      */
     abstract public function tauntBudget(RoomGame $game, RoomPlayer $row, int $nowMs): int;
+
+    /**
+     * The state's `final` once the game is over (ADR 025 as amended
+     * 2026-12-04): an ended race's own ranking, so that its final says who
+     * won that game while the state's `ranking` stays the room's standing.
+     * Null for a board game and a domino game, whose result has a standing
+     * of its own.
+     *
+     * @param  Collection<int, RoomPlayer>  $rows  the room's players not removed, in order
+     * @return list<RoomRankedPlayerData>|null
+     */
+    public function ownRanking(RoomGame $game, Collection $rows, int $nowMs): ?array
+    {
+        return null;
+    }
 
     /**
      * The state's part of the room's latest game, as the viewer sees it:

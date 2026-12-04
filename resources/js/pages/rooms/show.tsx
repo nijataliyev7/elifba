@@ -1,4 +1,4 @@
-import { Form, Head, Link, router } from '@inertiajs/react';
+import { Form, Head, Link } from '@inertiajs/react';
 import {
     Check,
     ChevronDown,
@@ -24,6 +24,7 @@ import {
     SeatPair,
 } from '@/components/rooms/draughts/seat-rows';
 import { GameDrawing } from '@/components/rooms/game-drawing';
+import { reloadRoom } from '@/components/rooms/gone';
 import {
     GameSettings,
     useRoomChoice,
@@ -271,7 +272,7 @@ export default function RoomsShow({
                     clock={clock}
                     placeLabels={placeLabels}
                     refresh={refresh}
-                    onGone={() => router.reload()}
+                    onGone={() => reloadRoom(t('rooms.flash.gone'))}
                     motion={motion}
                     sound={sound}
                     icons={rivalry}
@@ -557,11 +558,12 @@ function HostRoom({
                                 type="button"
                                 variant="outline"
                                 size="sm"
-                                className="h-7 shrink-0 gap-1.5 rounded-full px-2.5 text-xs"
+                                // 36px drawn, 44px to a thumb: the bar stays one row above the games' chips.
+                                className="relative h-9 shrink-0 gap-1.5 rounded-full px-3 text-sm after:absolute after:inset-x-0 after:-inset-y-1"
                                 aria-label={t('rooms.setup.title')}
                                 onClick={() => setSettings(true)}
                             >
-                                <SlidersHorizontal className="size-3.5" />
+                                <SlidersHorizontal className="size-4" />
                                 {t('rooms.setup.title')}
                             </Button>
                         }

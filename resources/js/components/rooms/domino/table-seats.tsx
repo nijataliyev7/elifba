@@ -1,7 +1,12 @@
 import { Bot, Check, ChevronDown, Eye, Users } from 'lucide-react';
 import { useState } from 'react';
 import type { ChoiceTable } from '@/components/rooms/catalog';
-import { computerName, seatName } from '@/components/rooms/computer';
+import {
+    computerName,
+    computerNumbers,
+    seatKey,
+    seatName,
+} from '@/components/rooms/computer';
 import { partnerOf, TABLES } from '@/components/rooms/domino/places';
 import {
     seatGroups,
@@ -229,7 +234,9 @@ export function TableSeats({
 /**
  * The seats of the choice in one line, as the start screen shows them
  * beside the game: each seat's name in the order of the turns, `Bot` and
- * «Kompüter (Orta)» for the computer's. `big` is the screen's.
+ * «Kompüter (Orta)» for the computer's — numbered where it plays several
+ * seats («Kompüter 1 (Orta)», «Kompüter 2 (Orta)»), as the game's own
+ * pages name them. `big` is the screen's.
  */
 export function TableLine({
     table,
@@ -241,6 +248,9 @@ export function TableLine({
     big?: boolean;
 }) {
     const { t } = useTranslation();
+    const numbers = computerNumbers(
+        table.seats.map((id) => ({ player_id: id })),
+    );
 
     return (
         <span
@@ -263,7 +273,11 @@ export function TableLine({
                     )}
                     <span className="min-w-0 truncate">
                         {id === null
-                            ? computerName(t, table.computer)
+                            ? computerName(
+                                  t,
+                                  table.computer,
+                                  numbers.get(seatKey(null, seat)) ?? null,
+                              )
                             : seatName(t, players, id, null)}
                     </span>
                 </span>

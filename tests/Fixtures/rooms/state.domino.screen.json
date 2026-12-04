@@ -1,5 +1,5 @@
 {
-    "v": 11,
+    "v": 12,
     "revision": 3,
     "server_ms": 1795534808500,
     "room": {
@@ -220,6 +220,7 @@
             "place": null
         }
     ],
+    "final": null,
     "setup": {
         "kind": "domino",
         "mechanic": "domino_101",

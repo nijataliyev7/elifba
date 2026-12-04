@@ -5,6 +5,7 @@ import {
     COMPUTER_LEVELS,
     COMPUTER_SEAT,
     computerName,
+    computerNumbers,
     computerOf,
     computerSeat,
     isComputerKey,
@@ -69,6 +70,48 @@ describe("the computer's seat", () => {
             'rooms.computer.named{"level":"rooms.computer.level.2"}',
         );
         expect(computerName(t, null)).toBe('rooms.computer.name');
+    });
+
+    it('numbers the computer’s seats only where it plays several, in the order of the seats', () => {
+        const seats = (...ids: (string | null)[]) =>
+            ids.map((player_id) => ({ player_id }));
+
+        // One player and two computers, the solo domino table: «Kompüter 1», «Kompüter 2».
+        expect([...computerNumbers(seats('a', null, null))]).toEqual([
+            [seatKey(null, 1), 1],
+            [seatKey(null, 2), 2],
+        ]);
+        expect([...computerNumbers(seats(null, 'a', null, 'b'))]).toEqual([
+            [seatKey(null, 0), 1],
+            [seatKey(null, 2), 2],
+        ]);
+        // One computer, or none: no seat has a number.
+        expect(computerNumbers(seats('a', null)).size).toBe(0);
+        expect(computerNumbers(seats('a', 'b', null, 'c')).size).toBe(0);
+        expect(computerNumbers(seats('a', 'b')).size).toBe(0);
+    });
+
+    it('names a numbered computer with its number, before its level', () => {
+        expect(computerName(t, 2, 1)).toBe(
+            'rooms.computer.numbered_named{"number":1,"level":"rooms.computer.level.2"}',
+        );
+        expect(computerName(t, null, 2)).toBe(
+            'rooms.computer.numbered{"number":2}',
+        );
+
+        const numbers = computerNumbers([
+            { player_id: 'a' },
+            { player_id: null },
+            { player_id: null },
+        ]);
+
+        expect(seatName(t, [], seatKey(null, 2), 3, numbers)).toBe(
+            'rooms.computer.numbered_named{"number":2,"level":"rooms.computer.level.3"}',
+        );
+        // A key the numbers do not hold — a match's one computer — keeps its plain name.
+        expect(seatName(t, [], COMPUTER_SEAT, 3, numbers)).toBe(
+            'rooms.computer.named{"level":"rooms.computer.level.3"}',
+        );
     });
 
     it("names a seat by its key: the computer's, a player's as the state has it, «Oyunçu» otherwise", () => {

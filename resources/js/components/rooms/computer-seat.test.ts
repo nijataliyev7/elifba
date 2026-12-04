@@ -393,12 +393,23 @@ describe.each([
             escaped(translations['rooms.show.nameless']),
         );
 
+        // The computer earns nothing and stands in no ranking: its row has no points, the player's has (`FinalPoints`).
+        const POINTS = 'min-w-16';
+
+        expect(count(lost, POINTS)).toBe(1);
+
         const won = end(over(computer, 'white'), false);
 
-        expect(won).toContain(
+        // The winner's own phone says it once — «Siz qalib gəldiniz», not their own name after it; the screen names them.
+        expect(won).toContain(escaped(translations['rooms.game.won_you']));
+        expect(won).not.toContain(
+            escaped(t('rooms.match.won', { name: 'Rəşad Quliyev' })),
+        );
+        expect(end(over(computer, 'white'), true)).toContain(
             escaped(t('rooms.match.won', { name: 'Rəşad Quliyev' })),
         );
         expect(won).toContain(named);
         expect(count(won, BOT)).toBe(1);
+        expect(count(won, POINTS)).toBe(1);
     });
 });

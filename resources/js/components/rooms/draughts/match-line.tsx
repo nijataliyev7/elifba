@@ -7,6 +7,7 @@ import {
     TriangleAlert,
     Undo2,
 } from 'lucide-react';
+import { useState } from 'react';
 import type { ReactNode } from 'react';
 import { seatKey, seatName } from '@/components/rooms/computer';
 import { yourTurn } from '@/components/rooms/draughts/board';
@@ -72,6 +73,22 @@ export function MatchLine({
     big?: boolean;
 }) {
     const { t } = useTranslation();
+    // The viewer's own offer as the page drew it: when it goes while the match is still played, the rival declined it or
+    // answered it with a move — said in the line until the next move, since a refusal otherwise looks like a lost tap.
+    const offering =
+        seat !== null && match.phase === 'play' && match.offer === seat.color;
+    const [offer, setOffer] = useState<{
+        standing: boolean;
+        goneAt: number | null;
+    }>({ standing: offering, goneAt: null });
+
+    if (offer.standing !== offering) {
+        setOffer({
+            standing: offering,
+            goneAt: !offering && match.phase === 'play' ? match.ply : null,
+        });
+    }
+
     const sideOf = (color: string | null) =>
         match.sides.find((one) => one.color === color);
     const nameOf = (color: string | null) => {
@@ -153,6 +170,21 @@ export function MatchLine({
                         : t('rooms.match.offer.seen', {
                               name: nameOf(match.offer),
                           })}
+                </Part>,
+            );
+        }
+
+        if (
+            seat !== null &&
+            match.offer === null &&
+            offer.goneAt === match.ply
+        ) {
+            parts.push(
+                <Part
+                    key="offer-gone"
+                    icon={<Handshake aria-hidden className={icon} />}
+                >
+                    {t('rooms.match.offer.not_taken')}
                 </Part>,
             );
         }

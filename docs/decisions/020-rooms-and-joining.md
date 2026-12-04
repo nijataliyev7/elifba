@@ -57,3 +57,7 @@ The owner was asked (2026-11-17) whether a joiner needs an account. The advisor 
 ## What would make us revisit
 
 Hosts asking to let guests in without an account (a party where nobody will register), rooms larger than a table of friends (a hall, a broadcast), or abuse that the lobby and «Çıxar» do not stop.
+
+## Amended 2026-12-04 — what a removed player's open page does
+
+Decision 5 stands: a removed player is answered 404 on every room route, as any other account is, and `TeacherIsolationTest` pins it. What changes is the page that was open at that moment. It used to read itself again and draw the framework's «404 | Not Found» over a dead page. Now a room page whose reload is answered with an error leads to «Oyunlar» and says there «Bu oyun sizin üçün artıq açıq deyil.» (`rooms.flash.gone`; `reloadRoom()`, `resources/js/components/rooms/gone.ts`) — the same words for a removal and for a room deleted under the page, naming no room and no reason, so the page tells its viewer no more than the 404 did.

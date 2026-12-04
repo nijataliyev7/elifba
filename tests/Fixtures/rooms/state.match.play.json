@@ -1,5 +1,5 @@
 {
-    "v": 11,
+    "v": 12,
     "revision": 10,
     "server_ms": 1795534814000,
     "room": {
@@ -230,6 +230,7 @@
             "place": null
         }
     ],
+    "final": null,
     "setup": {
         "kind": "board",
         "mechanic": "draughts",

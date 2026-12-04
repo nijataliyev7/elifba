@@ -1,4 +1,4 @@
-import { seatKey } from '@/components/rooms/computer';
+import { computerNumbers, seatKey } from '@/components/rooms/computer';
 import { KNOCKOUT_MS, knockoutOf } from '@/components/rooms/domino/points';
 import { domino365 } from '@/components/rooms/domino/variant';
 import type { StandingGroup } from '@/components/rooms/standing-groups';
@@ -14,19 +14,23 @@ import type { RoomRankedPlayer, RoomSpent, RoomState } from '@/rooms/contract';
 
 /**
  * The rows a game's final opens (ADR 034 decision 25), the one place the
- * final looks at the game's kind: a race's are the state's ranking — the
- * room's standing once it is over; a board game's are its match's own two
- * places, the winner first or both first in a draw, by the outcome; a
- * domino game's are its own standing — the winning side's players first,
- * each with the points the game gave it, the others placed by their side's
- * balance (ADR 038 decision 50); a match or a domino game stopped without
- * a result opens none. A seat the computer played has no player (ADR 036
- * decision 11): its row is keyed `COMPUTER_SEAT` (`seatKey()`, with its
- * seat in a domino game), nobody's own.
+ * final looks at the game's kind — always the game's own result, never the
+ * room's standing over other games: a race's are its own ranking once it
+ * is over (the state's `final`, ADR 025 as amended 2026-12-04) — none when
+ * nobody won a point in it, as after a race stopped before a round closed
+ * —, and the state's ranking while it is live; a board game's are its
+ * match's own two places, the winner first or both first in a draw, by the
+ * outcome; a domino game's are its own standing — the winning side's
+ * players first, each with the points the game gave it, the others placed
+ * by their side's balance (ADR 038 decision 50); a match or a domino game
+ * stopped without a result opens none. A seat the computer played has no
+ * player (ADR 036 decision 11): its row is keyed `COMPUTER_SEAT`
+ * (`seatKey()`, with its seat in a domino game), nobody's own.
  */
 export function finalRows(
     state: Pick<RoomState, 'ranking' | 'match'> & {
         domino?: RoomState['domino'];
+        final?: RoomState['final'];
     },
 ): RoomRankedPlayer[] {
     const domino = state.domino ?? null;
@@ -42,7 +46,13 @@ export function finalRows(
     }
 
     if (state.match === null || state.match.phase !== 'over') {
-        return state.ranking;
+        const own = state.final ?? null;
+
+        if (own === null) {
+            return state.ranking;
+        }
+
+        return own.some((row) => row.place !== null) ? own : [];
     }
 
     return state.match.result.outcome === 'none'
@@ -69,6 +79,53 @@ export function finalSpent(
     return state.match !== null && state.match.phase === 'over'
         ? state.match.result.spent
         : [];
+}
+
+/**
+ * The score a domino game's final draws on each row, by the row's key (as
+ * `finalRows()` keys it): its side's balance in the game — the number the
+ * strip and every sheet showed —, so a row says «131» where the game was
+ * played to 101 and the points the room took from it stand beside it as
+ * «+3 xal» (ADR 038 decision 50 as amended 2026-12-04). Null for a race
+ * and a match, whose rows carry their points alone, and for a game
+ * stopped without a result. Read from the state: nothing is added up.
+ */
+export function finalScores(state: {
+    domino?: RoomState['domino'];
+}): ReadonlyMap<string, number> | null {
+    const domino = state.domino ?? null;
+
+    if (
+        domino === null ||
+        domino.phase !== 'over' ||
+        domino.result.ending === 'stopped'
+    ) {
+        return null;
+    }
+
+    const balances = new Map<number, number>(
+        domino.sides.map((side) => [side.side, side.balance]),
+    );
+
+    return new Map(
+        domino.result.standing.map((row) => [
+            seatKey(row.player_id, row.seat),
+            balances.get(row.side) ?? 0,
+        ]),
+    );
+}
+
+/**
+ * The numbers of the computer's seats in the final's rows, by their keys
+ * (`computerNumbers()`): a domino game's where the computer played several
+ * seats, so two rows are never one name; none otherwise.
+ */
+export function finalComputers(state: {
+    domino?: RoomState['domino'];
+}): ReadonlyMap<string, number> | undefined {
+    const domino = state.domino ?? null;
+
+    return domino === null ? undefined : computerNumbers(domino.seats);
 }
 
 /**
@@ -212,6 +269,7 @@ export function holdsFirst(
 export function viewerLost(
     state: Pick<RoomState, 'ranking' | 'match'> & {
         domino?: RoomState['domino'];
+        final?: RoomState['final'];
     },
     me: string | null,
 ): boolean {

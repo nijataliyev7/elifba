@@ -55,6 +55,13 @@ use InvalidArgumentException;
  * had it; which shape a game's is, the driver says (`DominoDriver::
  * shapeOf()`, ADR 039 decision 46).
  *
+ * Version 12 (ADR 025 as amended 2026-12-04) has `final`: an ended race's
+ * own ranking — its points over its closed rounds less its taunts, in
+ * dense places —, so that its final says who won that game while
+ * `ranking` stays the room's standing over every game. Null while a game
+ * is live, without a game, and for a board game and a domino game, whose
+ * result has a standing of its own.
+ *
  * @phpstan-import-type RoomSummaryArray from RoomSummaryData
  * @phpstan-import-type RoomViewerArray from RoomViewerData
  * @phpstan-import-type RoomPlayerArray from RoomPlayerData
@@ -66,15 +73,16 @@ use InvalidArgumentException;
  * @phpstan-import-type RoomTauntsArray from RoomTauntsData
  * @phpstan-import-type RoomVoiceArray from RoomVoiceData
  *
- * @phpstan-type RoomStateArray array{v: int, revision: int, server_ms: int, room: RoomSummaryArray, me: RoomViewerArray, players: list<RoomPlayerArray>, game: RoomGameArray|null, round: RoomRoundArray|null, match: RoomMatchArray|null, domino: array<string, mixed>|null, ranking: list<RoomRankedPlayerArray>, setup: RoomSetupArray|null, taunts: RoomTauntsArray|null, voice: RoomVoiceArray|null}
+ * @phpstan-type RoomStateArray array{v: int, revision: int, server_ms: int, room: RoomSummaryArray, me: RoomViewerArray, players: list<RoomPlayerArray>, game: RoomGameArray|null, round: RoomRoundArray|null, match: RoomMatchArray|null, domino: array<string, mixed>|null, ranking: list<RoomRankedPlayerArray>, final: list<RoomRankedPlayerArray>|null, setup: RoomSetupArray|null, taunts: RoomTauntsArray|null, voice: RoomVoiceArray|null}
  */
 final readonly class RoomStateData
 {
-    public const int VERSION = 11;
+    public const int VERSION = 12;
 
     /**
      * @param  list<RoomPlayerData>  $players
      * @param  list<RoomRankedPlayerData>  $ranking
+     * @param  list<RoomRankedPlayerData>|null  $final
      */
     public function __construct(
         public int $revision,
@@ -90,6 +98,7 @@ final readonly class RoomStateData
         public ?RoomTauntsData $taunts = null,
         public ?RoomVoiceData $voice = null,
         public RoomDominoData|RoomDomino365Data|null $domino = null,
+        public ?array $final = null,
     ) {
         $live = $game?->phase === RoomGamePhase::Live;
         $board = $game?->kind() === RoomGameKind::Board;
@@ -121,6 +130,10 @@ final readonly class RoomStateData
 
         if ($domino !== null && $live === ($domino->phase === RoomDominoPhase::Over)) {
             throw new InvalidArgumentException('A domino game is over exactly when its game is.');
+        }
+
+        if (($race && ! $live) !== ($final !== null)) {
+            throw new InvalidArgumentException('A race that is over has its own ranking, and nothing else has one.');
         }
 
         if ($live !== ($taunts !== null)) {
@@ -180,6 +193,7 @@ final readonly class RoomStateData
             taunts: $data['taunts'] === null ? null : RoomTauntsData::fromArray($data['taunts']),
             voice: $data['voice'] === null ? null : RoomVoiceData::fromArray($data['voice']),
             domino: $data['domino'] === null ? null : DominoDriver::dominoFromArray(($game ?? throw new InvalidArgumentException('A domino game has its game.'))->mechanic, $data['domino']),
+            final: $data['final'] === null ? null : array_map(RoomRankedPlayerData::fromArray(...), $data['final']),
         );
     }
 
@@ -200,6 +214,7 @@ final readonly class RoomStateData
             'match' => $this->match?->toArray(),
             'domino' => $this->domino?->toArray(),
             'ranking' => array_map(static fn (RoomRankedPlayerData $row): array => $row->toArray(), $this->ranking),
+            'final' => $this->final === null ? null : array_map(static fn (RoomRankedPlayerData $row): array => $row->toArray(), $this->final),
             'setup' => $this->setup?->toArray(),
             'taunts' => $this->taunts?->toArray(),
             'voice' => $this->voice?->toArray(),

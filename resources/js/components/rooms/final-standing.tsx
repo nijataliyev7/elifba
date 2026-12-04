@@ -7,7 +7,9 @@ import {
     seatName,
 } from '@/components/rooms/computer';
 import {
+    finalComputers,
     finalRows,
+    finalScores,
     finalSpent,
     finalTier,
     finalTimeline,
@@ -38,7 +40,9 @@ import type {
  * them; on a phone the viewer's own row «siz», its confetti the room's in
  * a room without a screen (`carriesRoom()`); on the screen (`big`) larger
  * and at the screen's pace. A match's row without a player is the
- * computer's, at the level the game says (`computerOf()`, ADR 036).
+ * computer's, at the level the game says (`computerOf()`, ADR 036) —
+ * numbered where a domino game has several (`finalComputers()`). A domino
+ * game's rows carry the game's own score (`finalScores()`).
  */
 export function GameFinal({
     state,
@@ -60,6 +64,8 @@ export function GameFinal({
             ranking={finalRows(state)}
             players={state.players}
             computer={computerOf(state.game)}
+            computers={finalComputers(state)}
+            scores={finalScores(state)}
             me={viewer}
             placeLabels={placeLabels}
             animate={animate}
@@ -90,12 +96,20 @@ export function GameFinal({
  *
  * A row of the seat nobody held in a match is the computer's (ADR 036
  * decision 15): `Bot` and «Kompüter (Orta)» where a player's name stands —
- * never «siz», since it is nobody's own.
+ * never «siz», since it is nobody's own, and no points: it earns none and
+ * stands in no ranking, so «0 xal» beside a winner would say nothing.
+ *
+ * With `scores` (a domino game, `finalScores()`) a row's number is its
+ * side's score in the game, counting up as the points do elsewhere, and
+ * the points the room took from the game stand small under the name —
+ * «+3 xal», with the taunts' «−1» beside them — only where there are any.
  */
 export function FinalStanding({
     ranking,
     players,
     computer = null,
+    computers,
+    scores = null,
     me,
     placeLabels,
     animate,
@@ -108,6 +122,10 @@ export function FinalStanding({
     players: RoomPlayer[];
     /** The level of the computer, for a match's row without a player; null without one. */
     computer?: RoomComputerLevel | null;
+    /** The numbers of a domino game's computer seats by their keys, where it has several (`computerNumbers()`). */
+    computers?: ReadonlyMap<string, number>;
+    /** A domino game's score by row (`finalScores()`); null where a row's number is its points. */
+    scores?: ReadonlyMap<string, number> | null;
     me: string | null;
     placeLabels: string[];
     /** The page saw the game end: the places open; otherwise they stand. */
@@ -124,7 +142,8 @@ export function FinalStanding({
     const groups = standingGroups(ranking, placeLabels);
     const timeline = finalTimeline(groups, big ? 'screen' : 'phone');
     const { t } = useTranslation();
-    const nameOf = (key: string) => seatName(t, players, key, computer);
+    const nameOf = (key: string) =>
+        seatName(t, players, key, computer, computers);
     const costs = new Map(spent.map((cost) => [cost.player_id, cost.count]));
     const winnerAt = timeline.winnerAt;
     const reveal = animate && !lost;
@@ -170,6 +189,7 @@ export function FinalStanding({
             tier={finalTier(group.place)}
             nameOf={nameOf}
             costs={costs}
+            scores={scores}
             me={me}
             opensAt={reveal ? timeline.opensAt[index] : null}
             big={big}
@@ -243,6 +263,7 @@ function Place({
     tier,
     nameOf,
     costs,
+    scores,
     me,
     opensAt,
     big,
@@ -253,6 +274,7 @@ function Place({
     /** A row's name by its key: a player's, or the computer's. */
     nameOf: (key: string) => string;
     costs: Map<string, number>;
+    scores: ReadonlyMap<string, number> | null;
     me: string | null;
     opensAt: number | null;
     big: boolean;
@@ -324,6 +346,24 @@ function Place({
             >
                 {group.rows.map((row) => {
                     const mine = row.player_id === me;
+                    const computer = isComputerKey(row.player_id);
+                    // A phone's row is too short for a long name beside «siz» and the points: it takes a second line, never «Orxan Hüse…».
+                    const nameClass = big
+                        ? 'truncate'
+                        : 'line-clamp-2 leading-tight [overflow-wrap:anywhere]';
+                    const cost = costs.get(row.player_id) ?? 0;
+                    const score = scores?.get(row.player_id);
+                    const you = mine && (
+                        <span className="shrink-0 rounded-full bg-background px-2 py-0.5 text-xs font-medium text-muted-foreground">
+                            {t('rooms.show.you')}
+                        </span>
+                    );
+                    const taunts = cost > 0 && (
+                        <SpentMark
+                            count={cost}
+                            className={big ? 'text-[0.6em]' : 'text-sm'}
+                        />
+                    );
 
                     return (
                         <li
@@ -337,31 +377,76 @@ function Place({
                                 mine && !golden && 'bg-accent',
                             )}
                         >
-                            {isComputerKey(row.player_id) && (
+                            {computer && (
                                 <Bot
                                     aria-hidden
                                     className="size-[1em] shrink-0"
                                 />
                             )}
-                            <span className="min-w-0 flex-1 truncate">
-                                {nameOf(row.player_id)}
-                            </span>
-                            {mine && (
-                                <span className="shrink-0 rounded-full bg-background px-2 py-0.5 text-xs font-medium text-muted-foreground">
-                                    {t('rooms.show.you')}
-                                </span>
+                            {score === undefined ? (
+                                <>
+                                    <span
+                                        className={cn(
+                                            'min-w-0 flex-1',
+                                            nameClass,
+                                        )}
+                                    >
+                                        {nameOf(row.player_id)}
+                                    </span>
+                                    {you}
+                                    {taunts}
+                                    {/* The computer earns nothing and stands in no ranking: its row has a name and no «0 xal». */}
+                                    {!computer && (
+                                        <FinalPoints
+                                            points={row.points}
+                                            opensAt={opensAt}
+                                            big={big}
+                                        />
+                                    )}
+                                </>
+                            ) : (
+                                <>
+                                    <span className="flex min-w-0 flex-1 flex-col">
+                                        <span
+                                            className={cn(
+                                                'flex min-w-0 items-center gap-2',
+                                                big && 'gap-[1.6vh]',
+                                            )}
+                                        >
+                                            <span
+                                                className={cn(
+                                                    'min-w-0',
+                                                    nameClass,
+                                                )}
+                                            >
+                                                {nameOf(row.player_id)}
+                                            </span>
+                                            {you}
+                                        </span>
+                                        {(row.points > 0 || cost > 0) && (
+                                            <span
+                                                data-gained
+                                                className={cn(
+                                                    'flex items-center gap-1.5 font-medium text-muted-foreground tabular-nums',
+                                                    big
+                                                        ? 'text-[2vh]'
+                                                        : 'text-xs',
+                                                )}
+                                            >
+                                                {t('rooms.game.points_won', {
+                                                    count: row.points,
+                                                })}
+                                                {taunts}
+                                            </span>
+                                        )}
+                                    </span>
+                                    <FinalScore
+                                        score={score}
+                                        opensAt={opensAt}
+                                        big={big}
+                                    />
+                                </>
                             )}
-                            {(costs.get(row.player_id) ?? 0) > 0 && (
-                                <SpentMark
-                                    count={costs.get(row.player_id) ?? 0}
-                                    className={big ? 'text-[0.6em]' : 'text-sm'}
-                                />
-                            )}
-                            <FinalPoints
-                                points={row.points}
-                                opensAt={opensAt}
-                                big={big}
-                            />
                         </li>
                     );
                 })}
@@ -395,6 +480,35 @@ function FinalPoints({
             )}
         >
             {t('rooms.game.points', { count: shown })}
+        </span>
+    );
+}
+
+/** A domino game's score on its row of the final: the side's balance, counted up from 0 as its place opens. */
+function FinalScore({
+    score,
+    opensAt,
+    big,
+}: {
+    score: number;
+    opensAt: number | null;
+    big: boolean;
+}) {
+    const shown = useCountUp(score, {
+        enabled: opensAt !== null,
+        delay: (opensAt ?? 0) + 150,
+        duration: 650,
+    });
+
+    return (
+        <span
+            data-score={score}
+            className={cn(
+                'shrink-0 text-right whitespace-nowrap tabular-nums',
+                big ? 'min-w-[9vh]' : 'min-w-11',
+            )}
+        >
+            {shown}
         </span>
     );
 }

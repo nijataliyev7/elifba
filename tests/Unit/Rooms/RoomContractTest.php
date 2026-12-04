@@ -111,6 +111,8 @@ it('has every phase\'s fixture, the answer and the receipt', function (): void {
         'state.domino365.watch', 'state.domino365.screen', 'state.domino365.barred',
         'state.domino365.sheet.finished', 'state.domino365.sheet.capped', 'state.domino365.sheet.tied',
         'state.domino365.over', 'state.domino365.double', 'state.domino365.knockout', 'state.domino365.stopped',
+        // ADR 025 as amended 2026-12-04: a room's second race over — the game's own winner trails the room's standing.
+        'state.over.second',
     ]);
 });
 
@@ -274,7 +276,7 @@ it('says each player\'s «Hazıram» at v 7: never the host\'s, an absent player
         }
     }
 
-    expect($marked)->toBe(['state.lobby', 'state.over']);
+    expect($marked)->toBe(['state.lobby', 'state.over', 'state.over.second']);
 });
 
 it('carries an anagram\'s clue and its orders at v 8, and in every other question none', function (): void {
@@ -364,12 +366,48 @@ it('carries a buyer\'s letters at v 8 only while the round takes answers, and th
         ->and(fn () => RoomLettersData::fromArray([...$letters, 'orders' => [[...$letters['orders'][0], $letters['bought'][0]]]]))->toThrow(InvalidArgumentException::class);
 });
 
+it('gives a race that is over its own ranking at v 12, and nothing else one', function (): void {
+    // ADR 025 as amended 2026-12-04: the final says who won that game; `ranking` stays the room's standing.
+    foreach (array_filter(array_keys(roomPayloads()), static fn (string $name): bool => str_starts_with($name, 'state.')) as $name) {
+        $state = roomFixture($name);
+        $ended = ($state['game']['kind'] ?? null) === 'race' && $state['game']['phase'] === 'over';
+
+        expect(array_key_exists('final', $state))->toBeTrue($name)
+            ->and($state['final'] !== null)->toBe($ended, $name);
+
+        if ($ended) {
+            // The same rows as the room's standing — every player not removed —, placed by this game alone.
+            expect(array_column($state['final'], 'player_id'))->toEqualCanonicalizing(array_column($state['ranking'], 'player_id'), $name);
+        }
+    }
+
+    // A room's second game: its winner is not the room's leader, and each row has no more than the room gave it.
+    $second = roomFixture('state.over.second');
+    $room = array_column($second['ranking'], 'points', 'player_id');
+
+    expect($second['final'][0]['place'])->toBe(1)
+        ->and($second['final'][0]['player_id'])->not->toBe($second['ranking'][0]['player_id']);
+
+    foreach ($second['final'] as $row) {
+        expect($row['points'])->toBeLessThanOrEqual($room[$row['player_id']]);
+    }
+
+    $over = roomFixture('state.over');
+    $answer = roomFixture('state.answer');
+
+    expect(fn () => RoomStateData::fromArray([...$over, 'final' => null]))->toThrow(InvalidArgumentException::class, 'own ranking')
+        ->and(fn () => RoomStateData::fromArray([...$answer, 'final' => $over['final']]))->toThrow(InvalidArgumentException::class, 'own ranking')
+        ->and(fn () => RoomStateData::fromArray([...roomFixture('state.lobby'), 'final' => []]))->toThrow(InvalidArgumentException::class, 'own ranking')
+        ->and(fn () => RoomStateData::fromArray([...roomFixture('state.match.over'), 'final' => []]))->toThrow(InvalidArgumentException::class, 'own ranking')
+        ->and(fn () => RoomStateData::fromArray([...roomFixture('state.domino.over'), 'final' => []]))->toThrow(InvalidArgumentException::class, 'own ranking');
+});
+
 it('says the room\'s voice at v 5, each player\'s standing only while it is on, and nothing of it in a closed room', function (): void {
     foreach (array_filter(array_keys(roomPayloads()), static fn (string $name): bool => str_starts_with($name, 'state.')) as $name) {
         $state = roomFixture($name);
 
-        expect($state['v'])->toBe(11, $name)
-            ->and(RoomStateData::VERSION)->toBe(11)
+        expect($state['v'])->toBe(12, $name)
+            ->and(RoomStateData::VERSION)->toBe(12)
             ->and(array_key_last($state))->toBe('voice', $name);
 
         foreach ($state['players'] as $player) {

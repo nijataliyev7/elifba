@@ -72,8 +72,9 @@ export function MatchEnd({
             : Trophy;
     const heading = stopped
         ? t('rooms.match.stopped')
-        : won && winnerName !== null
-          ? `${t('rooms.game.won_you')} · ${t('rooms.match.won', { name: winnerName })}`
+        : won
+          ? // The winner's own phone says it once: «Siz qalib gəldiniz», not their own name after it.
+            t('rooms.game.won_you')
           : lost && winnerName !== null
             ? t('rooms.domino.lost_you', { names: winnerName })
             : winnerName !== null
@@ -94,18 +95,16 @@ export function MatchEnd({
             icon={Icon}
             muted={stopped || lost}
             lines={[
-                { text: `${t('rooms.game.over')} · ${gameSummary(t, game)}` },
+                {
+                    text: `${t('rooms.game.over')} · ${gameSummary(t, game)}`,
+                    wrap: !big,
+                },
                 { text: heading, strong: true },
-                ...(stopped
-                    ? []
-                    : [
-                          {
-                              text: lost
-                                  ? `${endingText} · ${t('rooms.game.consolation')}`
-                                  : endingText,
-                              wrap: true,
-                          },
-                      ]),
+                // The reason is a sentence of its own, and the word of comfort another: never «Vaxtınız bitdi. · Ruhdan…».
+                ...(stopped ? [] : [{ text: endingText, wrap: true }]),
+                ...(lost
+                    ? [{ text: t('rooms.game.consolation'), wrap: true }]
+                    : []),
             ]}
             big={big}
         />
@@ -161,7 +160,9 @@ export function MatchEnd({
             <div className="relative -mx-2">
                 {board}
                 {replay !== undefined && replay !== null && (
-                    <div className="absolute inset-0 z-10 flex items-center justify-center rounded-lg bg-background/75 p-4 backdrop-blur-[2px]">
+                    // Over the board's top, under a veil the pieces read through: the host sees the position that ended the
+                    // match, and the next seats and the ready count stand above the bottom bar at 375 × 667.
+                    <div className="absolute inset-0 z-10 flex items-start justify-center rounded-lg bg-background/35 p-4">
                         {replay}
                     </div>
                 )}

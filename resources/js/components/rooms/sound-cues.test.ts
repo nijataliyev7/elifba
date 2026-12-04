@@ -177,6 +177,8 @@ function heard(
 const names = (played: { cue: RoomCue }[]) =>
     played.map(({ cue }) => cue.sound);
 
+// A race that is over opens its own ranking (the state's `final`, v 12): a test that changes who won changes both.
+const NOBODY = over.ranking.map((row) => ({ ...row, points: 0, place: null }));
 const overTimeline = finalTimeline(standingGroups(over.ranking, []), 'screen');
 const winnerAt = overTimeline.winnerAt ?? -1;
 /** The fixture's final has a first and a second place, then two players without points. */
@@ -220,11 +222,8 @@ describe('roomCues on the screen', () => {
     it('rolls only towards a first place, and plays nothing for a final nobody scored in', () => {
         const nobody = {
             ...over,
-            ranking: over.ranking.map((row) => ({
-                ...row,
-                points: 0,
-                place: null,
-            })),
+            ranking: NOBODY,
+            final: NOBODY,
         } as State;
 
         expect(
@@ -356,15 +355,17 @@ describe('roomCues on the screen', () => {
     });
 
     it('hits the third and the second place as they open, then rolls to the first', () => {
+        const FIVE = [
+            { player_id: 'p1', points: 90, place: 1 },
+            { player_id: 'p2', points: 70, place: 2 },
+            { player_id: 'p3', points: 60, place: 3 },
+            { player_id: 'p4', points: 30, place: 4 },
+            { player_id: 'p5', points: 0, place: null },
+        ];
         const five = {
             ...over,
-            ranking: [
-                { player_id: 'p1', points: 90, place: 1 },
-                { player_id: 'p2', points: 70, place: 2 },
-                { player_id: 'p3', points: 60, place: 3 },
-                { player_id: 'p4', points: 30, place: 4 },
-                { player_id: 'p5', points: 0, place: null },
-            ],
+            ranking: FIVE,
+            final: FIVE,
         } as State;
         const timeline = finalTimeline(
             standingGroups(five.ranking, []),
@@ -471,17 +472,16 @@ describe('roomCues on the screen', () => {
 describe("roomCues and the winner's cheer (ADR 030)", () => {
     /** The fixture's final with `first` holding the first place together, in this order, and the rest after them. */
     function sharedFirst(first: string[]): State {
-        return {
-            ...over,
-            ranking: [
-                ...first.map((player_id) => ({
-                    player_id,
-                    points: 74,
-                    place: 1,
-                })),
-                { player_id: 'p9', points: 20, place: 2 },
-            ],
-        } as State;
+        const rows = [
+            ...first.map((player_id) => ({
+                player_id,
+                points: 74,
+                place: 1,
+            })),
+            { player_id: 'p9', points: 20, place: 2 },
+        ];
+
+        return { ...over, ranking: rows, final: rows } as State;
     }
 
     const finalOf = (shown: State, speaker: RoomSpeaker = 'screen') =>
@@ -549,11 +549,8 @@ describe("roomCues and the winner's cheer (ADR 030)", () => {
     it('cheers nobody when nobody holds the first place', () => {
         const nobody = {
             ...over,
-            ranking: over.ranking.map((row) => ({
-                ...row,
-                points: 0,
-                place: null,
-            })),
+            ranking: NOBODY,
+            final: NOBODY,
         } as State;
 
         expect(finalOf(nobody)).toEqual([]);
@@ -823,22 +820,14 @@ describe('roomCues and the call for «Hazıram» (ADR 035 as amended 2026-11-21)
             (phone.winnerAt ?? -1) + FANFARE_MS + CALL_AFTER_CHEER_MS,
         );
 
-        // Nobody in first place: a little after the last place opened.
+        // Nobody won a point in the game — stopped before a round closed —: no final opens, so the call comes a little after the end.
         const nobody = {
             ...over,
-            ranking: over.ranking.map((row) => ({
-                ...row,
-                points: 0,
-                place: null,
-            })),
+            ranking: NOBODY,
+            final: NOBODY,
         } as State;
-        const empty = finalTimeline(
-            standingGroups(nobody.ranking, []),
-            'screen',
-        );
 
-        expect(empty.winnerAt).toBeNull();
-        expect(readyCallAt(nobody, 'screen')).toBe(empty.endsAt + CALL_GAP_MS);
+        expect(readyCallAt(nobody, 'screen')).toBe(CALL_GAP_MS);
     });
 
     it("chimes once on a player's phone that saw the game end, with a screen or without one", () => {

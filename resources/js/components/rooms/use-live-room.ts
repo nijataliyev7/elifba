@@ -1,5 +1,6 @@
-import { router } from '@inertiajs/react';
 import { useEffect, useRef, useState } from 'react';
+import { reloadRoom } from '@/components/rooms/gone';
+import { useTranslation } from '@/hooks/use-translation';
 import { state as stateRoute } from '@/routes/rooms';
 import { followRoom, serverClock } from '@/rooms/clock';
 import type { RoomFollow, ServerClock } from '@/rooms/clock';
@@ -27,13 +28,16 @@ function newer(next: RoomState, shown: RoomState | null): boolean {
  * tell it of a change, and whenever it is shown again (`onShown()`). A
  * page sends no client event, and a fetched state older than the
  * one shown is dropped. A room that refused the viewer reloads the page,
- * which says why; one that closed calls `onClosed` (by default the same
- * reload: the room page becomes its results).
+ * which says why — and where the room answers that reload with an error
+ * (a player the host removed, a room deleted under the page) the page
+ * leads to «Oyunlar» with a sentence there (`reloadRoom()`); one that
+ * closed calls `onClosed` (by default the same reload: the room page
+ * becomes its results).
  */
 export function useLiveRoom({
     room,
     initial,
-    onClosed = () => router.reload(),
+    onClosed,
     answers = true,
     beatMs = null,
 }: {
@@ -58,6 +62,7 @@ export function useLiveRoom({
     clock: ServerClock;
     refresh: () => void;
 } {
+    const { t } = useTranslation();
     const [state, setState] = useState(initial);
     const [clock] = useState(() => serverClock());
     const live = room.status === 'open' && initial !== null;
@@ -68,11 +73,16 @@ export function useLiveRoom({
     const firstRevision = useRef(initial?.revision ?? 0);
     // Two fetches may answer out of order: an older state never covers a newer one.
     const shown = useRef<RoomState | null>(initial);
+    // The page reads itself again: what it then says, or «Oyunlar» with these words where the room answers with an error.
+    const reload = useRef(() => {});
     const closed = useRef(onClosed);
 
     useEffect(() => {
+        const gone = t('rooms.flash.gone');
+
+        reload.current = () => reloadRoom(gone);
         closed.current = onClosed;
-    }, [onClosed]);
+    }, [onClosed, t]);
 
     useEffect(() => {
         if (initial === null) {
@@ -133,7 +143,7 @@ export function useLiveRoom({
 
                 if (result.kind === 'refused') {
                     // Removed, gone or closed: the page says which.
-                    router.reload();
+                    reload.current();
 
                     return;
                 }
@@ -149,7 +159,7 @@ export function useLiveRoom({
                 watch.seen(next.revision);
 
                 if (next.room.status !== room.status) {
-                    closed.current();
+                    (closed.current ?? reload.current)();
                 } else {
                     setState(next);
                     follow.show(next);

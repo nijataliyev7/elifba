@@ -589,8 +589,8 @@ describe('the live voice (C3)', () => {
         players: state.players.map((player) => ({ ...player, voice: null })),
     });
 
-    it("reads every state at v 11, with the voice and each player's standing", () => {
-        expect(ROOM_STATE_VERSION).toBe(11);
+    it("reads every state at v 12, with the voice and each player's standing", () => {
+        expect(ROOM_STATE_VERSION).toBe(12);
 
         for (const [path, value] of payloads) {
             if (!path.includes('/state.')) {
@@ -599,7 +599,11 @@ describe('the live voice (C3)', () => {
 
             const state = value as State;
 
-            expect(state.v, path).toBe(11);
+            expect(state.v, path).toBe(12);
+            // v 12 (ADR 025 as amended 2026-12-04): a race that is over has its own ranking, nothing else one.
+            expect(state.final !== null, path).toBe(
+                state.game?.kind === 'race' && state.game.phase === 'over',
+            );
             expect('voice' in state, path).toBe(true);
             expect('domino' in state, path).toBe(true);
             expect(

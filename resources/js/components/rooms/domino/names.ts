@@ -1,4 +1,8 @@
-import { seatKey, seatName } from '@/components/rooms/computer';
+import {
+    computerNumbers,
+    seatKey,
+    seatName,
+} from '@/components/rooms/computer';
 import { firstName } from '@/components/rooms/domino/places';
 import { sideKey, viewerSide } from '@/components/rooms/domino/sides';
 import type { DominoSideRef } from '@/components/rooms/domino/sides';
@@ -21,7 +25,12 @@ import type {
 /** What naming reads of either game: its seats and its sides (a side of «Telefon 365» is «101»'s but for its account). */
 type Seats = Pick<RoomDomino, 'seats'> & { sides: DominoSideRef[] };
 
-/** A seat's name: its player's full name, or its first one (`short`), or the computer's with its level. */
+/**
+ * A seat's name: its player's full name, or its first one (`short`), or the
+ * computer's with its level — and, where the computer plays several seats
+ * of the game, with its number («Kompüter 2 (Orta)», `computerNumbers()`),
+ * so two computers are never one name.
+ */
 export function dominoSeatName(
     t: Translate,
     players: readonly Pick<RoomPlayer, 'id' | 'name'>[],
@@ -31,7 +40,13 @@ export function dominoSeatName(
     short = false,
 ): string {
     const id = domino.seats[seat]?.player_id ?? null;
-    const name = seatName(t, players, seatKey(id, seat), level);
+    const name = seatName(
+        t,
+        players,
+        seatKey(id, seat),
+        level,
+        computerNumbers(domino.seats),
+    );
 
     return short && id !== null ? firstName(name) : name;
 }
@@ -94,7 +109,7 @@ export function dominoSideName(
     const side = domino.sides.find((one) => sideKey(domino, one) === key);
 
     if (side === undefined) {
-        return seatName(t, players, key, level);
+        return seatName(t, players, key, level, computerNumbers(domino.seats));
     }
 
     if (side.seats.length === 1) {

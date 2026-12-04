@@ -128,6 +128,7 @@ final class RoomState
                 $live => RoomRanking::ofGame($game, $nowMs, $rows),
                 default => RoomRanking::ofRoom($room, $nowMs, $rows),
             },
+            final: $game !== null && ! $live ? RoomGameDriver::of($game->mechanic)->ownRanking($game, $rows, $nowMs) : null,
             setup: $setup === null ? null : RoomSetupData::of($setup, $game !== null && ! $live && $setup->playedIn($game)),
             taunts: $game !== null && $live ? self::taunts($room, $game, $mine, $nowMs, $screen) : null,
             voice: $voiceData,

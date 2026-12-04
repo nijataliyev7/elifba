@@ -205,6 +205,8 @@ export type SideMarks = Record<string, { lead?: ReactNode; tail?: ReactNode }>;
  */
 export type StripNaming = {
     nameOf: (key: string | null) => string;
+    /** A computer's side on a phone's half, which has no room for its level: «Kompüter», or «Kompüter 2» where several play; absent, «Kompüter». */
+    shortOf?: (key: string) => string;
     you: string;
     target: number;
     bank: number;
@@ -394,6 +396,7 @@ export function RivalryStrip({
                                 : null
                         }
                         nameOf={nameOf}
+                        shortOf={naming?.shortOf}
                         players={names}
                         placeLabels={placeLabels}
                         icons={icons}
@@ -437,6 +440,7 @@ export function RivalryStrip({
                         pair={drawn}
                         name={null}
                         nameOf={nameOf}
+                        shortOf={naming?.shortOf}
                         players={names}
                         placeLabels={placeLabels}
                         icons={icons}
@@ -623,6 +627,7 @@ function Side({
     pair,
     name,
     nameOf,
+    shortOf,
     players,
     placeLabels,
     icons,
@@ -634,6 +639,7 @@ function Side({
     pair: RivalPair;
     name: string | null;
     nameOf: (id: string | null) => string;
+    shortOf?: (key: string) => string;
     players: Map<string, RoomPlayer>;
     placeLabels: string[];
     icons: RivalryIcons | null;
@@ -682,9 +688,11 @@ function Side({
         ),
         <span key="name" className="min-w-0 truncate font-semibold">
             {computer && !big ? (
-                // A phone's half has no room for the level: «Kompüter» is drawn, the level read out.
+                // A phone's half has no room for the level: «Kompüter» is drawn — numbered where several play —, the level read out.
                 <>
-                    <span aria-hidden>{t('rooms.computer.name')}</span>
+                    <span aria-hidden>
+                        {shortOf?.(row.player_id) ?? t('rooms.computer.name')}
+                    </span>
                     <span className="sr-only">{nameOf(row.player_id)}</span>
                 </>
             ) : (
@@ -732,8 +740,11 @@ function Side({
     return (
         <span
             className={cn(
-                'flex max-w-1/2 min-w-0 items-center',
-                big ? 'gap-[1vh]' : 'gap-[5px]',
+                'flex min-w-0 items-center',
+                // On a phone a side takes what its words need and the other side the rest: «Siz» is never cut, and the rival's
+                // name is cut only when the row is full — not at half of it while the other half stands empty.
+                big ? 'max-w-1/2 gap-[1vh]' : 'gap-[5px]',
+                !big && name !== null && 'shrink-0',
                 right
                     ? 'justify-end text-rival-right-text'
                     : 'text-rival-left-text',

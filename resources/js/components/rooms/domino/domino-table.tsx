@@ -465,7 +465,15 @@ export function DominoTable({
                 ref={(element) => {
                     chipRefs.current[seat] = element;
                 }}
-                name={dominoSeatName(t, players, domino, computer, seat, !big)}
+                // A computer's chip has no room for its level: «Kompüter», numbered where several play («Kompüter 2»).
+                name={dominoSeatName(
+                    t,
+                    players,
+                    domino,
+                    one.standing === 'computer' ? null : computer,
+                    seat,
+                    !big,
+                )}
                 fullName={dominoSeatName(t, players, domino, computer, seat)}
                 computer={one.standing === 'computer'}
                 playedFor={one.standing === 'away' || one.standing === 'left'}
@@ -1102,7 +1110,7 @@ function SeatChip({
             )}
             aria-hidden
         >
-            {computer ? t('rooms.computer.name') : name}
+            {name}
         </span>
     );
     const bot = (computer || playedFor) && <Bot aria-hidden className={icon} />;

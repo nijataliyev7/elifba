@@ -1,4 +1,4 @@
-import { Pencil, Trophy, X } from 'lucide-react';
+import { ChevronRight, Pencil, Trophy, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { choiceParts } from '@/components/rooms/catalog';
 import type { SetupChoice } from '@/components/rooms/catalog';
@@ -271,18 +271,25 @@ export function StandingCard({
                         aria-hidden
                         className="size-4 shrink-0 text-amber-600 dark:text-amber-400"
                     />
-                    <span className="shrink-0 font-semibold">
-                        {t('rooms.game.standing')}
+                    {/* On a narrow phone the leader's line goes under the label, whole: cut on the label's line it lost its points. */}
+                    <span className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-2.5">
+                        <span className="shrink-0 font-semibold">
+                            {t('rooms.game.standing')}
+                        </span>
+                        <span className="min-w-0 truncate text-muted-foreground">
+                            {t('rooms.start.leader', {
+                                place: first.label ?? '',
+                                name: names,
+                                points: t('rooms.game.points', {
+                                    count: first.rows[0]?.points ?? 0,
+                                }),
+                            })}
+                        </span>
                     </span>
-                    <span className="min-w-0 truncate text-muted-foreground">
-                        {t('rooms.start.leader', {
-                            place: first.label ?? '',
-                            name: names,
-                            points: t('rooms.game.points', {
-                                count: first.rows[0]?.points ?? 0,
-                            }),
-                        })}
-                    </span>
+                    <ChevronRight
+                        aria-hidden
+                        className="size-4 shrink-0 text-muted-foreground"
+                    />
                 </button>
             </DialogTrigger>
             <DialogContent

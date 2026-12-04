@@ -159,6 +159,8 @@ export function DominoStrip({
                         viewer,
                         key,
                     ),
+                shortOf: (key) =>
+                    dominoSideName(t, state.players, domino, null, viewer, key),
                 you: t(pairs ? 'rooms.rivalry.us' : 'rooms.rivalry.you'),
                 target: game.target,
                 bank: classic?.bank ?? 0,

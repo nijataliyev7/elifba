@@ -436,6 +436,30 @@ describe('names and sides', () => {
         expect(dominoSeatName(t, players, computer, 2, 3)).toBe(
             'rooms.computer.named(level=rooms.computer.level.2)',
         );
+
+        // Two computers at one table are never one name: numbered in the order of the seats, on a chip without the level.
+        const two = {
+            ...computer,
+            seats: computer.seats.map((seat) =>
+                seat.seat === 1
+                    ? {
+                          ...seat,
+                          player_id: null,
+                          standing: 'computer' as const,
+                      }
+                    : seat,
+            ),
+        };
+
+        expect(dominoSeatName(t, players, two, 2, 1)).toBe(
+            'rooms.computer.numbered_named(number=1,level=rooms.computer.level.2)',
+        );
+        expect(dominoSeatName(t, players, two, 2, 3, true)).toBe(
+            'rooms.computer.numbered_named(number=2,level=rooms.computer.level.2)',
+        );
+        expect(dominoSeatName(t, players, two, null, 3, true)).toBe(
+            'rooms.computer.numbered(number=2)',
+        );
         expect(sideTone(d, fixture.me.player_id, 1)).toBe('left');
         expect(sideTone(d, fixture.me.player_id, 0)).toBe('right');
         expect(sideTone(d, null, 0)).toBe('left');

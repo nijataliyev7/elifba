@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import {
     nextSquares,
+    startsOf,
     tapSquare,
     untapAll,
 } from '@/components/rooms/draughts/taps';
@@ -24,6 +25,8 @@ export type MatchActs = {
     taps: string[];
     /** The squares the begun path may land on next. */
     marks: Set<string>;
+    /** While capturing is compulsory and no piece is lifted: the pieces a capture may begin with — the others lift nothing. */
+    musts: Set<string>;
     /** The viewer's move posted at this ply, until the state has it. */
     pending: string[] | null;
     /** The move this page posted last, whatever its receipt said: an arrival of it need not slide (`ownArrival()`). */
@@ -196,6 +199,12 @@ export function useMatchActs({
     return {
         taps: squares,
         marks: nextSquares(paths, squares),
+        musts:
+            match.phase === 'play' &&
+            match.legal?.capture === true &&
+            squares.length === 0
+                ? startsOf(paths)
+                : new Set<string>(),
         pending,
         posted: sent,
         failed: mine?.status === 'failed',

@@ -33,12 +33,16 @@ import type { RoomDominoGame, RoomState } from '@/rooms/contract';
 /**
  * A domino game's end (docs/frontend.md rule 15 "Domino" → "The end", ADR
  * 038 decision 50): under «Oyun bitdi» who won — «Siz qalib gəldiniz» on
- * the winning side's phones, «:names qalib gəldi» elsewhere, the computer
- * named as «Kompüter (Orta)» — the score of the balances («101 : 43») and,
- * after a dry win, «Quru qələbə» with an icon; then the final of the
- * game's own places (`finalRows()`, `FinalStanding`) with its confetti,
- * hits, roll, fanfare and cheer as after any game; then the last hand's
- * sheet, the table as it ended and the room's standing as the plain card.
+ * the winning side's phones, «Siz uduzdunuz · :names qalib gəldi» on the
+ * others', «:names qalib gəldi» elsewhere, the computer named as «Kompüter
+ * (Orta)» — and, after a dry win, «Quru qələbə» with an icon; then the
+ * final of the game's own places (`finalRows()`, `FinalStanding`), each
+ * row with its side's score in the game (`finalScores()`) and under the
+ * name the points the room took from it («+3 xal») — no bare «101 : 43»
+ * that names nobody (ADR 038 decision 50 as amended 2026-12-04) — with its
+ * confetti, hits, roll, fanfare and cheer as after any game; then the last
+ * hand's sheet, the table as it ended and the room's standing as the
+ * plain card.
  * A game the host stopped says «Oyun dayandırıldı» and has no final.
  * `big` is the screen's.
  *
@@ -144,25 +148,22 @@ export function DominoEnd({
           : lost
             ? t('rooms.domino.lost_you', { names })
             : t('rooms.domino.won', { names });
-    const score = domino.sides.map((side) => side.balance).join(' : ');
 
+    // The score stands on the final's rows, each beside its name (`finalScores()`): a bare «131 : 38 : 22» here named nobody.
     const head = (
         <EndHead
             icon={stopped ? CircleStop : lost ? Medal : Trophy}
             muted={stopped || lost}
             lines={[
-                { text: `${t('rooms.game.over')} · ${gameSummary(t, game)}` },
+                {
+                    text: `${t('rooms.game.over')} · ${gameSummary(t, game)}`,
+                    // A phone's line is too short for the game, its turn, its table and its computer: it wraps there.
+                    wrap: !big,
+                },
                 { text: heading, strong: true },
-                ...(stopped
-                    ? []
-                    : lost
-                      ? [
-                            {
-                                text: `${score} · ${t('rooms.game.consolation')}`,
-                                wrap: true,
-                            },
-                        ]
-                      : [{ text: score }]),
+                ...(lost
+                    ? [{ text: t('rooms.game.consolation'), wrap: true }]
+                    : []),
             ]}
             big={big}
         />
@@ -234,8 +235,15 @@ export function DominoEnd({
             now={null}
             big={big}
             still
-            // On the screen a third of its height, so the end stands on one screen with the last sheet under it.
-            className={big ? 'h-[30vh]' : 'h-64'}
+            // On the screen a third of its height, so the end stands on one screen with the last sheet under it. On the host's
+            // phone it is the backdrop of «Yenidən oyna»: lower, so the capsule stands above the bottom bar at 375 × 667.
+            className={
+                big
+                    ? 'h-[30vh]'
+                    : replay !== undefined && replay !== null
+                      ? 'h-44'
+                      : 'h-64'
+            }
         />
     );
 
@@ -277,7 +285,7 @@ export function DominoEnd({
             <div className="relative">
                 {table}
                 {replay !== undefined && replay !== null && (
-                    <div className="absolute inset-0 z-10 flex items-center justify-center rounded-xl bg-background/75 p-4 backdrop-blur-[2px]">
+                    <div className="absolute inset-0 z-10 flex items-center justify-center rounded-xl bg-background/35 p-4">
                         {replay}
                     </div>
                 )}

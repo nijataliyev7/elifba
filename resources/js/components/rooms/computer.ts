@@ -70,11 +70,49 @@ export function computerOf(
     return game?.computer ?? null;
 }
 
-/** «Kompüter (Orta)»: the computer with its level; «Kompüter» where the level is not known. */
+/**
+ * The numbers a game's computer seats are told apart by, by their keys
+ * (`seatKey()` with the seat): 1 for the first seat the computer plays in
+ * the order of the seats, 2 for the next — only in a game where it plays
+ * several, as at a domino table of one player and two computers; where it
+ * plays one seat or none, no seat has a number and it is «Kompüter» alone.
+ */
+export function computerNumbers(
+    seats: readonly { player_id: string | null }[],
+): ReadonlyMap<string, number> {
+    const numbers = new Map<string, number>();
+    const computers = seats
+        .map((one, seat) => (one.player_id === null ? seat : null))
+        .filter((seat): seat is number => seat !== null);
+
+    if (computers.length > 1) {
+        computers.forEach((seat, index) =>
+            numbers.set(seatKey(null, seat), index + 1),
+        );
+    }
+
+    return numbers;
+}
+
+/**
+ * «Kompüter (Orta)»: the computer with its level; «Kompüter» where the
+ * level is not known. With a `number` — one of several computer seats
+ * (`computerNumbers()`) — «Kompüter 2 (Orta)» and «Kompüter 2».
+ */
 export function computerName(
     t: Translate,
     level: RoomComputerLevel | null,
+    number: number | null = null,
 ): string {
+    if (number !== null) {
+        return level === null
+            ? t('rooms.computer.numbered', { number })
+            : t('rooms.computer.numbered_named', {
+                  number,
+                  level: t(`rooms.computer.level.${level}`),
+              });
+    }
+
     return level === null
         ? t('rooms.computer.name')
         : t('rooms.computer.named', {
@@ -84,17 +122,20 @@ export function computerName(
 
 /**
  * The name a page draws for a seat's key: the computer's for the seat
- * nobody holds, else the account's name as the state has it — «Oyunçu» for
- * a name taken out, a row the state does not list and no key at all.
+ * nobody holds — with its number where the game has several
+ * (`computerNumbers()`) — else the account's name as the state has it —
+ * «Oyunçu» for a name taken out, a row the state does not list and no key
+ * at all.
  */
 export function seatName(
     t: Translate,
     players: readonly Pick<RoomPlayer, 'id' | 'name'>[],
     key: string | null,
     level: RoomComputerLevel | null,
+    numbers?: ReadonlyMap<string, number>,
 ): string {
-    if (isComputerKey(key)) {
-        return computerName(t, level);
+    if (key !== null && isComputerKey(key)) {
+        return computerName(t, level, numbers?.get(key) ?? null);
     }
 
     return (

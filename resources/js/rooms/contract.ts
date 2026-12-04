@@ -1762,7 +1762,7 @@ export const RoomTaunts = z.strictObject({
 });
 
 /** The state's version: a page that meets another reloads itself (`fetchState`). */
-export const ROOM_STATE_VERSION = 11;
+export const ROOM_STATE_VERSION = 12;
 
 const stateBase = {
     v: z.literal(ROOM_STATE_VERSION),
@@ -1773,6 +1773,13 @@ const stateBase = {
     players: z.array(RoomPlayer),
     /** The live game's, over its closed rounds; the room's when no game is live. */
     ranking: z.array(RoomRankedPlayer),
+    /**
+     * A race that is over has its own ranking here (v 12, ADR 025 as amended
+     * 2026-12-04): who won that game, while `ranking` is the room's standing
+     * over every game. Null in every other state — a match's and a domino
+     * game's result has its own standing.
+     */
+    final: z.null(),
     /** The host's choice of the next game; null in a closed room. */
     setup: RoomSetup.nullable(),
     /** The room's live voice while the instance's voice is on (C3); null in a closed room. */
@@ -1780,7 +1787,8 @@ const stateBase = {
 };
 
 /**
- * No game yet; a live race with its current round, or one that is over; a
+ * No game yet; a live race with its current round, or one that is over with
+ * its own ranking (`final`); a
  * board game with its match, live or over (D3); a domino game with its
  * `domino`, live or over (Y5). A closed room has no voice, and a player has
  * a voice standing exactly while the room's voice is on, for the host and
@@ -1808,6 +1816,7 @@ export const RoomState = z
         z.strictObject({
             ...stateBase,
             game: z.strictObject({ ...raceGameBase, phase: z.literal('over') }),
+            final: z.array(RoomRankedPlayer),
             round: z.null(),
             match: z.null(),
             domino: z.null(),

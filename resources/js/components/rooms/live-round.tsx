@@ -383,6 +383,8 @@ export function LiveRound({
                 placeLabels={placeLabels}
                 icons={icons}
                 moves={motion.strip}
+                // In the gap's place, as a match's and a domino game's: a ribbon in a row of its own pushed the reveal down 35px in mid-read.
+                ribbonInGap
             >
                 <TauntThrow
                     roomId={roomId}
@@ -610,11 +612,14 @@ export function Countdown({
     until,
     now,
     big = false,
+    line,
 }: {
     game: Pick<RoomGame, 'mechanic'> | Pick<RoomBoardGame, 'mechanic'>;
     until: number;
     now: number | null;
     big?: boolean;
+    /** What the viewer is told in place of the game's line: a seat's own colour in a match. */
+    line?: ReactNode;
 }) {
     const { t } = useTranslation();
     const left = secondsUntil(until, now);
@@ -667,15 +672,24 @@ export function Countdown({
             >
                 {t(`rooms.mechanics.${game.mechanic}.name`)}
             </span>
-            <p
-                className={cn(
-                    'text-balance text-muted-foreground room-motion:animate-room-enter',
-                    big ? 'max-w-[60vw] text-[2.8vh]' : 'max-w-xs text-sm',
-                )}
-                style={{ animationDelay: '180ms' }}
-            >
-                {t(`rooms.mechanics.${game.mechanic}.line`)}
-            </p>
+            {line !== undefined && line !== null ? (
+                <div
+                    className="room-motion:animate-room-enter"
+                    style={{ animationDelay: '180ms' }}
+                >
+                    {line}
+                </div>
+            ) : (
+                <p
+                    className={cn(
+                        'text-balance text-muted-foreground room-motion:animate-room-enter',
+                        big ? 'max-w-[60vw] text-[2.8vh]' : 'max-w-xs text-sm',
+                    )}
+                    style={{ animationDelay: '180ms' }}
+                >
+                    {t(`rooms.mechanics.${game.mechanic}.line`)}
+                </p>
+            )}
         </div>
     );
 }

@@ -177,6 +177,11 @@ final class RaceDriver extends RoomGameDriver
         return ['live' => $live, 'round' => $live ? self::round($game, $moment, $rows, $mine, $screen) : null, 'match' => null, 'domino' => null];
     }
 
+    public function ownRanking(RoomGame $game, Collection $rows, int $nowMs): array
+    {
+        return RoomRanking::ofGame($game, $nowMs, $rows);
+    }
+
     public function act(RoomGame $game, RoomPlayer $row, RoomActData $act, int $nowMs): array
     {
         return [RoomActStatus::Late, null];

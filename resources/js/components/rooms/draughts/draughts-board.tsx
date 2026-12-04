@@ -51,6 +51,7 @@ export function DraughtsBoard({
     arrival = null,
     taps = [],
     marks = new Set<string>(),
+    musts = new Set<string>(),
     pending = null,
     onTap,
     labels = 'inside',
@@ -64,6 +65,8 @@ export function DraughtsBoard({
     taps?: string[];
     /** The squares the begun path may land on next. */
     marks?: Set<string>;
+    /** The pieces a compulsory capture may begin with, ringed until one is lifted (`MatchActs.musts`). */
+    musts?: Set<string>;
     /** The viewer's own move posted and not yet in the state: its piece stands on its last square. */
     pending?: string[] | null;
     onTap?: (square: string) => void;
@@ -111,6 +114,13 @@ export function DraughtsBoard({
                                     ? 'bg-primary/35'
                                     : 'bg-primary/14 shadow-[inset_0_0_0_2px_var(--primary)]',
                             )}
+                        />
+                    )}
+                    {musts.has(square) && (
+                        <span
+                            aria-hidden
+                            data-must
+                            className="absolute inset-1 rounded-full shadow-[0_0_0_2px_var(--primary),0_0_0_4px_var(--background)] motion-safe:animate-pulse"
                         />
                     )}
                     {marks.has(square) && (
