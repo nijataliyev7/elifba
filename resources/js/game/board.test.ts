@@ -3,6 +3,7 @@ import type { BoardControllerOptions, TabChannel } from './board';
 import {
     BoardController,
     boardStorageKey,
+    NOBODY,
     PRAISE_GAP_MS,
     SOLVED_CAP_MS,
 } from './board';
@@ -1125,6 +1126,36 @@ describe('turns of the voice', () => {
 });
 
 describe('a home board (architecture §4 "At home")', () => {
+    it('names the child at the board with its hits and keeps their stars apart (ADR 011 as amended 2026-12-05)', async () => {
+        // The parent's two children may be chosen; the page carried a round
+        // the game's own child solved before it loaded.
+        const { controller, server, bridge } = setup({
+            studentIds: ['c1', 'c2'],
+            points: { 'round-x': 2 },
+            solvers: { 'round-x': 'c1' },
+        });
+
+        await controller.load();
+        controller.start();
+        expect(controller.getView().studentId).toBeNull();
+        expect(controller.getView().pointsBy).toEqual({ c1: 2 });
+
+        // Nobody chosen: the round is the game's own child's (`NOBODY`).
+        bridge.itemTouched({ roundId: 'round-0', itemId: 'b' });
+        await settle();
+        expect(controller.getView().pointsBy).toEqual({ c1: 2, [NOBODY]: 3 });
+
+        const hits = server.synced.flatMap((request) => request.events);
+
+        expect(hits.at(-1)).toMatchObject({ student_id: null });
+
+        // The parent names the other child: an id that is no child is refused.
+        controller.setStudent('c2');
+        expect(controller.getView().studentId).toBe('c2');
+        controller.setStudent('stranger');
+        expect(controller.getView().studentId).toBeNull();
+    });
+
     it('queues hits with no student, whatever asks for one', async () => {
         const { controller, server, bridge } = setup({ studentIds: [] });
 

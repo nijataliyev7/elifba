@@ -17,15 +17,19 @@
  *   et» and whenever the student at the board changes; a pause does not
  *   end it) the praise of the 1st, 4th, 7th … solved round comes after
  *   the player's name («Abbas! … Afərin!»), when the player is a chosen
- *   student or the home child, never the whole class (ADR 016 decision 6).
+ *   student or the child at a home board, never the whole class (ADR 016
+ *   decision 6). A home board's child may change (ADR 011 as amended
+ *   2026-12-05): the parent's other children are `students` there, and a
+ *   change starts a turn as a student's does.
  * - A retry phrase, one of them at random, follows a wrong tap, at most
  *   once a round, never with a name.
  * - A home game's greeting («Zəhra! … Salam!») is said once, when «Başla»
  *   starts a game with no answered round; a class game has none.
- * - The end, once, after a game with a solved round: the home child's
- *   name, or a class game's student's when every round this board saw
- *   solved was theirs, then «Əla oynadın!»; «Əla oynadınız!» with no name
- *   when the whole class or several students played (ADR 016 decision 7).
+ * - The end, once, after a game with a solved round: the name of the one
+ *   player — a home game's child, a class game's student — when every
+ *   round this board saw solved was theirs, then «Əla oynadın!»; «Əla
+ *   oynadınız!» with no name when the whole class, several students or
+ *   several children played (ADR 016 decision 7).
  * - With the prompt switched off nothing says a prompt, not even 🔊; with
  *   praise off nothing else is said; with names off every phrase is said
  *   without a name; while the device is silent («Səssiz») nothing is said,
@@ -71,10 +75,14 @@ export type VoicePlayer = { id: string; name_audio: string | null };
 /** A player whose name has a clip to say. */
 export type NamedPlayer = { id: string; name_audio: string };
 
-/** Who may be at the board: a home game's child, or a class's students. */
+/** Who may be at the board: a class's students, or a home game's children. */
 export type VoicePlayers = {
-    /** The home game's child, always the one at the board; null for a class. */
+    /**
+     * The child a home game was set up for: at the board until another is
+     * chosen; null for a class.
+     */
     child: VoicePlayer | null;
+    /** A class's students; in a home game the parent's children, the game's own among them. */
     students: readonly VoicePlayer[];
 };
 
@@ -157,15 +165,15 @@ export class VoiceCues {
     }
 
     /**
-     * A turn starts: «Başla» or «Davam et», or another student at the board
-     * (null: the whole class; a home game's child is always at the board).
+     * A turn starts: «Başla» or «Davam et», or another student or child at
+     * the board (null: the whole class, or a home game's own child).
      * Returns the player whose name this turn may say, so the board can
      * fetch the clip now, or null.
      */
     turn(studentId: string | null): NamedPlayer | null {
         this.player =
-            this.players.child ??
             this.players.students.find((student) => student.id === studentId) ??
+            this.players.child ??
             null;
         this.solvedThisTurn = 0;
 
@@ -178,15 +186,17 @@ export class VoiceCues {
      * and once.
      */
     greeting(fresh: boolean): VoiceLine | null {
-        const child = this.players.child;
-
-        if (!fresh || this.greeted || child === null) {
+        if (!fresh || this.greeted || this.players.child === null) {
             return null;
         }
 
         this.greeted = true;
 
-        return this.line(this.voice.greeting, child);
+        // The child at the board: the turn that starts with «Başla» set it.
+        return this.line(
+            this.voice.greeting,
+            this.player ?? this.players.child,
+        );
     }
 
     /**
@@ -238,19 +248,25 @@ export class VoiceCues {
 
         const child = this.players.child;
 
-        if (child !== null) {
-            return this.line(this.voice.finish, child);
+        // At home nobody chosen is the game's own child, and a board that
+        // saw no round solved (a reload) names the child at it.
+        if (child !== null && this.solvers.size === 0) {
+            return this.line(this.voice.finish, this.player ?? child);
         }
 
         const [only] = [...this.solvers];
-        const student =
+        const own =
+            child !== null && (only === child.id || only === WHOLE_CLASS)
+                ? child
+                : undefined;
+        const one =
             this.solvers.size === 1
-                ? this.players.students.find((s) => s.id === only)
+                ? (this.players.students.find((s) => s.id === only) ?? own)
                 : undefined;
 
-        return student === undefined
+        return one === undefined
             ? this.line(this.voice.finish_class, null)
-            : this.line(this.voice.finish, student);
+            : this.line(this.voice.finish, one);
     }
 
     /**

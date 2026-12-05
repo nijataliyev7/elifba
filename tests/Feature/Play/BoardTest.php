@@ -54,8 +54,12 @@ describe('the board page', function (): void {
                     'letter_case' => 'upper',
                     'rounds' => 6,
                     'points' => [],
+                    'solvers' => [],
                 ])
                 ->where('schoolClass', ['id' => $this->class->id, 'name' => '1A'])
+                // A class game has no child and no family to choose from.
+                ->where('child', null)
+                ->where('family', [])
                 ->where('pack', [
                     'key' => 'balloons',
                     'title' => 'Şarlar',

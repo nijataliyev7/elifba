@@ -330,7 +330,7 @@ it('places classes, rankings, teacher words and class games in the teacher area,
     expect(array_keys($rooms))->toBe(array_keys(playerAreaRoutes()))
         ->and(array_keys($rooms))->toContain('rooms.index', 'rooms.store', 'rooms.past', 'rooms.entrance', 'rooms.entrance.store', 'rooms.join', 'rooms.join.store', 'rooms.entrance.old', 'rooms.join.old', 'rooms.show', 'rooms.state', 'rooms.leave', 'rooms.update', 'rooms.members.destroy', 'rooms.close', 'rooms.destroy', 'rooms.name.destroy', 'rooms.setup.update', 'rooms.plays.update', 'rooms.games.store', 'rooms.game.destroy', 'rooms.answers.store', 'rooms.letters.store', 'rooms.acts.store', 'rooms.screen', 'rooms.taunts.store', 'rooms.taunts.update', 'rooms.ready.update', 'rooms.voice.update', 'rooms.members.voice.update', 'rooms.voice.tickets.store');
 
-    foreach (['children.index', 'children.store', 'children.order', 'children.show', 'children.update', 'children.destroy', 'children.learned-letters.update', 'children.games.create', 'children.games.store'] as $name) {
+    foreach (['children.index', 'children.store', 'children.order', 'children.show', 'children.update', 'children.destroy', 'children.learned-letters.update', 'children.play', 'children.games.create', 'children.games.store'] as $name) {
         expect(areaGroupsOf($routes[$name]))->toBe(['parent'], $name);
     }
 });
@@ -397,7 +397,7 @@ it('redirects a parent\'s page visit to the teacher area home', function (): voi
     expect($visited)->toBeGreaterThanOrEqual(6);
 
     // …which is the parent's own home.
-    $this->get(route('start'))->assertRedirect(route('children.index'));
+    $this->get(route('start'))->assertRedirect(route('children.play'));
     $this->get(route('children.index'))->assertOk()->assertInertia(fn (Assert $page) => $page->component('children/index'));
 });
 
@@ -497,6 +497,7 @@ it('keeps the profile reachable without a role', function (): void {
         ->assertInertia(fn (Assert $page) => $page
             ->component('settings/profile')
             ->where('auth.roles', [])
+            ->where('auth.addable', array_map(static fn (Role $role): string => $role->value, Role::available()))
             ->where('auth.area', null));
 
     $this->patch(route('profile.update'), ['name' => 'Aygün', 'email' => $user->email])

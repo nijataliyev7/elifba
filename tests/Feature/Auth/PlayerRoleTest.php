@@ -359,6 +359,7 @@ it('switches between two and three areas', function (): void {
 
     $this->actingAs($two)->get(route('profile.edit'))->assertInertia(fn (Assert $page) => $page
         ->where('auth.roles', ['teacher', 'player'])
+        ->where('auth.addable', ['parent'])
         ->where('auth.area', 'teacher'));
     $this->put(route('area.update'), ['area' => 'player'])->assertRedirect(route('rooms.index'));
     $this->get(route('profile.edit'))->assertInertia(fn (Assert $page) => $page->where('auth.area', 'player'));
@@ -373,9 +374,10 @@ it('switches between two and three areas', function (): void {
     $three = User::factory()->teacherAndParent()->create(['player_agreed_at' => now(), 'area' => Role::Parent]);
     $this->actingAs($three)->get(route('profile.edit'))->assertInertia(fn (Assert $page) => $page
         ->where('auth.roles', ['teacher', 'parent', 'player'])
+        ->where('auth.addable', [])
         ->where('auth.area', 'parent'));
 
-    foreach (['player' => 'rooms.index', 'teacher' => 'classes.index', 'parent' => 'children.index'] as $area => $home) {
+    foreach (['player' => 'rooms.index', 'teacher' => 'classes.index', 'parent' => 'children.play'] as $area => $home) {
         $this->put(route('area.update'), ['area' => $area])->assertRedirect(route($home));
         $this->get(route('start'))->assertRedirect(route($home));
         $this->get(route('rooms.index'))->assertOk()->assertInertia(fn (Assert $page) => $page->where('auth.area', 'player'));

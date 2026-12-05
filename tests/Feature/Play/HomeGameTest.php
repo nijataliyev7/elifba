@@ -9,9 +9,11 @@ use App\Domain\Play\Models\GameAnswer;
 use App\Domain\Play\Models\GameRound;
 use App\Domain\Play\Models\GameSession;
 use App\Domain\Play\Models\GuestBoard;
+use App\Domain\Play\Support\BoardProps;
 use App\Domain\Play\Support\SchoolCalendar;
 use App\Domain\Rankings\Data\PeriodData;
 use App\Domain\Rankings\Enums\Period;
+use App\Domain\Rankings\Support\ChildStars;
 use App\Domain\Rankings\Support\ClassRanking;
 use App\Domain\Rankings\Support\Podium;
 use App\Models\User;
@@ -28,8 +30,10 @@ use Tests\Support\GuestBoards;
  * A parent's home game (docs/architecture.md §1, §2 "Game setup", §4 "At
  * home", ADR 011): set up for one child from the child's learned letters,
  * played and recorded by the same board protocol, every solved round
- * credited to the game's child and never to a student, kept out of every
- * class ranking, and sent to a guest board like a class's game.
+ * credited to the child at the board — the game's own unless the board
+ * names another child of the same parent (ADR 011 as amended 2026-12-05) —
+ * and never to a student, kept out of every class ranking, and sent to a
+ * guest board like a class's game.
  */
 
 beforeEach(function (): void {
@@ -156,7 +160,91 @@ it('opens the board of a home game with the child and no students', function ():
             ->where('child.avatar.key', $this->child->avatar)
             // The child's total before this game, for the result screen.
             ->where('child.stars', 3)
+            // The parent's only child: nobody else to choose at the board.
+            ->has('family', 1)
+            ->where('family.0.id', $this->child->id)
+            ->where('game.solvers', [])
             ->where('students', []));
+});
+
+it('gives the board the parent\'s children in the parent\'s order, each with their own stars before this game', function (): void {
+    $this->child->update(['position' => 2]);
+    $sister = Child::factory()->for($this->parent, 'parent')->create(['display_name' => 'Aysel', 'position' => 1]);
+    // Another parent's child never reaches this board.
+    $foreign = Child::factory()->for(User::factory()->parent()->create(), 'parent')->create(['display_name' => 'Tural']);
+    $this->actingAs($this->parent);
+
+    // An earlier game of the sister's, one round of it solved by Firuzə.
+    $earlier = Games::start($sister, seed: 1);
+    [$first, $second] = Games::rounds($earlier);
+    homeSync($earlier, [
+        Games::hit($first, Games::target($first)),
+        Games::hit($second, Games::target($second), $this->child->id),
+    ])->assertOk();
+
+    // This game: Firuzə's, its first round solved by the sister.
+    $game = Games::start($this->child, seed: 2);
+    $round = Games::round($game);
+    homeSync($game, [Games::hit($round, Games::target($round), $sister->id)])->assertOk();
+
+    $this->get(route('games.board', $game))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('child.id', $this->child->id)
+            ->where('child.stars', 3)
+            ->has('family', 2)
+            ->where('family.0.id', $sister->id)
+            ->where('family.0.display_name', 'Aysel')
+            ->where('family.0.avatar.key', $sister->avatar)
+            // Before this game: this game's round is not counted twice on the result.
+            ->where('family.0.stars', 3)
+            ->where('family.1.id', $this->child->id)
+            ->where('family.1.stars', 3)
+            ->where('game.points', [$round->id => 3])
+            ->where('game.solvers', [$round->id => $sister->id])
+            ->where('students', []));
+
+    expect(json_encode(BoardProps::of($game->refresh())))->not->toContain($foreign->id)->not->toContain('Tural');
+});
+
+it('credits a solved round to the child the board names, when it is another child of the same parent', function (): void {
+    Event::fake([RoundSolved::class]);
+    $sister = Child::factory()->for($this->parent, 'parent')->create(['display_name' => 'Aysel']);
+    $foreign = Child::factory()->for(User::factory()->parent()->create(), 'parent')->create();
+    $game = Games::start($this->child);
+    [$first, $second, $third, $fourth] = Games::rounds($game);
+    $this->actingAs($this->parent);
+
+    homeSync($game, [
+        // The sister misses and then solves: the round is hers, as it is the solving hit's.
+        Games::hit($first, Games::decoy($first), $this->child->id),
+        Games::hit($first, Games::target($first), $sister->id),
+        // The game's own child by name, another parent's child, and the phone naming the sister.
+        Games::hit($second, Games::target($second), $this->child->id),
+        Games::hit($third, Games::target($third), $foreign->id),
+        Games::hit($fourth, Games::target($fourth), $sister->id, source: 'remote'),
+    ])->assertOk();
+
+    expect($first->refresh()->child_id)->toBe($sister->id)
+        ->and($second->refresh()->child_id)->toBe($this->child->id)
+        // Never another parent's child: the game's own.
+        ->and($third->refresh()->child_id)->toBe($this->child->id)
+        ->and($fourth->refresh()->child_id)->toBe($sister->id)
+        // A child's id is never stored as a student.
+        ->and(GameRound::query()->whereNotNull('student_id')->count())->toBe(0)
+        ->and(GameAnswer::query()->whereNotNull('student_id')->count())->toBe(0)
+        // The game stays the child's it was set up for.
+        ->and($game->refresh()->child_id)->toBe($this->child->id)
+        // Each child's stars are their own rounds': a miss costs the round's solver.
+        ->and(ChildStars::of($sister)->total)->toBe(2 + 3)
+        ->and(ChildStars::of($this->child)->total)->toBe(3 + 3)
+        ->and(ChildStars::of($foreign)->total)->toBe(0);
+
+    Event::assertDispatched(RoundSolved::class, fn (RoundSolved $event): bool => $event->roundId === $first->id
+        && $event->childId === $sister->id
+        && $event->studentId === null);
+    Event::assertDispatched(RoundSolved::class, fn (RoundSolved $event): bool => $event->roundId === $third->id
+        && $event->childId === $this->child->id);
 });
 
 it('credits every solved round to the game\'s child, whatever student id the board sends', function (): void {

@@ -1,6 +1,7 @@
 import { Form } from '@inertiajs/react';
 import { Plus } from 'lucide-react';
 import { useState } from 'react';
+import type { ReactNode } from 'react';
 import { AvatarPicker } from '@/components/children/avatar-picker';
 import { ChildNameField } from '@/components/children/child-name-field';
 import { DIALOG_ACTIONS } from '@/components/children/dialog-actions';
@@ -25,6 +26,8 @@ type Props = {
     /** The avatars the parent's children already have: the first other one is offered. */
     used: string[];
     size?: 'default' | 'lg';
+    /** In place of the page's button: the «+» of «Kim oynayır?» (docs/frontend.md rule 13). */
+    trigger?: ReactNode;
 };
 
 /**
@@ -32,7 +35,12 @@ type Props = {
  * a first name and an avatar, nothing else. The server opens the new
  * child's page.
  */
-export function AddChildDialog({ avatars, used, size = 'default' }: Props) {
+export function AddChildDialog({
+    avatars,
+    used,
+    size = 'default',
+    trigger,
+}: Props) {
     const { t } = useTranslation();
     const offered =
         avatars.find(({ key }) => !used.includes(key))?.key ??
@@ -43,14 +51,18 @@ export function AddChildDialog({ avatars, used, size = 'default' }: Props) {
     return (
         <Dialog onOpenChange={() => setAvatar(offered)}>
             <DialogTrigger asChild>
-                <Button
-                    size={size}
-                    className={size === 'lg' ? 'h-12 px-6 text-base' : 'h-11'}
-                    data-test="add-child"
-                >
-                    <Plus />
-                    {t('children.add.title')}
-                </Button>
+                {trigger ?? (
+                    <Button
+                        size={size}
+                        className={
+                            size === 'lg' ? 'h-12 px-6 text-base' : 'h-11'
+                        }
+                        data-test="add-child"
+                    >
+                        <Plus />
+                        {t('children.add.title')}
+                    </Button>
+                )}
             </DialogTrigger>
             <DialogContent className="max-h-[90svh] overflow-y-auto">
                 <DialogHeader>

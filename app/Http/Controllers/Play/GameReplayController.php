@@ -7,6 +7,7 @@ use App\Domain\Play\Data\GamePlayers;
 use App\Domain\Play\Models\GameSession;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
@@ -17,13 +18,15 @@ use Inertia\Inertia;
  * game again (`ReplayGame`) and opens its board. A game still open goes back
  * to its board; one that can no longer start goes to the setup page of the
  * same class or child with the reason as a toast. An archived class is
- * hidden from games, as on the setup page.
+ * hidden from games, as on the setup page. A home board sends `child`, the
+ * child at it when the game ended: the new game is that child's when it is
+ * another child of the same parent (ADR 011 as amended 2026-12-05).
  */
 final class GameReplayController extends Controller
 {
-    public function __invoke(GameSession $game, ReplayGame $replayGame): RedirectResponse
+    public function __invoke(Request $request, GameSession $game, ReplayGame $replayGame): RedirectResponse
     {
-        $players = GamePlayers::of($game);
+        $players = GamePlayers::of($game)->handedTo($request->input('child'));
 
         abort_if($players->class?->archived_at !== null, 404);
 
@@ -32,7 +35,7 @@ final class GameReplayController extends Controller
         }
 
         try {
-            return to_route('games.board', $replayGame->handle($game));
+            return to_route('games.board', $replayGame->handle($game, $players));
         } catch (ValidationException $refused) {
             $reason = Arr::first(Arr::flatten($refused->errors()));
 

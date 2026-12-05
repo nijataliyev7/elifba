@@ -41,6 +41,7 @@ class HandleInertiaRequests extends Middleware
         $locale = app()->getLocale();
         $user = $request->user();
         $user = $user instanceof User ? $user : null;
+        $held = $user === null ? [] : $user->roleList();
 
         return [
             ...parent::share($request),
@@ -49,15 +50,32 @@ class HandleInertiaRequests extends Middleware
             'locales' => Translations::locales(),
             'translations' => fn (): array => Translations::for($locale),
             // An account, never a guest board's bearer (docs/architecture.md §4),
-            // with its roles and the area whose navigation the page shows (§1
-            // "Accounts and roles").
+            // with its roles, the roles this instance offers that it lacks —
+            // what the header's role switcher lists under «Rol əlavə et» — and
+            // the area whose navigation the page shows (§1 "Accounts and
+            // roles").
             'auth' => [
                 'user' => $user,
-                'roles' => $user === null ? [] : array_map(static fn (Role $role): string => $role->value, $user->roleList()),
+                'roles' => self::names($held),
+                'addable' => $user === null ? [] : self::names(array_filter(
+                    Role::available(),
+                    static fn (Role $role): bool => ! in_array($role, $held, true),
+                )),
                 'area' => $user === null ? null : $this->area($request, $user)?->value,
             ],
             'sidebarOpen' => ! $request->hasCookie('sidebar_state') || $request->cookie('sidebar_state') === 'true',
         ];
+    }
+
+    /**
+     * Roles as the page reads them, in the order given.
+     *
+     * @param  array<array-key, Role>  $roles
+     * @return list<string>
+     */
+    private static function names(array $roles): array
+    {
+        return array_values(array_map(static fn (Role $role): string => $role->value, $roles));
     }
 
     /**

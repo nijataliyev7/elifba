@@ -7,6 +7,7 @@ use App\Domain\Family\Models\Child;
 use App\Domain\Language\Support\Alphabet;
 use App\Domain\Play\Models\GameSession;
 use App\Models\User;
+use Illuminate\Database\Eloquent\Collection;
 use LogicException;
 
 /**
@@ -14,9 +15,11 @@ use LogicException;
  * §1, §2 "Game setup", ADR 011). It is the one thing Play knows about it:
  * the owner whose packs and words the game plays, the learned letters that
  * filter its reading levels, and the class or the child the game and its
- * rounds are stored for. In a home game the child is always the one at the
- * board, so no student is ever read or stored. A third kind of player later
- * is one more constructor here.
+ * rounds are stored for. A home game is set up for one child — its learned
+ * letters, its remembered choices — and that child is at the board unless
+ * the board says another child of the same parent (`family()`, `atBoard()`;
+ * ADR 011 as amended 2026-12-05): no student is ever read or stored. A
+ * third kind of player later is one more constructor here.
  */
 final readonly class GamePlayers
 {
@@ -56,6 +59,55 @@ final readonly class GamePlayers
     public function isHome(): bool
     {
         return $this->child !== null;
+    }
+
+    /**
+     * Who may be at a home game's board: the parent's children, in the
+     * parent's own order (never by stars); none for a class game, whose
+     * students the class has.
+     *
+     * @return Collection<int, Child>
+     */
+    public function family(): Collection
+    {
+        return $this->child === null
+            ? new Collection
+            : Child::query()->ownedBy($this->owner)->ordered()->get();
+    }
+
+    /**
+     * The child a home round solved now is credited to: the one the board
+     * names when it is a child of the game's parent, otherwise the game's
+     * own (an unknown or foreign id changes nothing). Null for a class game.
+     */
+    public function atBoard(?string $childId): ?string
+    {
+        if ($this->child === null) {
+            return null;
+        }
+
+        if ($childId === null || $childId === $this->child->id) {
+            return $this->child->id;
+        }
+
+        return Child::query()->ownedBy($this->owner)->whereKey($childId)->exists() ? $childId : $this->child->id;
+    }
+
+    /**
+     * The same players with another child of the parent as the game's own:
+     * «Yenidən oyna» is for the child at the board when the game ended. An
+     * id that is not the parent's other child — and any id for a class
+     * game — changes nothing.
+     */
+    public function handedTo(mixed $childId): self
+    {
+        if ($this->child === null || ! is_string($childId) || $childId === $this->child->id) {
+            return $this;
+        }
+
+        $other = Child::query()->ownedBy($this->owner)->whereKey($childId)->first();
+
+        return $other === null ? $this : self::forChild($other);
     }
 
     /**

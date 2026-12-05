@@ -102,12 +102,22 @@ export type BoardView = {
     points: number;
     /** What the server gave the round solved last on this board (null: none yet, or no one credited). */
     lastPoints: number | null;
+    /**
+     * The game's stars by who was at the board when each round was solved
+     * (`NOBODY` for no one chosen: a class's whole class, a home game's own
+     * child): a home board's result shows a child their own (ADR 011 as
+     * amended 2026-12-05).
+     */
+    pointsBy: Readonly<Record<string, number>>;
     studentId: string | null;
     busy: boolean;
     /** The server is building the rounds again with another count; «Başla» waits. */
     changingRounds: boolean;
     notice: BoardNotice | null;
 };
+
+/** In `BoardView.pointsBy`: rounds solved while no one was chosen at the board. */
+export const NOBODY = '';
 
 export type TouchSource = 'board' | 'remote';
 
@@ -140,6 +150,8 @@ export type BoardControllerOptions = {
     studentIds: readonly string[];
     /** Points of the rounds solved before the page loaded, by round id (page props). */
     points?: Readonly<Record<string, number>>;
+    /** Who the rounds solved before the page loaded went to, by round id (page props; a home game's children). */
+    solvers?: Readonly<Record<string, string>>;
     http: BoardHttp;
     bridge: BoardBridge;
     storage: StorageLike | null;
@@ -199,6 +211,8 @@ export class BoardController {
     /** Students who have already had a turn in this game, for fair random draws («Püşk»). */
     private readonly playedStudents = new Set<string>();
     private points: Record<string, number>;
+    /** Who was at the board when each round was solved (`NOBODY`: no one chosen). */
+    private solvers: Record<string, string>;
     private lastPoints: number | null = null;
     /** The last accepted touch per round and item, for the cross-source rule. */
     private readonly accepted = new Map<
@@ -233,6 +247,7 @@ export class BoardController {
         this.studentIds = options.studentIds;
         this.studentId = this.readStudent();
         this.points = { ...options.points };
+        this.solvers = { ...options.solvers };
         this.outbox = this.makeOutbox();
         this.unsubscribeBridge = options.bridge.onItemTouched((touch) => {
             this.touch(touch);
@@ -462,6 +477,7 @@ export class BoardController {
         // The wait for the next round is there before the effect starts:
         // the scene reports its praise line while it plays it.
         if (effect.solved) {
+            this.solvers[touch.roundId] = this.studentId ?? NOBODY;
             this.awaitNext(touch.roundId);
         }
 
@@ -1115,11 +1131,25 @@ export class BoardController {
             retrying: outbox.retrying,
             points: Object.values(this.points).reduce((a, b) => a + b, 0),
             lastPoints: this.lastPoints,
+            pointsBy: this.pointsBy(),
             studentId: this.studentId,
             busy: this.busy,
             changingRounds: this.changingRounds,
             notice: this.notice,
         };
+    }
+
+    /** The stars of the solved rounds, summed by who solved them. */
+    private pointsBy(): Record<string, number> {
+        const by: Record<string, number> = {};
+
+        for (const [roundId, points] of Object.entries(this.points)) {
+            const solver = this.solvers[roundId] ?? NOBODY;
+
+            by[solver] = (by[solver] ?? 0) + points;
+        }
+
+        return by;
     }
 
     private readStudent(): string | null {

@@ -61,7 +61,12 @@ function share(
         locale,
         locales: ['az', 'en'],
         translations,
-        auth: { user: area === null ? null : { id: 1 }, area, roles: [] },
+        auth: {
+            user: area === null ? null : { id: 1 },
+            area,
+            roles: [],
+            addable: [],
+        },
     };
 }
 

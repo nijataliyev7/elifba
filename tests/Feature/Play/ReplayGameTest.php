@@ -80,6 +80,44 @@ it('starts the same home game again for the child', function (): void {
         ->and(GameRound::query()->where('game_session_id', $next->id)->count())->toBe(5);
 });
 
+it('starts the same home game again for the child at the board when it ended, a child of the same parent', function (): void {
+    $child = Child::factory()->for($this->teacher, 'parent')->create(['learned_letters' => ['a', 'b', 'd', 'e']]);
+    $sister = Child::factory()->for($this->teacher, 'parent')->create(['learned_letters' => ['a', 'b', 'd', 'e']]);
+    $foreign = Child::factory()->for(User::factory()->parent()->create(), 'parent')->create();
+    $game = finishGame(Games::start($child, ['mechanic' => 'count', 'pack' => 'animals', 'level' => 'numbers-5', 'rounds' => 5]));
+
+    $this->post(route('games.replay', $game), ['child' => $sister->id])
+        ->assertRedirect(route('games.board', $next = replayOf($game)));
+
+    expect($next?->child_id)->toBe($sister->id)
+        ->and($next?->level)->toBe('numbers-5')
+        ->and(GameRound::query()->where('game_session_id', $next?->id)->pluck('child_id')->unique()->all())->toBe([$sister->id])
+        ->and($game->refresh()->child_id)->toBe($child->id);
+
+    // Another parent's child, an unknown id and something that is no id: the game's own child.
+    foreach ([$foreign->id, '01JUNKNOWNUNKNOWNUNKNOWNUN', ['x']] as $other) {
+        finishGame($next);
+        $this->travel(1)->minutes();
+        $this->post(route('games.replay', $game), ['child' => $other])->assertRedirect();
+        $next = GameSession::query()->latest('started_at')->first();
+
+        expect($next?->child_id)->toBe($child->id);
+    }
+
+    expect(GameSession::query()->where('child_id', $foreign->id)->count())->toBe(0);
+});
+
+it('names no child for a class game\'s replay', function (): void {
+    $child = Child::factory()->for($this->teacher, 'parent')->create();
+    $game = finishGame(Games::start($this->class, ['rounds' => 5]));
+
+    $this->post(route('games.replay', $game), ['child' => $child->id])
+        ->assertRedirect(route('games.board', $next = replayOf($game)));
+
+    expect($next?->school_class_id)->toBe($this->class->id)
+        ->and($next?->child_id)->toBeNull();
+});
+
 it('replays a game stored before its letters were, with every learned letter', function (): void {
     $game = finishGame(Games::start($this->class, ['letters' => ['a', 'b'], 'rounds' => 5]));
     DB::table('game_sessions')->where('id', $game->id)->update(['letters' => null, 'own_words' => false]);

@@ -11,6 +11,7 @@ use App\Http\Controllers\Play\GameStatusController;
 use App\Http\Controllers\Play\GameSyncController;
 use App\Http\Controllers\Play\GuestBoardController;
 use App\Http\Controllers\Play\GuestBoardGameController;
+use App\Http\Controllers\Play\HomeGamesController;
 use App\Http\Controllers\Play\JoinCodeController;
 use App\Http\Controllers\Play\PlayerVoiceController;
 use App\Http\Controllers\Play\PultController;
@@ -54,8 +55,11 @@ Route::middleware(['auth', 'role.chosen', 'verified', Role::middleware(Role::Tea
         ->name('classes.games.mode');
 });
 
-// A child's home game: the parent area.
+// A child's home game: the parent area. «Oyna», its home, leads to the games
+// of the child who played last (ADR 011 as amended 2026-12-05).
 Route::middleware(['auth', 'role.chosen', 'verified', Role::middleware(Role::Parent)])->group(function () {
+    Route::get('children/play', HomeGamesController::class)->name('children.play');
+
     Route::get('children/{child}/games/create', [GameController::class, 'createForChild'])
         ->whereUlid('child')
         ->can('view', 'child')

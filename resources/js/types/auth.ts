@@ -21,6 +21,11 @@ export type Auth = {
     user: User;
     /** The roles the account holds; empty before the role choice. */
     roles: Role[];
+    /**
+     * The roles this instance offers that the account lacks, in the roles'
+     * order: what the header's role switcher lists under «Rol əlavə et».
+     */
+    addable: Role[];
     /** The area whose navigation the page shows; null before the role choice. */
     area: Role | null;
 };

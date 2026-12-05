@@ -1,5 +1,6 @@
 import { Link } from '@inertiajs/react';
 import {
+    ArrowLeftRight,
     CloudOff,
     LogOut,
     Maximize,
@@ -20,7 +21,7 @@ import {
     useState,
     useSyncExternalStore,
 } from 'react';
-import { BoardChild } from '@/components/games/board-child';
+import { BoardChild, ChildPicker } from '@/components/games/board-child';
 import {
     BoardProgress,
     RoundCount,
@@ -48,7 +49,7 @@ import {
 } from '@/components/ui/dialog';
 import { Spinner } from '@/components/ui/spinner';
 import type { BoardView, TabChannel } from '@/game/board';
-import { BoardController } from '@/game/board';
+import { BoardController, NOBODY } from '@/game/board';
 import { BoardBridge } from '@/game/bridge';
 import { Mechanic } from '@/game/contract';
 import { boardMute } from '@/game/mute';
@@ -76,7 +77,7 @@ import {
 import { roundSteps } from '@/lib/round-steps';
 import { cn } from '@/lib/utils';
 import { board as boardRoute } from '@/routes/games';
-import type { BoardProps, PasteLimits } from '@/types';
+import type { BoardProps, BoardStudent, PasteLimits } from '@/types';
 
 /**
  * A guest board's own parts on the board (`/lovhe`, §4): whose board it is,
@@ -126,7 +127,12 @@ type Props = BoardProps & {
  * with no channel at all, like one without Reverb.
  *
  * A home game (§4 "At home", ADR 011) is played by the child touching the
- * screen: the child stands where the class's grid would, the pairing card
+ * screen. The child it was set up for is at the board until the parent
+ * names another of their children (`family`; ADR 011 as amended
+ * 2026-12-05): the chip in the footer and the line on the start curtain
+ * open «Kim oynayır?», the controller keeps the choice as it keeps a
+ * class's student, and a round solved from then on is that child's. The
+ * child stands where the class's grid would, the pairing card
  * waits for «Pultu qoş» (on the start screen too), and the result adds
  * this game's stars to the child's total.
  *
@@ -160,6 +166,7 @@ export function BoardScreen({
     game,
     schoolClass,
     child,
+    family,
     pack,
     students,
     voice,
@@ -181,10 +188,13 @@ export function BoardScreen({
     >('loading');
     const fullscreen = useFullscreen();
     const small = useIsMobile();
-    const label = playersLabel({ schoolClass, child });
     const home = playersHome({ schoolClass, child });
     const pairsOnLoad = pairingOnLoad({ schoolClass, child });
     const asksWho = asksWhoPlays({ schoolClass, child }, students);
+    // Who may be chosen at the board: a class's students, or at home the
+    // parent's children (the controller keeps one list for both).
+    const choosable: readonly BoardStudent[] =
+        child === null ? students : family;
     // «Şagird əlavə et»: a teacher's class only, never a guest board's bearer.
     const addTo =
         guest === undefined && schoolClass !== null && pasteLimits !== null
@@ -209,8 +219,9 @@ export function BoardScreen({
             gameId: game.id,
             status: game.status,
             epoch: game.board_epoch,
-            studentIds: students.map((student) => student.id),
+            studentIds: choosable.map((player) => player.id),
             points: Array.isArray(game.points) ? {} : game.points,
+            solvers: Array.isArray(game.solvers) ? {} : game.solvers,
             http: boardHttp(game.id, auth),
             bridge,
             storage: sessionStore(),
@@ -225,11 +236,19 @@ export function BoardScreen({
             window.clearTimeout(handle);
             created.dispose();
         };
-    }, [bridge, auth, game.id, game.status, game.board_epoch, game.points]);
+    }, [
+        bridge,
+        auth,
+        game.id,
+        game.status,
+        game.board_epoch,
+        game.points,
+        game.solvers,
+    ]);
 
     useEffect(() => {
-        controller?.setStudents(students.map((student) => student.id));
-    }, [controller, students]);
+        controller?.setStudents(choosable.map((player) => player.id));
+    }, [controller, choosable]);
 
     // A guest board's page flushes this board before the next game.
     const onController = guest?.onController;
@@ -261,12 +280,12 @@ export function BoardScreen({
                 child === null
                     ? null
                     : { id: child.id, name_audio: child.name_audio },
-            students: students.map(({ id, name_audio }) => ({
+            students: choosable.map(({ id, name_audio }) => ({
                 id,
                 name_audio,
             })),
         }),
-        [child, students],
+        [child, choosable],
     );
 
     // Mounted with the players of its first render; later ones go to
@@ -441,6 +460,27 @@ export function BoardScreen({
         setAsking(false);
         begin();
     };
+
+    // At home: the child at the board now, and what this game gave them.
+    const atBoard =
+        child === null
+            ? null
+            : (family.find((one) => one.id === view.studentId) ?? child);
+    const ownPoints =
+        atBoard === null || child === null
+            ? 0
+            : (view.pointsBy[atBoard.id] ?? 0) +
+              (atBoard.id === child.id ? (view.pointsBy[NOBODY] ?? 0) : 0);
+    const whoPlays =
+        atBoard !== null && family.length > 1
+            ? {
+                  family,
+                  disabled: view.phase === 'replaced',
+                  onChoose: (id: string) => controller?.setStudent(id),
+              }
+            : undefined;
+
+    const label = playersLabel({ schoolClass, child: atBoard });
 
     const playing = view.phase === 'playing';
     const live = playing && view.status === 'live';
@@ -657,14 +697,15 @@ export function BoardScreen({
                     )}
                 >
                     <div className="relative flex min-w-0 items-center gap-3 max-lg:gap-2 max-sm:flex-wrap">
-                        {child !== null ? (
+                        {atBoard !== null ? (
                             <BoardChild
-                                child={child}
+                                child={atBoard}
                                 accent={colours.accent}
                                 celebrating={
                                     playing && view.progress?.solved === true
                                 }
                                 slim
+                                choose={whoPlays}
                             />
                         ) : (
                             <BoardStudents
@@ -728,11 +769,14 @@ export function BoardScreen({
                     <Curtain solid className="max-lg:landscape:flex-row">
                         <div className="flex min-w-0 flex-col items-center gap-10 max-lg:gap-5">
                             <div className="flex flex-col items-center gap-2 text-center">
-                                {child !== null && (
+                                {atBoard !== null && (
                                     <StudentAvatar
-                                        avatar={child.avatar.key}
-                                        avatars={studentAvatars([child])}
-                                        initial={child.display_name.slice(0, 1)}
+                                        avatar={atBoard.avatar.key}
+                                        avatars={studentAvatars([atBoard])}
+                                        initial={atBoard.display_name.slice(
+                                            0,
+                                            1,
+                                        )}
                                         className="mb-2 size-28 text-4xl max-lg:mb-0 max-lg:size-16 max-lg:text-2xl max-lg:landscape:hidden"
                                     />
                                 )}
@@ -800,6 +844,30 @@ export function BoardScreen({
                             )}
                             {view.phase === 'ready' && (
                                 <div className="flex flex-wrap justify-center gap-3 max-lg:gap-2">
+                                    {/* Before «Başla» too: who plays is one tap away. */}
+                                    {atBoard !== null &&
+                                        whoPlays !== undefined && (
+                                            <ChildPicker
+                                                family={whoPlays.family}
+                                                childId={atBoard.id}
+                                                accent={colours.accent}
+                                                onChoose={whoPlays.onChoose}
+                                                trigger={
+                                                    <Button
+                                                        type="button"
+                                                        variant="outline"
+                                                        size="lg"
+                                                        className="max-lg:h-11"
+                                                        data-test="change-child"
+                                                    >
+                                                        <ArrowLeftRight />
+                                                        {t(
+                                                            'games.board.change_child',
+                                                        )}
+                                                    </Button>
+                                                }
+                                            />
+                                        )}
                                     {guest === undefined &&
                                         link !== null &&
                                         !pairingShown && (
@@ -858,8 +926,9 @@ export function BoardScreen({
                     <Curtain solid>
                         <BoardResult
                             gameId={game.id}
-                            players={{ schoolClass, child }}
-                            child={child}
+                            players={{ schoolClass, child: atBoard }}
+                            child={atBoard}
+                            own={ownPoints}
                             points={view.points}
                             tally={view.tally}
                             pending={view.pending}
@@ -1231,6 +1300,7 @@ const LOADING_VIEW: BoardView = {
     retrying: false,
     points: 0,
     lastPoints: null,
+    pointsBy: {},
     studentId: null,
     busy: false,
     changingRounds: false,

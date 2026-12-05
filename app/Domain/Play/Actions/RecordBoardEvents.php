@@ -5,6 +5,7 @@ namespace App\Domain\Play\Actions;
 use App\Domain\Classroom\Models\Student;
 use App\Domain\Play\Data\AnswerResultData;
 use App\Domain\Play\Data\BoardEventsData;
+use App\Domain\Play\Data\GamePlayers;
 use App\Domain\Play\Data\GameStatusData;
 use App\Domain\Play\Data\HitData;
 use App\Domain\Play\Data\SkipData;
@@ -43,9 +44,13 @@ use Illuminate\Support\Facades\DB;
  *    points (`PointsRule`) and the Baku dates (`SchoolCalendar`).
  *
  * A student id that is not an active student of the game's class is stored
- * as null (no one is credited). In a home game (ADR 011) no student id is
- * read at all: answers and rounds keep `student_id` null, and the round is
- * credited to the game's child through the `child_id` `StartGame` gave it.
+ * as null (no one is credited). In a home game (ADR 011 as amended
+ * 2026-12-05) no student is read at all: answers and rounds keep
+ * `student_id` null. The hit's `student_id` names who is at the board
+ * there too — a child of the game's parent — and the hit that solves a
+ * round credits it to that child through `child_id` (`GamePlayers::atBoard()`);
+ * without one, or with an id that is not the parent's child, the round
+ * stays with the game's child, as `StartGame` stored it.
  * A paused game still takes events: they
  * were made before the pause reached the board. When no open round is
  * left, the game becomes `finished` in the same transaction.
@@ -181,6 +186,10 @@ final readonly class RecordBoardEvents
             $round->student_id = $studentId;
             $round->points = PointsRule::for($round->misses);
             $round->forceFill($dates);
+
+            if ($game->child_id !== null) {
+                $round->child_id = GamePlayers::of($game)->atBoard($event->student_id);
+            }
         }
 
         $round->save();

@@ -107,12 +107,25 @@ describe('the teacher shell areas', () => {
 });
 
 describe('the parent shell areas', () => {
-    it('has the children and Settings, the same Settings as the teacher', () => {
+    it('has «Oyna», the children and Settings, the same Settings as the teacher', () => {
         expect(parent.map((area) => area.key)).toEqual([
+            'play',
             'children',
             'settings',
         ]);
-        expect(parent[1]).toBe(teacher[2]);
+        expect(parent[2]).toBe(teacher[2]);
+    });
+
+    it("opens on «Oyna», whose pages are a child's games", () => {
+        expect(areaKey('/children/play', parent)).toBe('play');
+        expect(pageTitle('/children/play', parent)).toBe('nav.play');
+        expect(areaKey('/children/01JCHILD/games/create', parent)).toBe('play');
+        expect(pageTitle('/children/01JCHILD/games/create', parent)).toBe(
+            'nav.play',
+        );
+        // A child's own page is «Uşaqlarım»'s, and so is the list.
+        expect(areaKey('/children/01JCHILD', parent)).toBe('children');
+        expect(areaKey('/children', parent)).toBe('children');
     });
 
     it('finds the children and leaves the class pages outside', () => {
@@ -132,6 +145,7 @@ describe('the navigation of each area', () => {
             'settings',
         ]);
         expect(navAreasFor('parent').map((area) => area.key)).toEqual([
+            'play',
             'children',
             'settings',
         ]);
@@ -140,14 +154,18 @@ describe('the navigation of each area', () => {
         );
     });
 
-    it('puts every child page under the children, never under Classes', () => {
-        for (const url of [
-            '/children',
-            '/children/01JCHILD',
-            '/children/01JCHILD/games/create',
-        ]) {
+    it('puts every child page in the parent area, never under Classes', () => {
+        for (const url of ['/children', '/children/01JCHILD']) {
             expect(areaKey(url, parent)).toBe('children');
             expect(pageTitle(url, parent)).toBe('nav.children');
+            expect(areaKey(url, teacher)).toBeUndefined();
+        }
+
+        for (const url of [
+            '/children/play',
+            '/children/01JCHILD/games/create',
+        ]) {
+            expect(areaKey(url, parent)).toBe('play');
             expect(areaKey(url, teacher)).toBeUndefined();
         }
     });
@@ -250,7 +268,7 @@ describe('navAreasFor', () => {
 describe('areaHomeTitle', () => {
     it('names the home `/start` leads to', () => {
         expect(areaHomeTitle('teacher')).toBe('nav.classes');
-        expect(areaHomeTitle('parent')).toBe('nav.children');
+        expect(areaHomeTitle('parent')).toBe('nav.play');
         expect(areaHomeTitle('player')).toBe('nav.rooms');
         expect(areaHomeTitle(null)).toBe('nav.classes');
     });

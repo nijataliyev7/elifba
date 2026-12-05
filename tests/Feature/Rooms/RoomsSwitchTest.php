@@ -284,8 +284,10 @@ it('offers and grants no player role while the switch is off', function (): void
 });
 
 it('shares no player role or area with any page while the switch is off', function (): void {
+    // The header's switcher offers what is left of the teacher and the parent, never the player.
     $sees = static fn (array $roles, ?string $area): Closure => static fn (Assert $page): Assert => $page
         ->where('auth.roles', $roles)
+        ->where('auth.addable', array_values(array_diff(['teacher', 'parent'], $roles)))
         ->where('auth.area', $area)
         ->missing('auth.user.player_agreed_at');
 
@@ -307,7 +309,7 @@ it('shares no player role or area with any page while the switch is off', functi
     $three = User::factory()->teacherAndParent()->create(['player_agreed_at' => now(), 'area' => Role::Player]);
     $this->actingAs($three);
     $this->get(route('profile.edit'))->assertInertia($sees(['teacher', 'parent'], 'teacher'));
-    $this->put(route('area.update'), ['area' => 'parent'])->assertRedirect(route('children.index'));
+    $this->put(route('area.update'), ['area' => 'parent'])->assertRedirect(route('children.play'));
     $this->get(route('profile.edit'))->assertInertia($sees(['teacher', 'parent'], 'parent'));
     $this->put(route('area.update'), ['area' => 'player'])->assertSessionHasErrors('area');
 
@@ -324,7 +326,7 @@ it('shares no player role or area with any page while the switch is off', functi
         ->where('roles', ['teacher', 'parent']));
 
     $this->post(route('role.store'), ['role' => 'parent', 'agreement' => '1'])->assertRedirect(route('start'));
-    $this->get(route('start'))->assertRedirect(route('children.index'));
+    $this->get(route('start'))->assertRedirect(route('children.play'));
     $this->get(route('children.index'))->assertOk()->assertInertia($sees(['parent'], 'parent'));
 
     // It keeps the role it took: the area returns with the switch.

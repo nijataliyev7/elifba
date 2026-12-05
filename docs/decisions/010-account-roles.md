@@ -1,6 +1,6 @@
 # 010 — Account roles: teacher and parent, from spatie/laravel-permission
 
-- **Status:** Accepted, 2026-11-11 (roadmap step R1; built in R2)
+- **Status:** Accepted, 2026-11-11 (roadmap step R1; built in R2); **amended 2026-12-05 (the role switcher in the header)**, decisions 10–13 at the end, which replace decision 7's «the shell shows the switch only to an account with both roles»
 - **Sections:** architecture.md §0, §1 "Accounts and roles", §7, §11
 - **Why it is hard to reverse:** every authenticated route is placed in an area by its role, every account gets a role row, and each role's agreement is stamped on the account. Taking the roles out again means deciding what a parent's account becomes; changing the package means migrating `model_has_roles` for every account.
 
@@ -49,3 +49,14 @@ Checked on 2026-11-11: the package's current release is 8.5.0 (2026-11-06); it r
 ## What would make us revisit
 
 A third kind of account (a school administrator, a second parent sharing children), which would bring permissions or teams; or the package dropping support for the Laravel version in use.
+
+## Amended 2026-12-05 — the role switcher in the header
+
+The owner: «headerdən rolu asan dəyişib əlavə etmək olsun, bunu shared Panelaz kodundan istifadə et, yenidən sıfırdan yazma». The switch was a row of the account menu, shown only with two roles, and a role was added only in Settings → «Rollar» — three taps away, and unknown to an account that had never opened it.
+
+10. **A chip in the shell's header.** `RoleSwitcher` (`components/role-switcher.tsx`) stands before the account menu on every page with the shell: the role in use (its icon in a soft tone, «Rol» over the role's name, ⇅). It opens the roles the account holds — a tap on another moves there (`PUT /area` → `SwitchArea`, as before) — and under them the roles this instance offers that the account lacks, each with `Plus`. From `lg` it is a menu; below `lg`, a sheet from the bottom with 56px rows. It is ported from the owner's Panelaz (`BranchSwitcher`, the active-branch switcher) on Elifba's own primitives, not written anew; what was the branch's alone is left out.
+11. **A role is added where it is offered, with its own sentence.** A tap on a role to add opens a dialog with `AddRoleForm` (`components/app/add-role-form.tsx`) — the same form Settings → «Rollar» draws: the role's name, its sentence and its agreement as an unticked box, posted to `POST /settings/roles` → `GrantRole`. Nothing about granting changes: only `GrantRole` gives a role, with that role's agreement, never merged or pre-ticked; a role is never removed.
+12. **The server names the roles.** The shared prop `auth.addable` lists the roles the instance offers that the account lacks (`Role::available()` less the account's), so «Oyunçu» is in neither list while the rooms area is off (`RoomsSwitchTest`). The chip is not drawn before the role choice, nor for an account with one role on an instance that offers no other (`roleSwitch()`, `lib/role-switcher.ts`).
+13. **The account menu loses its «Rol» row.** One place to switch; Settings → «Rollar» stays, with the same form.
+
+The tones are a look and not a meaning: the chart tokens that are neither right's nor wrong's colour in either theme, and never a person's. `rooms/show` has no shell (ADR 032) and so no chip.

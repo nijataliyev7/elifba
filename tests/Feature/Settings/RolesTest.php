@@ -26,6 +26,35 @@ it('shows the roles the account holds and the one it can add', function (string 
     'both' => ['teacherAndParent', ['teacher', 'parent'], []],
 ]);
 
+it('tells every page which roles the account can still add, for the header\'s switcher', function (string $state, array $held, array $addable): void {
+    $sees = static fn (Assert $page): Assert => $page
+        ->where('auth.roles', $held)
+        ->where('auth.addable', $addable);
+
+    $this->actingAs(User::factory()->{$state}()->create());
+
+    // An account page, the welcome page and a page of each area the account holds.
+    $this->get(route('profile.edit'))->assertOk()->assertInertia($sees);
+    $this->get(route('home'))->assertOk()->assertInertia($sees);
+
+    foreach ($held as $role) {
+        $this->get(route(['teacher' => 'classes.index', 'parent' => 'children.index'][$role]))->assertOk()->assertInertia($sees);
+    }
+})->with([
+    'a teacher' => ['configure', ['teacher'], ['parent']],
+    'a parent' => ['parent', ['parent'], ['teacher']],
+    'both' => ['teacherAndParent', ['teacher', 'parent'], []],
+]);
+
+it('offers a guest no role to add', function (): void {
+    $this->get(route('home'))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('auth.user', null)
+            ->where('auth.roles', [])
+            ->where('auth.addable', []));
+});
+
 it('adds the second role with its agreement', function (string $state, Role $role, Role $kept): void {
     $this->travelTo('2026-11-11 09:00:00');
     $user = User::factory()->{$state}()->create();
@@ -45,8 +74,9 @@ it('adds the second role with its agreement', function (string $state, Role $rol
         ->and($user->area)->toBe($role)
         ->and($user->area())->toBe($role);
 
-    $this->get(route($role->homeRoute()))->assertOk();
-    $this->get(route($kept->homeRoute()))->assertOk();
+    // The parent's home leads on: to a child's games, or to «Uşaqlarım» without a child.
+    $this->followingRedirects()->get(route($role->homeRoute()))->assertOk();
+    $this->followingRedirects()->get(route($kept->homeRoute()))->assertOk();
 })->with([
     'a teacher becomes a parent too' => ['configure', Role::Parent, Role::Teacher],
     'a parent becomes a teacher too' => ['parent', Role::Teacher, Role::Parent],
@@ -73,10 +103,10 @@ it('switches the area', function (): void {
     $this->actingAs($user)
         ->put(route('area.update'), ['area' => 'parent'])
         ->assertSessionHasNoErrors()
-        ->assertRedirect(route('children.index'));
+        ->assertRedirect(route('children.play'));
 
     expect($user->refresh()->area)->toBe(Role::Parent);
-    $this->get(route('start'))->assertRedirect(route('children.index'));
+    $this->get(route('start'))->assertRedirect(route('children.play'));
     $this->get(route('profile.edit'))->assertInertia(fn (Assert $page) => $page->where('auth.area', 'parent'));
 
     $this->put(route('area.update'), ['area' => 'teacher'])->assertRedirect(route('classes.index'));

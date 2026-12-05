@@ -216,7 +216,12 @@ export async function mountStage(options: StageOptions): Promise<Stage> {
                 width: BOARD_WIDTH,
                 height: BOARD_HEIGHT,
             },
-            input: { activePointers: 4 },
+            // The canvas hears only its own touches. Phaser otherwise takes
+            // every touch on the window as a touch on the board, so a tap
+            // in a dialog over it — a name in «Kim oynayır?», a button of
+            // the pairing card — also hit the item lying under the finger,
+            // and was credited to whoever stood at the board before.
+            input: { activePointers: 4, windowEvents: false },
             audio: { context },
             scene,
         });

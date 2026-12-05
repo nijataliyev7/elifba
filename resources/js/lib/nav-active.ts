@@ -24,6 +24,11 @@ export type NavArea = {
     icon: LucideIcon;
     /** The path prefix that marks the area open, such as `/classes`. */
     base: string;
+    /**
+     * Paths outside `base` that are the area's too: a parent's «Oyna» is a
+     * child's games, under the child's URL (`/children/{child}/games/…`).
+     */
+    also?: RegExp;
     pages: [NavPage, ...NavPage[]];
 };
 
@@ -44,7 +49,8 @@ export function isWithin(path: string, base: string): boolean {
 /**
  * The area the URL is in, or `undefined` outside the shell's areas: the
  * one with the longest `base` that holds it, so an area under another
- * («Keçmiş oyunlar» at `/rooms/past`) wins over it.
+ * («Keçmiş oyunlar» at `/rooms/past`) wins over it. An area that names the
+ * path itself (`also`) wins over every base.
  */
 export function activeArea(
     areas: readonly NavArea[],
@@ -52,19 +58,25 @@ export function activeArea(
 ): NavArea | undefined {
     const path = pathOf(url);
 
+    const named = (area: NavArea) => area.also?.test(path) === true;
+    const weight = (area: NavArea) =>
+        named(area) ? Number.POSITIVE_INFINITY : area.base.length;
+
     return areas
-        .filter((area) => isWithin(path, area.base))
-        .sort((a, b) => b.base.length - a.base.length)[0];
+        .filter((area) => named(area) || isWithin(path, area.base))
+        .sort((a, b) => weight(b) - weight(a))[0];
 }
 
 /**
  * The page of `area` the URL is on: the page itself or one under it, the
- * longest match when pages nest.
+ * longest match when pages nest; the area's first page for a path the area
+ * names itself (`also`).
  */
 export function activePage(area: NavArea, url: string): NavPage | undefined {
     const path = pathOf(url);
-
-    return area.pages
-        .filter((page) => isWithin(path, pathOf(page.href)))
+    const page = area.pages
+        .filter((item) => isWithin(path, pathOf(item.href)))
         .sort((a, b) => pathOf(b.href).length - pathOf(a.href).length)[0];
+
+    return page ?? (area.also?.test(path) === true ? area.pages[0] : undefined);
 }

@@ -67,19 +67,21 @@ import type { BoardStudent, RemoteProps } from '@/types';
  * pairing card to ask for; instead it closes the board, and after the game
  * sends the next one to it without a new code.
  *
- * In a home game (§4 "At home") the child is always the one at the board:
- * the phone shows the child where the class's grid would be, and sends no
- * `client-student`.
+ * In a home game (§4 "At home") the phone shows the child at the board
+ * where the class's grid would be; with more than one child it is the same
+ * button as the board's (`BoardChild`, «Kim oynayır?») and names the child
+ * with the `client-student` a class's student is named with (ADR 011 as
+ * amended 2026-12-05).
  */
 export default function Remote({
     game,
     schoolClass,
     child,
+    family,
     students,
     guestBoard,
 }: RemoteProps) {
     const { t } = useTranslation();
-    const label = playersLabel({ schoolClass, child });
     const { url } = usePage();
     const debug =
         new URLSearchParams(url.split('?')[1] ?? '').get('debug') === '1';
@@ -94,6 +96,12 @@ export default function Remote({
         state?.round_id === null || state === null
             ? null
             : (rounds?.find((r) => r.id === state.round_id) ?? null);
+    // At home: the child the board says is at it, the game's own until then.
+    const atBoard =
+        child === null
+            ? null
+            : (family.find((one) => one.id === state?.student_id) ?? child);
+    const label = playersLabel({ schoolClass, child: atBoard });
 
     useEffect(() => {
         if (game.status !== 'live' && game.status !== 'paused') {
@@ -218,7 +226,7 @@ export default function Remote({
 
                 {over ? (
                     <Finished
-                        players={{ schoolClass, child }}
+                        players={{ schoolClass, child: atBoard }}
                         guestBoardId={guestBoard?.id ?? null}
                     />
                 ) : (
@@ -270,8 +278,20 @@ export default function Remote({
                         </section>
 
                         <footer className="sticky bottom-0 flex flex-col gap-3 border-t bg-background p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
-                            {child !== null ? (
-                                <BoardChild child={child} />
+                            {atBoard !== null ? (
+                                <BoardChild
+                                    child={atBoard}
+                                    choose={
+                                        family.length > 1
+                                            ? {
+                                                  family,
+                                                  disabled: !boardHere,
+                                                  onChoose: (id) =>
+                                                      link?.setStudent(id),
+                                              }
+                                            : undefined
+                                    }
+                                />
                             ) : (
                                 <RemoteStudents
                                     students={students}

@@ -17,7 +17,10 @@ use Illuminate\Validation\ValidationException;
  * `elifba.rounds.min`–`.max`) — and a new seed, so the rounds differ. The
  * setup passes `GameSetupData::rules()` for the same `GamePlayers` first,
  * as a new game's does: learned letters narrowed or words hidden since
- * refuse it with the reason. The caller replays only a game that is over.
+ * refuse it with the reason. A home game may be played again for another
+ * child of the same parent — the one at its board when it ended
+ * (`GamePlayers::handedTo()`, ADR 011 as amended 2026-12-05) — and then
+ * passes that child's rules. The caller replays only a game that is over.
  */
 final readonly class ReplayGame
 {
@@ -26,9 +29,9 @@ final readonly class ReplayGame
     /**
      * @throws ValidationException when the same game can no longer start
      */
-    public function handle(GameSession $game): GameSession
+    public function handle(GameSession $game, ?GamePlayers $players = null): GameSession
     {
-        $players = GamePlayers::of($game);
+        $players ??= GamePlayers::of($game);
         $count = GameRound::query()->where('game_session_id', $game->id)->count();
         $rounds = max(Config::integer('elifba.rounds.min'), min(Config::integer('elifba.rounds.max'), $count));
 

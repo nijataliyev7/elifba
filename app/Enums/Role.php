@@ -35,7 +35,7 @@ enum Role: string
     {
         return match ($this) {
             self::Teacher => 'classes.index',
-            self::Parent => 'children.index',
+            self::Parent => 'children.play',
             self::Player => 'rooms.index',
         };
     }

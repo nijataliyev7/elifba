@@ -1,14 +1,7 @@
-import { Form, Head } from '@inertiajs/react';
-import RolesController from '@/actions/App/Http/Controllers/Settings/RolesController';
-import { roleIcons } from '@/components/app/roles';
+import { Head } from '@inertiajs/react';
+import { AddRoleForm, RoleSummary } from '@/components/app/add-role-form';
 import Heading from '@/components/heading';
-import InputError from '@/components/input-error';
-import { Button } from '@/components/ui/button';
-import { Checkbox } from '@/components/ui/checkbox';
-import { Label } from '@/components/ui/label';
-import { Spinner } from '@/components/ui/spinner';
 import { useTranslation } from '@/hooks/use-translation';
-import { cn } from '@/lib/utils';
 import { edit } from '@/routes/roles';
 import type { Role } from '@/types';
 
@@ -24,8 +17,9 @@ type Props = {
 /**
  * Settings → «Rollar» (architecture §1 "Accounts and roles", ADR 010): the
  * account's roles, and the ones it lacks, each taken with that role's
- * sentence (§7 "Agreements"). A role is never removed. The role a room page
- * sent the account here for comes first, its sentence in focus.
+ * sentence (§7 "Agreements"; `AddRoleForm`, the form the header's role
+ * switcher opens in its dialog too). A role is never removed. The role a
+ * room page sent the account here for comes first, its sentence in focus.
  */
 export default function Roles({ held, available, chosen }: Props) {
     const { t } = useTranslation();
@@ -65,7 +59,7 @@ export default function Roles({ held, available, chosen }: Props) {
                     />
 
                     {offered.map((role) => (
-                        <AddRole
+                        <AddRoleForm
                             key={role}
                             role={role}
                             chosen={role === chosen}
@@ -74,89 +68,6 @@ export default function Roles({ held, available, chosen }: Props) {
                 </div>
             )}
         </>
-    );
-}
-
-function RoleSummary({
-    role,
-    chosen = false,
-}: {
-    role: Role;
-    chosen?: boolean;
-}) {
-    const { t } = useTranslation();
-    const Icon = roleIcons[role];
-
-    return (
-        <div
-            className={cn(
-                'flex items-start gap-3 rounded-xl border bg-card p-4',
-                chosen && 'border-primary ring-1 ring-primary',
-            )}
-        >
-            <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-muted">
-                <Icon aria-hidden className="size-5" />
-            </span>
-            <span className="grid min-w-0 gap-0.5">
-                <span className="font-medium">{t(`roles.${role}.title`)}</span>
-                <span className="text-sm text-muted-foreground">
-                    {t(`roles.${role}.description`)}
-                </span>
-            </span>
-        </div>
-    );
-}
-
-function AddRole({ role, chosen }: { role: Role; chosen: boolean }) {
-    const { t } = useTranslation();
-    const id = `agreement-${role}`;
-
-    return (
-        <Form
-            {...RolesController.store.form()}
-            disableWhileProcessing
-            className="space-y-4"
-        >
-            {({ processing, errors }) => (
-                <>
-                    <input type="hidden" name="role" value={role} />
-
-                    <RoleSummary role={role} chosen={chosen} />
-
-                    <div className="grid gap-2">
-                        <div className="flex items-start gap-3">
-                            <Checkbox
-                                id={id}
-                                name="agreement"
-                                value="1"
-                                required
-                                autoFocus={chosen}
-                                className="mt-0.5"
-                                aria-invalid={
-                                    errors.agreement ? true : undefined
-                                }
-                            />
-                            <Label
-                                htmlFor={id}
-                                className="leading-snug font-normal"
-                            >
-                                {t(`roles.agreement.${role}`)}
-                            </Label>
-                        </div>
-                        <InputError message={errors.agreement} />
-                        <InputError message={errors.role} />
-                    </div>
-
-                    <Button
-                        disabled={processing}
-                        data-test={`add-role-${role}`}
-                    >
-                        {processing && <Spinner />}
-                        {t(`roles.settings.add.${role}`)}
-                    </Button>
-                </>
-            )}
-        </Form>
     );
 }
 

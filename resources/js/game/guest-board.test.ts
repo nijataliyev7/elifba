@@ -85,9 +85,11 @@ function props(game: string): BoardProps {
             letter_case: 'upper',
             rounds: 6,
             points: [],
+            solvers: [],
         },
         schoolClass: { id: 'c', name: '1A' },
         child: null,
+        family: [],
         pack: {
             key: 'balloons',
             title: 'Şarlar',

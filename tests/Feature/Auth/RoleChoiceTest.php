@@ -82,7 +82,7 @@ it('sends an account that signed up with Google to the role choice', function ()
 
     $this->post(route('role.store'), ['role' => 'parent', 'agreement' => '1'])
         ->assertRedirect(route('start'));
-    $this->get(route('start'))->assertRedirect(route('children.index'));
+    $this->get(route('start'))->assertRedirect(route('children.play'));
 });
 
 it('grants the chosen role and stamps its agreement', function (Role $role, string $home): void {
@@ -103,10 +103,11 @@ it('grants the chosen role and stamps its agreement', function (Role $role, stri
         ->and($user->getAttribute($other->agreementColumn()))->toBeNull();
 
     $this->get(route('start'))->assertRedirect(route($home));
-    $this->get(route($home))->assertOk();
+    // The parent's home leads on to «Uşaqlarım» while there is no child.
+    $this->followingRedirects()->get(route($home))->assertOk();
 })->with([
     'teacher' => [Role::Teacher, 'classes.index'],
-    'parent' => [Role::Parent, 'children.index'],
+    'parent' => [Role::Parent, 'children.play'],
 ]);
 
 it('lets an account choose before confirming its address, then asks for the confirmation', function (): void {

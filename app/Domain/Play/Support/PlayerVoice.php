@@ -18,7 +18,9 @@ use App\Models\User;
  * it with the file this class finds.
  *
  * A player is one of the game's players, read through `GamePlayers`: an
- * active student of the game's class, or the game's child. The clip is
+ * active student of the game's class, or in a home game a child of the
+ * game's parent — the game's own, or another who may be at its board
+ * (ADR 011 as amended 2026-12-05). The clip is
  * given only while the game's owner has praise and names on, and only for
  * a name `NameVoices` can say.
  */
@@ -81,12 +83,12 @@ final readonly class PlayerVoice
 
     /**
      * The display name of one of the game's players, or null when the id is
-     * none of them (another class's student, an archived one, another child).
+     * none of them (another class's student, an archived one, another parent's child).
      */
     private function displayName(GamePlayers $players, string $player): ?string
     {
         if ($players->child !== null) {
-            return $players->child->id === $player ? $players->child->display_name : null;
+            return $players->family()->firstWhere('id', $player)?->display_name;
         }
 
         $student = $players->class?->students()->active()->whereKey($player)->first(['id', 'display_name']);

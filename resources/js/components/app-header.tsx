@@ -1,5 +1,6 @@
 import { Link, usePage } from '@inertiajs/react';
 import AppLogoIcon from '@/components/app-logo-icon';
+import { RoleSwitcher } from '@/components/role-switcher';
 import { SidebarTrigger } from '@/components/ui/sidebar';
 import { UserMenu } from '@/components/user-menu';
 import { start } from '@/routes';
@@ -7,7 +8,8 @@ import { start } from '@/routes';
 /**
  * The teacher shell's header on every viewport (docs/frontend.md §1): the
  * sidebar toggle (`lg+` only: below it there is no sidebar), the brand,
- * which leads home by role (`/start`), and the user menu.
+ * which leads home by role (`/start`), the role switcher (which role is in
+ * use, the move to another and a role to add) and the user menu.
  */
 export function AppHeader() {
     const { name } = usePage().props;
@@ -28,7 +30,8 @@ export function AppHeader() {
                     </span>
                 </Link>
             </div>
-            <div className="flex min-w-0 items-center justify-end">
+            <div className="flex min-w-0 items-center justify-end gap-1.5 sm:gap-2">
+                <RoleSwitcher />
                 <UserMenu />
             </div>
         </header>

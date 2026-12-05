@@ -11,32 +11,52 @@ type Props = {
     studentId: string | null;
     /** The pack's accent on the board; the app's primary colour elsewhere. */
     accent?: string;
+    /** «Bütün sinif» first; not among a home game's children, where one is always at the board. */
+    whole?: boolean;
     onChoose: (studentId: string | null) => void;
 };
 
 /**
  * Who is at the board, to pick from (docs/architecture.md §4): «Bütün
  * sinif» and the class's active students in class order. The board's
- * picker and the phone's remote show the same grid.
+ * picker and the phone's remote show the same grid. A home game's
+ * children (ADR 011 as amended 2026-12-05) are drawn the same, without
+ * «Bütün sinif», and a name there is never cut.
  */
-export function StudentGrid({ students, studentId, accent, onChoose }: Props) {
+export function StudentGrid({
+    students,
+    studentId,
+    accent,
+    whole = true,
+    onChoose,
+}: Props) {
     const { t } = useTranslation();
     const avatars = studentAvatars(students);
 
     return (
-        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-4">
-            <ChoiceButton
-                chosen={studentId === null}
-                accent={accent}
-                onClick={() => onChoose(null)}
-            >
-                <span className="flex size-12 shrink-0 items-center justify-center rounded-full bg-muted">
-                    <Users className="size-7" aria-hidden />
-                </span>
-                <span className="min-w-0 truncate">
-                    {t('games.board.whole_class')}
-                </span>
-            </ChoiceButton>
+        <div
+            className={cn(
+                'grid gap-2',
+                // A family is a few children: wider cells, so a long name is whole.
+                whole
+                    ? 'grid-cols-2 sm:grid-cols-3 md:grid-cols-4'
+                    : 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-3',
+            )}
+        >
+            {whole && (
+                <ChoiceButton
+                    chosen={studentId === null}
+                    accent={accent}
+                    onClick={() => onChoose(null)}
+                >
+                    <span className="flex size-12 shrink-0 items-center justify-center rounded-full bg-muted">
+                        <Users className="size-7" aria-hidden />
+                    </span>
+                    <span className="min-w-0 truncate">
+                        {t('games.board.whole_class')}
+                    </span>
+                </ChoiceButton>
+            )}
             {students.map((student) => (
                 <ChoiceButton
                     key={student.id}
@@ -50,7 +70,14 @@ export function StudentGrid({ students, studentId, accent, onChoose }: Props) {
                         initial={student.display_name.slice(0, 1)}
                         className="size-12"
                     />
-                    <span className="min-w-0 truncate font-board text-lg">
+                    <span
+                        className={cn(
+                            'min-w-0 font-board text-lg',
+                            whole
+                                ? 'truncate'
+                                : 'leading-tight [overflow-wrap:anywhere]',
+                        )}
+                    >
                         {student.display_name}
                     </span>
                 </ChoiceButton>

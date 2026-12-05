@@ -58,6 +58,9 @@ const CLASS: VoicePlayers = {
 
 const ZEHRA = { id: 'c1', name_audio: clipOf('c1') };
 const HOME: VoicePlayers = { child: ZEHRA, students: [] };
+/** A home game whose parent has two children: either may be at the board (ADR 011 as amended 2026-12-05). */
+const ELI = { id: 'c2', name_audio: clipOf('c2') };
+const FAMILY: VoicePlayers = { child: ZEHRA, students: [ZEHRA, ELI] };
 
 /** Whose name each praise of `rounds` solved rounds carries ('' for none). */
 function namesOver(cues: VoiceCues, rounds: number): string[] {
@@ -225,12 +228,24 @@ describe('the name with the praise (ADR 016 decision 6)', () => {
         expect(namesOver(cues, 1)).toEqual(['']);
     });
 
-    it("names the home child, the one always at the board, whatever the turn's student", () => {
+    it("names the home game's own child while no other is chosen", () => {
         const cues = new VoiceCues(ON, HOME);
 
         expect(cues.namesUpFront()).toEqual([ZEHRA]);
         expect(cues.turn(null)).toEqual(ZEHRA);
         expect(namesOver(cues, 4)).toEqual(['c1', '', '', 'c1']);
+    });
+
+    it('names another child of the parent from the turn that puts them at the board', () => {
+        const cues = new VoiceCues(ON, FAMILY);
+
+        expect(cues.turn(null)).toEqual(ZEHRA);
+        expect(namesOver(cues, 2)).toEqual(['c1', '']);
+        // The parent names Əli: his turn starts, and its count with it.
+        expect(cues.turn('c2')).toEqual(ELI);
+        expect(namesOver(cues, 4)).toEqual(['c2', '', '', 'c2']);
+        // An id that is no child of the family leaves the game's own.
+        expect(cues.turn('s1')).toEqual(ZEHRA);
     });
 
     it('fetches the name of the student a turn starts with, and none without a clip', () => {
@@ -307,6 +322,38 @@ describe('the greeting and the end (ADR 016 decision 7)', () => {
             name: ZEHRA,
         });
         expect(cues.finished(1)).toBeNull();
+    });
+
+    it('greets and ends a home game with the child at the board, and with no name when two children played', () => {
+        const one = new VoiceCues(ON, FAMILY);
+
+        one.turn('c2');
+
+        expect(one.greeting(true)).toEqual({ phrase: ON.greeting, name: ELI });
+
+        one.solved();
+        one.solved();
+
+        expect(one.finished(2)).toEqual({ phrase: ON.finish, name: ELI });
+
+        const two = new VoiceCues(ON, FAMILY);
+
+        two.turn(null);
+        two.solved();
+        two.turn('c2');
+        two.solved();
+
+        expect(two.finished(2)).toEqual({
+            phrase: ON.finish_class,
+            name: null,
+        });
+
+        // A reload: this board saw no round solved, and names who is at it.
+        const reloaded = new VoiceCues(ON, FAMILY);
+
+        reloaded.turn('c2');
+
+        expect(reloaded.finished(3)).toEqual({ phrase: ON.finish, name: ELI });
     });
 
     it("ends a class game with the student's name when every round this board saw solved was theirs", () => {

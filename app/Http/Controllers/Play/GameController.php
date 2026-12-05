@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Play;
 
 use App\Domain\Classroom\Models\SchoolClass;
+use App\Domain\Content\Support\Avatars;
 use App\Domain\Family\Models\Child;
 use App\Domain\Play\Actions\StartGame;
 use App\Domain\Play\Data\GamePlayers;
@@ -12,6 +13,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Controllers\Play\Concerns\OffersMyWords;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Config;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -25,7 +27,11 @@ use Inertia\Response;
  * `drawable` tells a pack the board cannot draw yet ("coming soon") from
  * one there is not enough content for. An archived class is hidden from
  * games. A class's page also offers the teacher's words for «Sözlərim»
- * (`myWords`, `OffersMyWords`); a child's never does.
+ * (`myWords`, `OffersMyWords`); a child's never does. A child's page is the
+ * parent area's home (ADR 011 as amended 2026-12-05): it also lists the
+ * parent's children (`family`, in the parent's own order, a first name and
+ * an avatar each — never stars) for «Kim oynayır?», with what
+ * `AddChildDialog` needs to add one there (`avatars`, `limits`).
  */
 final class GameController extends Controller
 {
@@ -62,8 +68,26 @@ final class GameController extends Controller
             'child' => $players->child === null ? null : ['id' => $players->child->id, 'display_name' => $players->child->display_name],
             ...GameSetupOptions::shared(),
             ...GameSetupOptions::for($players),
-            ...($players->isHome() ? [] : $this->myWords($players->owner)),
+            ...($players->isHome() ? self::family($players) : $this->myWords($players->owner)),
         ]);
+    }
+
+    /**
+     * @return array{family: list<array{id: string, display_name: string, avatar: string}>, avatars: non-empty-list<array{key: string, url: string}>, limits: array{max: int}}
+     */
+    private static function family(GamePlayers $players): array
+    {
+        return [
+            'family' => array_values($players->family()
+                ->map(static fn (Child $child): array => [
+                    'id' => $child->id,
+                    'display_name' => $child->display_name,
+                    'avatar' => $child->avatar,
+                ])
+                ->all()),
+            'avatars' => Avatars::all(),
+            'limits' => ['max' => Config::integer('elifba.children.max')],
+        ];
     }
 
     private function start(Request $request, GamePlayers $players, StartGame $startGame): RedirectResponse

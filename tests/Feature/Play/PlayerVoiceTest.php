@@ -71,6 +71,24 @@ it('serves the child\'s clip to the parent\'s home board', function (): void {
     $this->get(route('games.players.voice', [$this->home, $this->aysel->id]))->assertNotFound();
 });
 
+it('serves a home board the clip of every child of the game\'s parent, and of no other parent\'s child', function (): void {
+    // The parent may put another of their children at the board (ADR 011 as amended 2026-12-05).
+    $sister = Child::factory()->for($this->owner, 'parent')->create(['display_name' => 'Aysel']);
+    $foreign = Child::factory()->for(User::factory()->parent()->create(), 'parent')->create(['display_name' => 'Aysel']);
+    $this->actingAs($this->owner);
+
+    assertNameClip($this->get(route('games.players.voice', [$this->home, $sister->id])), nameClipOf($this->voices, 'Aysel'));
+    $this->get(route('games.players.voice', [$this->home, $foreign->id]))->assertNotFound();
+    // A child is no player of a class game.
+    $this->get(route('games.players.voice', [$this->game, $sister->id]))->assertNotFound();
+
+    $this->get(route('games.board', $this->home))
+        ->assertInertia(fn (Assert $page) => $page
+            ->has('family', 2)
+            ->where('family.0.name_audio', route('games.players.voice', [$this->home, $this->child->id], false))
+            ->where('family.1.name_audio', route('games.players.voice', [$this->home, $sister->id], false)));
+});
+
 it('serves a guest board only the players of the game it shows', function (): void {
     $board = GuestBoards::showing($this->game);
     $bearer = GuestBoards::bearer($board['token']);

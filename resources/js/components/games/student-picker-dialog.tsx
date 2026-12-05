@@ -26,7 +26,13 @@ type PickerProps = {
     students: BoardStudent[];
     /** Null: the whole class plays, and no one is credited. */
     studentId: string | null;
-    accent: string;
+    /** The pack's accent on the board; the app's primary colour elsewhere. */
+    accent?: string;
+    /**
+     * A home game's children (ADR 011 as amended 2026-12-05): one of them is
+     * always at the board, so there is no «Bütün sinif», and no «Püşk».
+     */
+    family?: boolean;
     onChoose: (studentId: string | null) => void;
     /**
      * Where «Şagird əlavə et» adds: a teacher board of a class game only;
@@ -85,6 +91,7 @@ function Picker({
     students,
     studentId,
     accent,
+    family = false,
     onChoose,
     addTo,
 }: PickerProps) {
@@ -100,7 +107,7 @@ function Picker({
                     <DialogDescription>{description}</DialogDescription>
                 </DialogHeader>
                 <div className="-mt-2 -mr-2 flex shrink-0 items-center gap-1">
-                    {students.length > 1 && (
+                    {students.length > 1 && !family && (
                         <Button
                             type="button"
                             variant="outline"
@@ -166,6 +173,7 @@ function Picker({
                 students={students}
                 studentId={studentId}
                 accent={accent}
+                whole={!family}
                 onChoose={onChoose}
             />
         </>

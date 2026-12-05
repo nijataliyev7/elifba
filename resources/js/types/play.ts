@@ -1,5 +1,5 @@
 import type { BoardVoice } from '@/game/voice';
-import type { Letter, PasteLimits } from './classroom';
+import type { Avatar, Letter, PasteLimits } from './classroom';
 import type { MyWords } from './words';
 
 /*
@@ -134,7 +134,19 @@ export type GameSetupProps = SharedSetup &
         child: { id: string; display_name: string } | null;
         /** A class's page only: the teacher's words, once «Sözlərim» asked for them. */
         myWords?: MyWords;
+        /**
+         * A child's page only (ADR 011 as amended 2026-12-05): the parent's
+         * children in the parent's own order, for «Kim oynayır?» — a first
+         * name and an avatar key, never stars.
+         */
+        family?: SetupChild[];
+        /** A child's page only: what «Uşaq əlavə et» needs there. */
+        avatars?: Avatar[];
+        limits?: { max: number };
     };
+
+/** One of the parent's children on «Kim oynayır?». */
+export type SetupChild = { id: string; display_name: string; avatar: string };
 
 /**
  * A student for "who is at the board"; the avatar URL is null when the key
@@ -149,7 +161,7 @@ export type BoardStudent = {
     name_audio: string | null;
 };
 
-/** The child at the board of a home game; `stars` is their total before this game. */
+/** A child who may be at the board of a home game; `stars` is their total before this game. */
 export type BoardChild = BoardStudent & { stars: number };
 
 export type BoardProps = {
@@ -163,11 +175,24 @@ export type BoardProps = {
         rounds: number;
         /** Points of the rounds solved so far, by round id (an empty list when none). */
         points: Record<string, number> | [];
+        /**
+         * Which child each solved round of a home game went to, by round id
+         * (an empty list when none, and always for a class game).
+         */
+        solvers: Record<string, string> | [];
     };
     /** Null in a home game (ADR 011). */
     schoolClass: { id: string; name: string } | null;
-    /** The child of a home game, always the one at the board; null for a class. */
+    /**
+     * The child a home game was set up for, at the board until the board
+     * says another of `family`; null for a class.
+     */
     child: BoardChild | null;
+    /**
+     * A home game's parent's children, in the parent's own order: who may
+     * be at the board (ADR 011 as amended 2026-12-05). Empty for a class.
+     */
+    family: BoardChild[];
     pack: {
         key: string;
         title: string;

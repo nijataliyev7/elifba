@@ -3,17 +3,18 @@ import {
     BookOpenText,
     Gamepad2,
     History,
-    House,
     Palette,
+    Play,
     School,
     Settings,
     ShieldCheck,
     UserCog,
     UserRound,
+    Users,
 } from 'lucide-react';
 import type { NavArea, NavPage } from '@/lib/nav-active';
 import { edit as editAppearance } from '@/routes/appearance';
-import { index as children } from '@/routes/children';
+import { index as children, play } from '@/routes/children';
 import { index as classes } from '@/routes/classes';
 import { edit as editPlaySettings } from '@/routes/play-settings';
 import { edit as editProfile } from '@/routes/profile';
@@ -39,12 +40,31 @@ const wordsArea: NavArea = {
     pages: [{ title: 'nav.words', href: words(), icon: BookOpenText }],
 };
 
+/**
+ * «Oyna» (ADR 011 as amended 2026-12-05): the parent area's home, the games
+ * of the child who played last. A child's games live under the child's own
+ * URL, which `also` names, so the tab stays lit there.
+ */
+const playArea: NavArea = {
+    key: 'play',
+    title: 'nav.play',
+    icon: Play,
+    base: '/children/play',
+    also: /^\/children\/[^/]+\/games(\/|$)/,
+    pages: [{ title: 'nav.play', href: play(), icon: Play }],
+};
+
+/**
+ * «Uşaqlarım»: the children themselves — their pages, stars, letters and
+ * order. The people's icon, not the house: the house is the parent role's
+ * (`roleIcons`), and the area's home is «Oyna».
+ */
 const childrenArea: NavArea = {
     key: 'children',
     title: 'nav.children',
-    icon: House,
+    icon: Users,
     base: '/children',
-    pages: [{ title: 'nav.children', href: children(), icon: House }],
+    pages: [{ title: 'nav.children', href: children(), icon: Users }],
 };
 
 /** «Oyunlar» (ADR 026 decision 13): the games, a room's pages and its screen. */
@@ -116,7 +136,7 @@ const playerSettingsArea: NavArea = {
  */
 export const navAreas: Record<Role, NavArea[]> = {
     teacher: [classesArea, wordsArea, settingsArea],
-    parent: [childrenArea, settingsArea],
+    parent: [playArea, childrenArea, settingsArea],
     player: [roomsArea, pastRoomsArea, playerSettingsArea],
 };
 

@@ -19,8 +19,14 @@ type Props = {
     gameId: string;
     /** The class or the child the game was for: where the links lead. */
     players: GamePlayers;
-    /** A home game's child, with their stars before this game; null for a class. */
+    /** At home: the child at the board, with their stars before this game; null for a class. */
     child?: BoardChild | null;
+    /**
+     * At home: what this game gave that child — all of `points` unless
+     * another child solved some of its rounds (ADR 011 as amended
+     * 2026-12-05). The child's total and a new sticker are counted from it.
+     */
+    own?: number;
     /** What the board offers next; by default the teacher's links (a guest board has its own). */
     actions?: ReactNode;
     /** Stars as the server returned them (`PointsRule`, PHP only). */
@@ -36,13 +42,15 @@ type Props = {
  * waits until every answer is saved, because nothing else would send them.
  * Smaller below `lg`, so it fits a phone held sideways (docs/frontend.md §6).
  *
- * At home (architecture §5 "A child's stars") the child's avatar heads it
- * and the child's own total follows: the stars before this game
- * (`BoardProps.child.stars`) plus this game's, as `/sync` returned them.
- * Never a place or anyone else's stars.
+ * At home (architecture §5 "A child's stars") the avatar of the child at
+ * the board heads it and that child's own total follows: the stars before
+ * this game (`BoardProps.family[].stars`) plus what this game gave them
+ * (`own`), as `/sync` returned it. Never a place, anyone else's stars or
+ * how the game's stars were shared.
  *
  * What comes next, most likely first: «Yenidən oyna» (the same game again,
- * straight to its board; `POST /games/{game}/replay`, architecture §2) in
+ * straight to its board — at home for the child at the board now, whose id
+ * it sends; `POST /games/{game}/replay`, architecture §2) in
  * the pack's accent with `RotateCcw`, then «Yeni oyun» (the setup page) as
  * an outline with `Plus`; leaving for the class's or the child's page is
  * set apart below a rule, with `LogOut`. A guest board passes its own
@@ -52,6 +60,7 @@ export function BoardResult({
     gameId,
     players,
     child = null,
+    own,
     actions,
     points,
     tally,
@@ -60,6 +69,7 @@ export function BoardResult({
 }: Props) {
     const { t } = useTranslation();
     const saving = pending > 0;
+    const mine = own ?? points;
     const home = playersHome(players);
 
     return (
@@ -105,13 +115,13 @@ export function BoardResult({
                         />
                         {t('games.board.result.child_total', {
                             name: child.display_name,
-                            count: child.stars + points,
+                            count: child.stars + mine,
                         })}
                     </p>
                 )}
 
                 {child !== null &&
-                    newlyUnlockedStickers(child.stars, points) > 0 && (
+                    newlyUnlockedStickers(child.stars, mine) > 0 && (
                         <p
                             className="inline-flex items-center gap-2 rounded-2xl border-2 border-amber-400 bg-amber-50 px-4 py-2 text-lg font-bold text-amber-900 max-lg:px-3 max-lg:py-1 max-lg:text-sm"
                             data-test="sticker-unlocked"
@@ -165,21 +175,31 @@ export function BoardResult({
                         <div className="flex flex-wrap justify-center gap-3">
                             <Form {...replay.form(gameId)}>
                                 {({ processing }) => (
-                                    <Button
-                                        type="submit"
-                                        size="lg"
-                                        className="h-14 rounded-xl px-8 text-xl text-white max-lg:h-11 max-lg:px-5 max-lg:text-base"
-                                        style={{ backgroundColor: accent }}
-                                        disabled={saving || processing}
-                                        data-test="replay"
-                                    >
-                                        {processing ? (
-                                            <Spinner />
-                                        ) : (
-                                            <RotateCcw className="size-6 max-lg:size-5" />
+                                    <>
+                                        {/* The same game again for who is at the board now. */}
+                                        {child !== null && (
+                                            <input
+                                                type="hidden"
+                                                name="child"
+                                                value={child.id}
+                                            />
                                         )}
-                                        {t('games.board.replay')}
-                                    </Button>
+                                        <Button
+                                            type="submit"
+                                            size="lg"
+                                            className="h-14 rounded-xl px-8 text-xl text-white max-lg:h-11 max-lg:px-5 max-lg:text-base"
+                                            style={{ backgroundColor: accent }}
+                                            disabled={saving || processing}
+                                            data-test="replay"
+                                        >
+                                            {processing ? (
+                                                <Spinner />
+                                            ) : (
+                                                <RotateCcw className="size-6 max-lg:size-5" />
+                                            )}
+                                            {t('games.board.replay')}
+                                        </Button>
+                                    </>
                                 )}
                             </Form>
                             <Button
