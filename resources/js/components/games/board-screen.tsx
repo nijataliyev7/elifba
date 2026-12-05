@@ -21,7 +21,11 @@ import {
     useSyncExternalStore,
 } from 'react';
 import { BoardChild } from '@/components/games/board-child';
-import { BoardProgress } from '@/components/games/board-progress';
+import {
+    BoardProgress,
+    RoundCount,
+    StreakBadge,
+} from '@/components/games/board-progress';
 import { BoardPrompt } from '@/components/games/board-prompt';
 import { BoardResult } from '@/components/games/board-result';
 import { BoardStudents } from '@/components/games/board-students';
@@ -461,7 +465,7 @@ export function BoardScreen({
                     }),
                 }}
             >
-                <header className="flex items-center gap-6 px-6 pt-5 pb-2 max-lg:gap-3 max-lg:px-3 max-lg:pt-2 max-lg:pb-1 max-sm:flex-col max-sm:items-stretch max-sm:gap-2 xl:px-10 xl:pt-8">
+                <header className="flex items-center gap-6 px-6 pt-5 pb-2 max-lg:gap-3 max-lg:px-3 max-lg:pt-2 max-lg:pb-1 xl:px-10 xl:pt-8 max-sm:portrait:flex-col max-sm:portrait:items-stretch max-sm:portrait:gap-2">
                     <BoardPrompt
                         round={playing ? view.round : null}
                         accent={colours.accent}
@@ -472,7 +476,7 @@ export function BoardScreen({
                         }
                     />
 
-                    <div className="flex shrink-0 flex-col items-end gap-3 max-lg:flex-row max-lg:items-center max-lg:gap-2 max-sm:flex-wrap max-sm:justify-end">
+                    <div className="flex shrink-0 flex-col items-end gap-3 max-lg:flex-row max-lg:items-center max-lg:gap-2 max-sm:portrait:flex-wrap max-sm:portrait:justify-end">
                         {playing && view.round !== null && (
                             <BoardProgress
                                 index={view.round.index}
@@ -491,7 +495,11 @@ export function BoardScreen({
                                         type="button"
                                         variant="outline"
                                         size="lg"
-                                        className={ICON_BELOW_LG}
+                                        className={cn(
+                                            ICON_BELOW_3XL,
+                                            'max-sm:squat:hidden',
+                                        )}
+                                        title={t('games.board.pairing.open')}
                                         onClick={() => link.showPairing()}
                                     >
                                         <Smartphone />
@@ -506,7 +514,8 @@ export function BoardScreen({
                                         type="button"
                                         variant="outline"
                                         size="lg"
-                                        className={ICON_BELOW_LG}
+                                        className={ICON_BELOW_3XL}
+                                        title={t('games.board.fullscreen')}
                                         onClick={() =>
                                             void fullscreen
                                                 .enter()
@@ -528,7 +537,8 @@ export function BoardScreen({
                                 type="button"
                                 variant="outline"
                                 size="lg"
-                                className={ICON_BELOW_LG}
+                                className={ICON_BELOW_3XL}
+                                title={t('games.board.skip')}
                                 disabled={!live}
                                 onClick={() => controller?.skip()}
                             >
@@ -539,7 +549,8 @@ export function BoardScreen({
                                 <Button
                                     type="button"
                                     size="lg"
-                                    className={ICON_BELOW_LG}
+                                    className={ICON_BELOW_3XL}
+                                    title={t('games.board.resume')}
                                     disabled={view.busy}
                                     onClick={() => void controller?.resume()}
                                 >
@@ -551,7 +562,8 @@ export function BoardScreen({
                                     type="button"
                                     variant="outline"
                                     size="lg"
-                                    className={ICON_BELOW_LG}
+                                    className={ICON_BELOW_3XL}
+                                    title={t('games.board.pause')}
                                     disabled={!live || view.busy}
                                     onClick={() => void controller?.pause()}
                                 >
@@ -587,7 +599,7 @@ export function BoardScreen({
                     )}
 
                     {playing && (
-                        <RotateHint className="absolute inset-x-0 bottom-2 justify-center" />
+                        <RotateHint className="absolute inset-x-0 bottom-2 px-3" />
                     )}
 
                     {paused && (
@@ -635,30 +647,48 @@ export function BoardScreen({
                     </Dialog>
                 )}
 
-                <footer className="flex items-center justify-between gap-4 px-6 pt-2 pb-5 max-lg:gap-2 max-lg:px-3 max-lg:pt-1 max-lg:pb-2 max-sm:flex-wrap xl:px-10 xl:pb-8">
-                    {child !== null ? (
-                        <BoardChild
-                            child={child}
-                            accent={colours.accent}
-                            celebrating={
-                                playing && view.progress?.solved === true
-                            }
-                        />
-                    ) : (
-                        <BoardStudents
-                            students={students}
-                            studentId={view.studentId}
-                            accent={colours.accent}
-                            disabled={view.phase === 'replaced'}
-                            celebrating={
-                                playing && view.progress?.solved === true
-                            }
-                            addTo={addTo}
-                            onChoose={(id) => controller?.setStudent(id)}
-                            onNext={() => controller?.nextStudent()}
-                            onRandom={() => controller?.randomStudent()}
-                        />
+                {/* At home, on a phone held sideways, the footer lies over the
+                    board's corner and the canvas takes its row (§6). */}
+                <footer
+                    className={cn(
+                        'flex items-center justify-between gap-4 px-6 pt-2 pb-5 max-lg:gap-2 max-lg:px-3 max-lg:pt-1 max-lg:pb-2 max-sm:flex-wrap xl:px-10 xl:pb-8',
+                        child !== null &&
+                            'squat:pointer-events-none squat:absolute squat:inset-x-0 squat:bottom-0 squat:z-[5] squat:items-end squat:px-2 squat:pb-2',
                     )}
+                >
+                    <div className="relative flex min-w-0 items-center gap-3 max-lg:gap-2 max-sm:flex-wrap">
+                        {child !== null ? (
+                            <BoardChild
+                                child={child}
+                                accent={colours.accent}
+                                celebrating={
+                                    playing && view.progress?.solved === true
+                                }
+                                slim
+                            />
+                        ) : (
+                            <BoardStudents
+                                students={students}
+                                studentId={view.studentId}
+                                accent={colours.accent}
+                                disabled={view.phase === 'replaced'}
+                                celebrating={
+                                    playing && view.progress?.solved === true
+                                }
+                                addTo={addTo}
+                                onChoose={(id) => controller?.setStudent(id)}
+                                onNext={() => controller?.nextStudent()}
+                                onRandom={() => controller?.randomStudent()}
+                            />
+                        )}
+                        {playing && view.round !== null && (
+                            <StreakBadge
+                                streak={view.streak}
+                                slim={child !== null}
+                                className="3xl:hidden"
+                            />
+                        )}
+                    </div>
 
                     {link !== null && liveView.remote !== 'none' && (
                         <RemoteStatus remote={liveView.remote} />
@@ -684,6 +714,13 @@ export function BoardScreen({
                                 </span>
                             </span>
                         </p>
+                    )}
+
+                    {playing && view.round !== null && (
+                        <RoundCount
+                            index={view.round.index}
+                            total={view.round.total}
+                        />
                     )}
                 </footer>
 
@@ -937,9 +974,10 @@ function EndGame({
                     variant="outline"
                     size="lg"
                     className={cn(
-                        ICON_BELOW_LG,
+                        ICON_BELOW_3XL,
                         'border-red-300 text-red-700 hover:bg-red-50 hover:text-red-800',
                     )}
+                    title={t('games.board.end')}
                     disabled={disabled}
                     data-test="end-game"
                 >
@@ -1058,7 +1096,7 @@ function RoundChoice({
 /**
  * The board's silent mode: one label and a crossed-out speaker in both
  * states, filled while silent, so it is never taken for the prompt's 🔊
- * (docs/frontend.md §4). In the header it is a 44px icon below `lg`.
+ * (docs/frontend.md §4). In the header it is a 44px icon below `3xl`.
  */
 function MuteToggle({
     muted,
@@ -1076,7 +1114,8 @@ function MuteToggle({
             type="button"
             variant={muted ? 'default' : 'outline'}
             size="lg"
-            className={header ? ICON_BELOW_LG : 'max-lg:h-11'}
+            className={header ? ICON_BELOW_3XL : 'max-lg:h-11'}
+            title={header ? t('games.board.mute') : undefined}
             aria-pressed={muted}
             onClick={onToggle}
             data-test="mute"
@@ -1146,29 +1185,33 @@ function Curtain({
 }
 
 /**
- * Below `lg` the header's buttons are 44px icons; the label stays for
- * screen readers (docs/frontend.md §6). From `lg` nothing changes.
+ * Below `3xl` (1760px) the header's buttons are 44px icons; the label stays
+ * for screen readers and as the button's `title` (docs/frontend.md §6):
+ * five labelled buttons leave the question no room on a narrower screen.
  */
-const ICON_BELOW_LG =
-    'max-lg:size-11 max-lg:has-[>svg]:px-0 max-lg:[&_svg:not([class*=size-])]:size-5';
+const ICON_BELOW_3XL =
+    'max-3xl:size-11 max-3xl:has-[>svg]:px-0 max-3xl:[&_svg:not([class*=size-])]:size-5';
 
 function Label({ children }: { children: ReactNode }) {
-    return <span className="max-lg:sr-only">{children}</span>;
+    return <span className="max-3xl:sr-only">{children}</span>;
 }
 
-/** A phone held upright: the 16:9 board is bigger sideways. */
+/** A phone held upright: the 16:9 board is bigger sideways. The icon is part of the line, so it wraps with its words. */
 function RotateHint({ className }: { className?: string }) {
     const { t } = useTranslation();
 
     return (
         <p
             className={cn(
-                'pointer-events-none hidden items-center gap-2 text-center text-sm text-neutral-600 max-lg:portrait:flex',
+                'pointer-events-none hidden text-center text-sm text-balance text-neutral-600 max-lg:portrait:block',
                 className,
             )}
             role="note"
         >
-            <RotateCcw className="size-4 shrink-0" aria-hidden />
+            <RotateCcw
+                className="mr-2 inline size-4 align-[-0.15em]"
+                aria-hidden
+            />
             {t('games.board.rotate_hint')}
         </p>
     );

@@ -43,6 +43,14 @@ export default function ChildrenIndex({ children, avatars, limits }: Props) {
                         <p className="text-sm text-muted-foreground">
                             {t('children.index.description')}
                         </p>
+                        {/* Where «Uşaq əlavə et» stood, not under ten cards. */}
+                        {!canAdd && (
+                            <p className="mt-2 text-sm font-medium">
+                                {t('children.index.limit', {
+                                    max: limits.max,
+                                })}
+                            </p>
+                        )}
                     </div>
                     {children.length > 0 && canAdd && !ordering && (
                         <AddChildDialog avatars={avatars} used={used} />
@@ -87,31 +95,20 @@ export default function ChildrenIndex({ children, avatars, limits }: Props) {
                     </ul>
                 )}
 
-                {children.length > 0 && (
-                    <div className="flex flex-wrap items-center justify-between gap-3">
-                        {children.length > 1 ? (
-                            <Button
-                                variant={ordering ? 'default' : 'outline'}
-                                className="h-11"
-                                aria-pressed={ordering}
-                                onClick={() => setOrdering(!ordering)}
-                                data-test="order-children"
-                            >
-                                {ordering ? <Check /> : <ArrowUpDown />}
-                                {ordering
-                                    ? t('children.order.done')
-                                    : t('children.order.button')}
-                            </Button>
-                        ) : (
-                            <span />
-                        )}
-                        {!canAdd && (
-                            <p className="text-sm text-muted-foreground">
-                                {t('children.index.limit', {
-                                    max: limits.max,
-                                })}
-                            </p>
-                        )}
+                {children.length > 1 && (
+                    <div>
+                        <Button
+                            variant={ordering ? 'default' : 'outline'}
+                            className="h-11"
+                            aria-pressed={ordering}
+                            onClick={() => setOrdering(!ordering)}
+                            data-test="order-children"
+                        >
+                            {ordering ? <Check /> : <ArrowUpDown />}
+                            {ordering
+                                ? t('children.order.done')
+                                : t('children.order.button')}
+                        </Button>
                     </div>
                 )}
             </div>

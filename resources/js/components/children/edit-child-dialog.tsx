@@ -3,6 +3,7 @@ import { Pencil } from 'lucide-react';
 import { useState } from 'react';
 import { AvatarPicker } from '@/components/children/avatar-picker';
 import { ChildNameField } from '@/components/children/child-name-field';
+import { DIALOG_ACTIONS } from '@/components/children/dialog-actions';
 import { Button } from '@/components/ui/button';
 import {
     Dialog,
@@ -78,7 +79,7 @@ export function EditChildDialog({ child, avatars }: Props) {
                                 onChange={setAvatar}
                                 error={errors.avatar}
                             />
-                            <DialogFooter className="gap-2">
+                            <DialogFooter className={DIALOG_ACTIONS}>
                                 <DialogClose asChild>
                                     <Button
                                         type="button"

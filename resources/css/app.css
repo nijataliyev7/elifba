@@ -8,6 +8,13 @@
 @custom-variant dark (&:is(.dark *));
 
 /*
+ * A phone held sideways (docs/frontend.md §6): a wide screen with little
+ * height, where the board's canvas is limited by the height and every row
+ * around it costs the game its size.
+ */
+@custom-variant squat (@media (orientation: landscape) and (max-height: 480px));
+
+/*
  * A room game's moments (docs/frontend.md rule 15 "Motion", ADR 025): an
  * element animates under `room-motion:` only inside a moment the page saw
  * begin (`data-motion="on"` on the moment's block) and only without
@@ -23,6 +30,10 @@
 }
 
 @theme {
+    /* The board's widest layout (docs/frontend.md §6): its header's buttons
+       carry their labels only where the question still has its room. */
+    --breakpoint-3xl: 110rem;
+
     --font-sans:
         'Inter', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji',
         'Segoe UI Emoji', 'Segoe UI Symbol', 'Noto Color Emoji';

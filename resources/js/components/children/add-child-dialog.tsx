@@ -3,6 +3,7 @@ import { Plus } from 'lucide-react';
 import { useState } from 'react';
 import { AvatarPicker } from '@/components/children/avatar-picker';
 import { ChildNameField } from '@/components/children/child-name-field';
+import { DIALOG_ACTIONS } from '@/components/children/dialog-actions';
 import { Button } from '@/components/ui/button';
 import {
     Dialog,
@@ -44,7 +45,7 @@ export function AddChildDialog({ avatars, used, size = 'default' }: Props) {
             <DialogTrigger asChild>
                 <Button
                     size={size}
-                    className={size === 'lg' ? 'h-12 px-6 text-base' : ''}
+                    className={size === 'lg' ? 'h-12 px-6 text-base' : 'h-11'}
                     data-test="add-child"
                 >
                     <Plus />
@@ -73,7 +74,7 @@ export function AddChildDialog({ avatars, used, size = 'default' }: Props) {
                                 onChange={setAvatar}
                                 error={errors.avatar}
                             />
-                            <DialogFooter className="gap-2">
+                            <DialogFooter className={DIALOG_ACTIONS}>
                                 <DialogClose asChild>
                                     <Button
                                         type="button"

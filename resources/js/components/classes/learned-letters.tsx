@@ -93,6 +93,7 @@ export function LearnedLetters({
                         type="button"
                         variant="outline"
                         size="sm"
+                        className="max-lg:h-11 max-lg:px-4"
                         onClick={() =>
                             setOn(
                                 new Set(alphabet.map((letter) => letter.lower)),
@@ -105,6 +106,7 @@ export function LearnedLetters({
                         type="button"
                         variant="outline"
                         size="sm"
+                        className="max-lg:h-11 max-lg:px-4"
                         onClick={() => setOn(new Set())}
                     >
                         {t('classes.letters.none')}
@@ -143,6 +145,7 @@ export function LearnedLetters({
 
             <Button
                 type="button"
+                className="max-lg:h-11"
                 onClick={save}
                 disabled={!dirty || saving}
                 data-test="save-letters"

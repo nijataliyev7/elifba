@@ -63,153 +63,166 @@ export function BoardResult({
     const home = playersHome(players);
 
     return (
-        <div className="flex w-full max-w-xl flex-col items-center gap-8 rounded-3xl bg-white p-10 text-center shadow-xl max-lg:gap-4 max-lg:p-5">
-            {child !== null && (
-                <StudentAvatar
-                    avatar={child.avatar.key}
-                    avatars={studentAvatars([child])}
-                    initial={child.display_name.slice(0, 1)}
-                    className="-mb-4 size-24 text-3xl max-lg:hidden"
-                />
-            )}
-            <h1 className="text-4xl font-bold max-lg:text-2xl">
-                {t('games.board.result.title')}
-            </h1>
-
-            <p className="flex items-center gap-4 text-6xl font-bold tabular-nums max-lg:gap-3 max-lg:text-4xl">
-                <Star
-                    aria-hidden
-                    className="size-20 max-lg:size-12"
-                    style={{ color: accent, fill: accent }}
-                />
-                <span>{t('games.board.result.stars', { count: points })}</span>
-            </p>
-
-            {child !== null && (
-                <p
-                    className="-mt-4 flex items-center justify-center gap-2 text-2xl font-semibold text-neutral-700 max-lg:-mt-2 max-lg:text-lg"
-                    data-test="child-total"
-                >
-                    {/* Below `lg` the avatar stands here, so a phone held sideways keeps the buttons in view. */}
+        <div className="flex w-full max-w-xl flex-col items-center gap-8 rounded-3xl bg-white p-10 text-center shadow-xl max-lg:gap-4 max-lg:p-5 squat:max-w-3xl squat:flex-row squat:gap-6 squat:p-4">
+            {/* On a phone held sideways the result is two columns — what was
+                won, and what comes next — so no button waits under the fold;
+                everywhere else the two are one column (`contents`). */}
+            <div className={COLUMN}>
+                {child !== null && (
                     <StudentAvatar
                         avatar={child.avatar.key}
                         avatars={studentAvatars([child])}
                         initial={child.display_name.slice(0, 1)}
-                        className="hidden size-10 text-base max-lg:inline-flex"
+                        className="-mb-4 size-24 text-3xl max-lg:hidden"
                     />
-                    {t('games.board.result.child_total', {
-                        name: child.display_name,
-                        count: child.stars + points,
-                    })}
-                </p>
-            )}
+                )}
+                <h1 className="text-4xl font-bold max-lg:text-2xl">
+                    {t('games.board.result.title')}
+                </h1>
 
-            {child !== null &&
-                newlyUnlockedStickers(child.stars, points) > 0 && (
+                <p className="flex items-center gap-4 text-6xl font-bold tabular-nums max-lg:gap-3 max-lg:text-4xl">
+                    <Star
+                        aria-hidden
+                        className="size-20 max-lg:size-12"
+                        style={{ color: accent, fill: accent }}
+                    />
+                    <span>
+                        {t('games.board.result.stars', { count: points })}
+                    </span>
+                </p>
+
+                {child !== null && (
                     <p
-                        className="inline-flex items-center gap-2 rounded-2xl border-2 border-amber-400 bg-amber-50 px-4 py-2 text-lg font-bold text-amber-900 max-lg:px-3 max-lg:py-1 max-lg:text-sm"
-                        data-test="sticker-unlocked"
+                        className="-mt-4 flex items-center justify-center gap-2 text-2xl font-semibold text-neutral-700 max-lg:-mt-2 max-lg:text-lg"
+                        data-test="child-total"
                     >
-                        <Sparkles
-                            className="size-5 shrink-0 text-amber-600"
-                            aria-hidden
+                        {/* Below `lg` the avatar stands here, so a phone held sideways keeps the buttons in view. */}
+                        <StudentAvatar
+                            avatar={child.avatar.key}
+                            avatars={studentAvatars([child])}
+                            initial={child.display_name.slice(0, 1)}
+                            className="hidden size-10 text-base max-lg:inline-flex"
                         />
-                        {t('games.board.result.sticker_unlocked')}
+                        {t('games.board.result.child_total', {
+                            name: child.display_name,
+                            count: child.stars + points,
+                        })}
                     </p>
                 )}
 
-            {tally !== null && (
-                <dl className="grid w-full grid-cols-3 gap-3 text-center">
-                    {(
-                        [
-                            ['solved', tally.solved],
-                            ['skipped', tally.skipped],
-                            ['misses', tally.misses],
-                        ] as const
-                    ).map(([key, value]) => (
-                        <div
-                            key={key}
-                            className="rounded-2xl bg-neutral-50 p-3 max-lg:p-2"
+                {child !== null &&
+                    newlyUnlockedStickers(child.stars, points) > 0 && (
+                        <p
+                            className="inline-flex items-center gap-2 rounded-2xl border-2 border-amber-400 bg-amber-50 px-4 py-2 text-lg font-bold text-amber-900 max-lg:px-3 max-lg:py-1 max-lg:text-sm"
+                            data-test="sticker-unlocked"
                         >
-                            <dt className="text-sm text-neutral-500">
-                                {t(`games.board.result.${key}`)}
-                            </dt>
-                            <dd className="text-3xl font-bold tabular-nums max-lg:text-2xl">
-                                {value}
-                            </dd>
-                        </div>
-                    ))}
-                </dl>
-            )}
+                            <Sparkles
+                                className="size-5 shrink-0 text-amber-600"
+                                aria-hidden
+                            />
+                            {t('games.board.result.sticker_unlocked')}
+                        </p>
+                    )}
+            </div>
 
-            {saving && (
-                <p
-                    className="flex items-center gap-2 text-neutral-600"
-                    aria-live="polite"
-                >
-                    <Spinner />
-                    {t('games.board.result.saving', { count: pending })}
-                </p>
-            )}
-
-            {actions ?? (
-                <div className="flex w-full flex-col items-center gap-6 max-lg:gap-3">
-                    <div className="flex flex-wrap justify-center gap-3">
-                        <Form {...replay.form(gameId)}>
-                            {({ processing }) => (
-                                <Button
-                                    type="submit"
-                                    size="lg"
-                                    className="h-14 rounded-xl px-8 text-xl text-white max-lg:h-11 max-lg:px-5 max-lg:text-base"
-                                    style={{ backgroundColor: accent }}
-                                    disabled={saving || processing}
-                                    data-test="replay"
-                                >
-                                    {processing ? (
-                                        <Spinner />
-                                    ) : (
-                                        <RotateCcw className="size-6 max-lg:size-5" />
-                                    )}
-                                    {t('games.board.replay')}
-                                </Button>
-                            )}
-                        </Form>
-                        <Button
-                            asChild
-                            size="lg"
-                            variant="outline"
-                            className={cn(
-                                'h-14 rounded-xl px-6 text-lg max-lg:h-11 max-lg:px-4 max-lg:text-base',
-                                saving && 'pointer-events-none opacity-50',
-                            )}
-                        >
-                            <Link
-                                href={playersNewGame(players)}
-                                aria-disabled={saving}
+            <div className={COLUMN}>
+                {tally !== null && (
+                    <dl className="grid w-full grid-cols-3 gap-3 text-center">
+                        {(
+                            [
+                                ['solved', tally.solved],
+                                ['skipped', tally.skipped],
+                                ['misses', tally.misses],
+                            ] as const
+                        ).map(([key, value]) => (
+                            <div
+                                key={key}
+                                className="rounded-2xl bg-neutral-50 p-3 max-lg:p-2"
                             >
-                                <Plus className="size-5" />
-                                {t('games.board.new_game')}
-                            </Link>
-                        </Button>
+                                <dt className="text-sm text-neutral-500">
+                                    {t(`games.board.result.${key}`)}
+                                </dt>
+                                <dd className="text-3xl font-bold tabular-nums max-lg:text-2xl">
+                                    {value}
+                                </dd>
+                            </div>
+                        ))}
+                    </dl>
+                )}
+
+                {saving && (
+                    <p
+                        className="flex items-center gap-2 text-neutral-600"
+                        aria-live="polite"
+                    >
+                        <Spinner />
+                        {t('games.board.result.saving', { count: pending })}
+                    </p>
+                )}
+
+                {actions ?? (
+                    <div className="flex w-full flex-col items-center gap-6 max-lg:gap-3">
+                        <div className="flex flex-wrap justify-center gap-3">
+                            <Form {...replay.form(gameId)}>
+                                {({ processing }) => (
+                                    <Button
+                                        type="submit"
+                                        size="lg"
+                                        className="h-14 rounded-xl px-8 text-xl text-white max-lg:h-11 max-lg:px-5 max-lg:text-base"
+                                        style={{ backgroundColor: accent }}
+                                        disabled={saving || processing}
+                                        data-test="replay"
+                                    >
+                                        {processing ? (
+                                            <Spinner />
+                                        ) : (
+                                            <RotateCcw className="size-6 max-lg:size-5" />
+                                        )}
+                                        {t('games.board.replay')}
+                                    </Button>
+                                )}
+                            </Form>
+                            <Button
+                                asChild
+                                size="lg"
+                                variant="outline"
+                                className={cn(
+                                    'h-14 rounded-xl px-6 text-lg max-lg:h-11 max-lg:px-4 max-lg:text-base',
+                                    saving && 'pointer-events-none opacity-50',
+                                )}
+                            >
+                                <Link
+                                    href={playersNewGame(players)}
+                                    aria-disabled={saving}
+                                >
+                                    <Plus className="size-5" />
+                                    {t('games.board.new_game')}
+                                </Link>
+                            </Button>
+                        </div>
+                        <div className="flex w-full justify-center border-t border-neutral-200 pt-5 max-lg:pt-3">
+                            <Button
+                                asChild
+                                variant="ghost"
+                                size="lg"
+                                className={cn(
+                                    'text-base text-neutral-700 hover:text-neutral-900 max-lg:h-11',
+                                    saving && 'pointer-events-none opacity-50',
+                                )}
+                            >
+                                <Link href={home.href} aria-disabled={saving}>
+                                    <LogOut />
+                                    {t(home.label)}
+                                </Link>
+                            </Button>
+                        </div>
                     </div>
-                    <div className="flex w-full justify-center border-t border-neutral-200 pt-5 max-lg:pt-3">
-                        <Button
-                            asChild
-                            variant="ghost"
-                            size="lg"
-                            className={cn(
-                                'text-base text-neutral-700 hover:text-neutral-900 max-lg:h-11',
-                                saving && 'pointer-events-none opacity-50',
-                            )}
-                        >
-                            <Link href={home.href} aria-disabled={saving}>
-                                <LogOut />
-                                {t(home.label)}
-                            </Link>
-                        </Button>
-                    </div>
-                </div>
-            )}
+                )}
+            </div>
         </div>
     );
 }
+
+/** A column of the result on a phone held sideways; no box of its own anywhere else. */
+const COLUMN =
+    'contents squat:flex squat:min-w-0 squat:flex-1 squat:flex-col squat:items-center squat:gap-3';

@@ -129,7 +129,7 @@ export function GameCatalog({
         lettersHref === null ? null : (
             <Link
                 href={lettersHref}
-                className="font-medium text-foreground underline underline-offset-4"
+                className="relative font-medium text-foreground underline underline-offset-4 after:absolute after:-inset-x-2 after:-inset-y-3.5"
             >
                 {t('games.setup.locked.change')}
             </Link>
@@ -410,29 +410,40 @@ function ReadyGame({
         <section
             aria-labelledby={titleId}
             style={style}
-            className="grid grid-cols-1 overflow-hidden rounded-3xl @min-[700px]:grid-cols-[340px_minmax(0,1fr)]"
+            className="grid grid-cols-[6.5rem_minmax(0,1fr)] gap-x-3.5 overflow-hidden rounded-3xl p-3.5 @min-[700px]:grid-cols-[340px_minmax(0,1fr)] @min-[700px]:gap-x-0 @min-[700px]:p-0"
         >
+            {/* Below 700px the scene is a square beside the name, so «Başlat»
+                stands on a phone's first screen (rule 12 "Few steps"); from
+                there it is the 4:3 column. Both are drawn, one is shown. */}
             <button
                 type="button"
                 onClick={onOpen}
                 aria-label={t('games.setup.options')}
-                className="block outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:ring-inset"
+                className="block self-start overflow-hidden rounded-[18px] outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:ring-inset @min-[700px]:row-span-2 @min-[700px]:self-stretch @min-[700px]:rounded-none"
             >
+                <GameScene
+                    pack={card.pack}
+                    unit={card.card.unit}
+                    mechanic={card.card.mechanic}
+                    sample={card.card.sample}
+                    className="@min-[700px]:hidden"
+                />
                 <GameScene
                     wide
                     pack={card.pack}
                     unit={card.card.unit}
                     mechanic={card.card.mechanic}
                     sample={card.card.sample}
+                    className="hidden @min-[700px]:block"
                 />
             </button>
-            <div className="flex min-w-0 flex-col gap-1.5 px-4 pt-3.5 pb-4 @min-[700px]:justify-center @min-[700px]:px-7 @min-[700px]:py-6">
+            <div className="flex min-w-0 flex-col gap-1.5 self-center @min-[700px]:self-end @min-[700px]:px-7 @min-[700px]:pt-6">
                 <span className="self-start rounded-full bg-background px-2.5 py-0.5 text-[11px] font-bold tracking-[0.08em] uppercase">
                     {t('games.setup.ready')}
                 </span>
                 <h2
                     id={titleId}
-                    className="text-[22px] leading-tight font-bold tracking-tight text-balance @min-[700px]:text-[26px]"
+                    className="text-[20px] leading-tight font-bold tracking-tight text-balance @min-[700px]:text-[26px]"
                 >
                     {card.card.title}
                 </h2>
@@ -441,10 +452,12 @@ function ReadyGame({
                         {summary}
                     </p>
                 )}
+            </div>
+            <div className="col-span-full mt-3 flex min-w-0 flex-col gap-1.5 @min-[700px]:col-span-1 @min-[700px]:col-start-2 @min-[700px]:self-start @min-[700px]:px-7 @min-[700px]:pb-6">
                 <Form
                     {...form}
                     options={{ preserveScroll: true, preserveState: true }}
-                    className="mt-1.5 flex flex-col gap-1"
+                    className="flex flex-col gap-1"
                 >
                     {({ processing, errors }) => (
                         <>
@@ -470,7 +483,7 @@ function ReadyGame({
                 <button
                     type="button"
                     onClick={onOpen}
-                    className="min-h-11 self-center text-[13px] font-medium underline underline-offset-4 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 @min-[700px]:self-start"
+                    className="-mb-2 min-h-11 self-center text-[13px] font-medium underline underline-offset-4 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 @min-[700px]:mb-0 @min-[700px]:self-start"
                 >
                     {t('games.setup.options')}
                 </button>
@@ -511,7 +524,7 @@ function LearnedLetters({
                     {lettersHref !== null && (
                         <Link
                             href={lettersHref}
-                            className="font-medium text-foreground underline underline-offset-4"
+                            className="relative font-medium text-foreground underline underline-offset-4 after:absolute after:-inset-x-2 after:-inset-y-3.5"
                         >
                             {t('games.setup.learned.change')}
                         </Link>

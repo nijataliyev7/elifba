@@ -165,7 +165,7 @@ function GamePage({
                 {' '}
                 <Link
                     href={lettersHref}
-                    className="font-medium text-foreground underline underline-offset-4"
+                    className="relative font-medium text-foreground underline underline-offset-4 after:absolute after:-inset-x-2 after:-inset-y-3.5"
                 >
                     {t('games.setup.locked.change')}
                 </Link>

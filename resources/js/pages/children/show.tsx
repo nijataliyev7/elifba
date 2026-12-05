@@ -68,43 +68,43 @@ export default function ChildShow({
 
             <div className="mx-auto flex w-full max-w-3xl flex-col gap-8 p-4 md:gap-10 md:p-6">
                 <div className="flex flex-col gap-4 rounded-2xl border bg-card p-4 sm:flex-row sm:items-center sm:p-6">
-                    <div className="flex min-w-0 flex-1 items-center gap-4">
-                        <StudentAvatar
-                            avatar={child.avatar}
-                            avatars={avatars}
-                            initial={child.display_name.charAt(0)}
-                            className="size-20 text-3xl"
-                        />
-                        <div className="min-w-0 flex-1">
-                            <div className="flex min-w-0 items-center gap-2">
-                                <h1 className="min-w-0 truncate text-3xl font-semibold tracking-tight">
+                    <div className="flex min-w-0 flex-1 flex-col gap-3">
+                        <div className="flex min-w-0 items-center gap-4">
+                            <StudentAvatar
+                                avatar={child.avatar}
+                                avatars={avatars}
+                                initial={child.display_name.charAt(0)}
+                                className="size-20 text-3xl"
+                            />
+                            {/* The name is never cut on the child's own page: a long one takes a second line. */}
+                            <div className="flex min-w-0 flex-1 items-center gap-2">
+                                <h1 className="min-w-0 text-2xl leading-tight font-semibold tracking-tight [overflow-wrap:anywhere] sm:text-3xl">
                                     {child.display_name}
                                 </h1>
                                 {child.has_voice === true && (
                                     <NameVoiceMark className="size-5" />
                                 )}
                             </div>
-                            {child.has_voice === false && (
-                                <p className="mt-1 text-sm text-muted-foreground">
-                                    {t('children.voice.missing')}
-                                </p>
-                            )}
-                            {child.voice_spelling !== null && (
-                                <div className="mt-1">
-                                    <NameSpellingFix
-                                        spelling={child.voice_spelling}
-                                        url={update.url(child.id)}
-                                        avatar={child.avatar}
-                                        large
-                                    />
-                                </div>
-                            )}
+                            <EditChildDialog
+                                key={`${child.display_name}|${child.avatar}`}
+                                child={child}
+                                avatars={avatars}
+                            />
                         </div>
-                        <EditChildDialog
-                            key={`${child.display_name}|${child.avatar}`}
-                            child={child}
-                            avatars={avatars}
-                        />
+                        {/* Under the row, at the card's width: beside the avatar a phone gave this line five words a row. */}
+                        {child.has_voice === false && (
+                            <p className="text-sm text-muted-foreground">
+                                {t('children.voice.missing')}
+                            </p>
+                        )}
+                        {child.voice_spelling !== null && (
+                            <NameSpellingFix
+                                spelling={child.voice_spelling}
+                                url={update.url(child.id)}
+                                avatar={child.avatar}
+                                large
+                            />
+                        )}
                     </div>
                     <Button
                         asChild

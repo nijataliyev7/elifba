@@ -62,7 +62,11 @@ export function ConfirmDialog({
                     {({ processing }) => (
                         <DialogFooter className="gap-2">
                             <DialogClose asChild>
-                                <Button type="button" variant="secondary">
+                                <Button
+                                    type="button"
+                                    variant="secondary"
+                                    className="max-sm:h-11"
+                                >
                                     {t('common.cancel')}
                                 </Button>
                             </DialogClose>
@@ -71,6 +75,7 @@ export function ConfirmDialog({
                                 variant={
                                     destructive ? 'destructive' : 'default'
                                 }
+                                className="max-sm:h-11"
                                 disabled={processing}
                             >
                                 {processing && <Spinner />}

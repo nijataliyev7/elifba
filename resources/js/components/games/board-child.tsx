@@ -10,6 +10,8 @@ type Props = {
     accent?: string;
     /** The round on the board was just solved: the avatar hops for joy. */
     celebrating?: boolean;
+    /** On the board: on a phone held sideways only the avatar is drawn, so the canvas takes the footer's room. */
+    slim?: boolean;
     className?: string;
 };
 
@@ -22,6 +24,7 @@ export function BoardChild({
     child,
     accent,
     celebrating = false,
+    slim = false,
     className,
 }: Props) {
     const { t } = useTranslation();
@@ -31,6 +34,7 @@ export function BoardChild({
             className={cn(
                 'flex min-w-0 items-center gap-3 rounded-2xl border-2 px-3 py-2 max-lg:gap-2 max-lg:px-2 max-lg:py-1',
                 accent === undefined ? 'bg-card' : 'bg-white shadow-xs',
+                slim && 'squat:rounded-full squat:p-0.5',
                 className,
             )}
             style={accent === undefined ? undefined : { borderColor: accent }}
@@ -45,7 +49,7 @@ export function BoardChild({
                     celebrating && 'motion-safe:animate-bounce',
                 )}
             />
-            <span className="min-w-0">
+            <span className={cn('min-w-0', slim && 'squat:sr-only')}>
                 <span
                     className={cn(
                         'block text-sm font-medium max-lg:text-xs',

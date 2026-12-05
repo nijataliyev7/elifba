@@ -57,7 +57,7 @@ export function ChildOrder({ items, avatars }: Props) {
                         initial={child.display_name.charAt(0)}
                         className="size-11"
                     />
-                    <span className="min-w-0 flex-1 truncate text-lg font-medium">
+                    <span className="min-w-0 flex-1 text-base leading-tight font-medium [overflow-wrap:anywhere] sm:text-lg">
                         {child.display_name}
                     </span>
                     <div className="flex shrink-0 items-center gap-1">
