@@ -2154,14 +2154,16 @@ export const RoomState = z
         }),
     ])
     .superRefine((state, context) => {
-        // v 13 (ADR 038 decisions 120, 122): a dealt game has no pile; a game taken by hand has one from its first laying.
+        // v 13 (ADR 038 decisions 120, 122, 142): a dealt game has no pile; a game taken by hand has one from its
+        // first laying — none in its countdown (whose schema holds `pile: null`), and none in a game ended before it.
         if (
             state.game?.kind === 'domino' &&
             state.domino !== null &&
             (state.game.deal_ms === null
                 ? state.domino.pile !== null
-                : state.domino.phase !== 'countdown' &&
-                  state.domino.pile === null)
+                : state.domino.pile === null &&
+                  state.domino.phase !== 'countdown' &&
+                  state.domino.phase !== 'over')
         ) {
             context.addIssue({
                 code: 'custom',

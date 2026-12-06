@@ -140,6 +140,14 @@ final readonly class RoomStateData
             throw new InvalidArgumentException('A domino game is over exactly when its game is.');
         }
 
+        // ADR 038 decisions 120, 122, 142: a dealt game has no pile; one taken by hand has its pile from the first laying
+        // — none in its countdown, and none in a game ended before it.
+        if ($domino !== null && $game !== null && ($game->deal_ms === null
+            ? $domino->pile !== null
+            : ($domino->pile === null && ! in_array($domino->phase, [RoomDominoPhase::Countdown, RoomDominoPhase::Over], true)) || ($domino->pile !== null && $domino->phase === RoomDominoPhase::Countdown))) {
+            throw new InvalidArgumentException('A dealt game has no pile, and a game taken by hand has one from its first laying.');
+        }
+
         if (($race && ! $live) !== ($final !== null)) {
             throw new InvalidArgumentException('A race that is over has its own ranking, and nothing else has one.');
         }
