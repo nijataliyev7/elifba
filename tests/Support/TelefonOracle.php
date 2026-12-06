@@ -46,7 +46,7 @@ final class TelefonOracle
      *
      * @param  array<string, mixed>  $entry
      */
-    public static function opened(array $entry, ?int $number = null): DominoHand
+    public static function opened(array $entry, ?int $number = null, bool $taken = false): DominoHand
     {
         $table = RoomTable::from($entry['table']);
         $first = (bool) ($entry['first'] ?? false);
@@ -57,6 +57,8 @@ final class TelefonOracle
             $number ?? ($first ? 1 : 2),
             $first ? null : Domino::rightOf($entry['right'] ?? throw new InvalidArgumentException('A later hand is told its right.')),
             0,
+            null,
+            $taken,
         );
     }
 
@@ -67,13 +69,15 @@ final class TelefonOracle
      *
      * @param  list<string>  $act
      */
-    public static function act(DominoHand $hand, array $act, int $atMs): ?DominoHand
+    public static function act(DominoHand $hand, array $act, int $atMs, bool $taken = false): ?DominoHand
     {
-        return match ($act[0]) {
+        $next = match ($act[0]) {
             'play' => DominoGame::played($hand, DominoAct::play(0, array_slice($act, 1), $atMs)),
             'yield' => $hand->give($atMs),
             default => throw new InvalidArgumentException("No act {$act[0]}."),
         };
+
+        return $taken ? Domino::drawnByHand($next, $atMs) : $next;
     }
 
     /**
@@ -289,9 +293,9 @@ final class TelefonOracle
      * @param  array<string, mixed>  $entry
      * @return array{hand: DominoHand, steps: list<array{turn: int, expected: array<string, mixed>, actual: array<string, mixed>}>}
      */
-    public static function walk(array $entry): array
+    public static function walk(array $entry, bool $taken = false): array
     {
-        $hand = self::opened($entry);
+        $hand = self::opened($entry, null, $taken);
         $steps = [];
         $after = ['then', 'points', 'held', 'row', 'phone', 'arms', 'ends', 'sum', 'boneyard', 'shut'];
 
@@ -306,7 +310,7 @@ final class TelefonOracle
                 'taken' => true,
                 ...array_intersect_key($turn, array_flip($after)),
             ];
-            $next = self::act($hand, $turn['act'], $index + 1);
+            $next = self::act($hand, $turn['act'], $index + 1, $taken);
             $actual = [
                 'seat' => $before['turn'],
                 'legal' => $before['legal'],

@@ -658,3 +658,380 @@ it('holds games at every table, thrown deals, gives, every ending and dry wins (
         ->and(array_filter($turns, static fn (array $turn): bool => $turn['act'] === ['yield']))->not->toBeEmpty()
         ->and(array_filter($games, static fn (array $game): bool => $game['dry']))->not->toBeEmpty();
 });
+
+/*
+ * A game taken by hand (Y13, docs/architecture.md §12 "Tiles taken face
+ * down", ADR 038 decisions 108–140): the deal and its flag, a deal that
+ * stands and the opener found from it, a deal R4 throws and its next try,
+ * the server's takes, a draw's since_ms, away over a deal, a draw and a
+ * play, and every take or draw the server would not have taken passed
+ * over. The pairs game above, its tiles taken in the deal's order.
+ */
+
+/**
+ * The pairs game above taken by hand at a moment.
+ *
+ * @param  list<DominoAct>  $acts
+ * @param  list<RoomSeatStanding>|null  $presence
+ */
+function dominoPicked(array $acts, int $nowMs, ?array $presence = null, ?int $endedMs = null, ?Closure $deals = null): DominoGame
+{
+    return Domino::byHand(RoomTable::Pairs, $deals ?? dominoPairsDeals(), $acts, $nowMs, $presence, $endedMs);
+}
+
+/** The last take of hand 1's deal, the seats taking a tenth of a second apart. */
+const DOMINO_PICKED_STANDS = Domino::STARTS + 27 * 10;
+
+/**
+ * Hand 1 taken, then its first `$count` plays a second apart.
+ *
+ * @return list<DominoAct>
+ */
+function dominoPickedOne(int $count = 19, array $stoodIn = []): array
+{
+    return [...Domino::takes(RoomTable::Pairs, 0, Domino::STARTS, 10, $stoodIn), ...Domino::acts(array_slice(DOMINO_HAND_ONE, 0, $count), 28, DOMINO_PICKED_STANDS)];
+}
+
+/**
+ * A game at `$table` taken by hand from a seeded source and played by the
+ * first legal play until a seat is to draw.
+ *
+ * @return array{acts: list<DominoAct>, game: DominoGame, at: int}
+ */
+function dominoPickedToDraw(RoomTable $table, int $seed): array
+{
+    $acts = Domino::takes($table, 0, Domino::STARTS);
+    $at = Domino::STARTS + 1_000;
+
+    foreach (range(1, 60) as $step) {
+        $game = Domino::byHand($table, DominoDeal::source($table, $seed), $acts, $at);
+
+        if ($game->drawing() !== null) {
+            return ['acts' => $acts, 'game' => $game, 'at' => $at];
+        }
+
+        $play = $game->legal()[0] ?? throw new LogicException('A seat to move that is not to draw has a play.');
+        $acts[] = DominoAct::play($game->ply, $play['ends'] === [] ? [$play['tile']->name()] : [$play['tile']->name(), $play['ends'][0]], $at);
+        $at += 1_000;
+    }
+
+    throw new LogicException("No draw in seed {$seed}.");
+}
+
+describe('a game taken by hand (Y13)', function (): void {
+    it('lays the first pile at started_ms, face down: a deal with nothing to play and a flag deal_ms later (ADR 038 decisions 108–113, 133, 139)', function (): void {
+        $game = dominoPicked([], Domino::STARTS);
+        $pile = $game->dealing();
+
+        expect($game->phase)->toBe(RoomDominoPhase::Deal)
+            ->and($game->byHand())->toBeTrue()
+            ->and($pile?->hand)->toBe(1)
+            ->and($pile?->try)->toBe(0)
+            ->and($pile?->laidMs)->toBe(Domino::STARTS)
+            ->and($pile?->free())->toBe(range(1, 28))
+            ->and($game->dealUntilMs())->toBe(Domino::STARTS + Domino::DEAL)
+            ->and($game->dealOpener())->toBe([null, RoomOpenerWhy::LowestDouble])
+            ->and($game->dealOpensMs())->toBe(Domino::STARTS)
+            ->and($game->hand())->toBeNull()
+            ->and([$game->turn(), $game->sinceMs(), $game->flagMs(), $game->legal(), $game->mayGive(), $game->sheet()])->toBe([null, null, null, [], false, null])
+            ->and($game->pileOpen())->toBeFalse()
+            ->and($game->serverPlaysFrom(1_000))->toBeNull()
+            // Every seat a present player: nobody takes for them before the flag.
+            ->and($game->serverTakesFrom(1_000))->toBe(Domino::STARTS + Domino::DEAL)
+            ->and($game->serverTakes(Domino::STARTS + Domino::DEAL - 1, 1_000))->toBe([])
+            ->and($game->serverTakes(Domino::STARTS + Domino::DEAL, 1_000))->toBe([7, 7, 7, 7]);
+
+        $view = $game->view(1);
+
+        expect([$view->hand, $view->turn, $view->tiles, $view->line, $view->held, $view->boneyard, $view->events, $view->legal])->toBe([1, null, [], [], [0, 0, 0, 0], 0, [], []])
+            ->and(dominoPicked([], Domino::STARTS - 1)->phase)->toBe(RoomDominoPhase::Countdown)
+            ->and(dominoPicked([], Domino::STARTS - 1)->pile)->toBeNull();
+    });
+
+    it('counts each take, the places public, the tiles not; the deal stands at the last take and the opener is found from it (ADR 038 decisions 110, 111, 121, 133)', function (): void {
+        $takes = Domino::takes(RoomTable::Pairs, 0, Domino::STARTS);
+        $taking = dominoPicked(array_slice($takes, 0, 10), Domino::STARTS + 95);
+
+        expect($taking->phase)->toBe(RoomDominoPhase::Deal)
+            ->and($taking->ply)->toBe(10)
+            ->and(array_map($taking->held(...), [0, 1, 2, 3]))->toBe([3, 3, 2, 2])
+            ->and($taking->dealing()?->by)->toBe([1 => 0, 8 => 1, 15 => 2, 22 => 3, 2 => 0, 9 => 1, 16 => 2, 23 => 3, 3 => 0, 10 => 1])
+            ->and($taking->view(0)->tiles)->toBe([]);
+
+        $stood = dominoPicked($takes, DOMINO_PICKED_STANDS);
+        $hand = $stood->hand();
+
+        // The deal as the taps made it is the deal itself, so seat 2 opens with `1-1` (R6), its turn from the last take.
+        expect($stood->phase)->toBe(RoomDominoPhase::Play)
+            ->and($stood->ply)->toBe(28)
+            ->and($stood->dealing())->toBeNull()
+            ->and($hand?->number)->toBe(1)
+            ->and($hand?->opensMs)->toBe(Domino::STARTS)
+            ->and($hand?->taken)->toBeTrue()
+            ->and([$stood->turn(), $hand?->why])->toBe([2, RoomOpenerWhy::LowestDouble])
+            ->and($stood->sinceMs())->toBe(DOMINO_PICKED_STANDS)
+            ->and($stood->flagMs())->toBe(DOMINO_PICKED_STANDS + Domino::TURN)
+            ->and(array_map(DominoTile::names(...), $hand->tiles ?? []))->toBe(array_map(DominoTile::names(...), dominoPairsDeals()(1, 0)->hands))
+            ->and($stood->pileOpen())->toBeFalse()
+            ->and($stood->dealUntilMs())->toBeNull();
+
+        // Hand 1 played on, as dealt: the same end, the same account.
+        $played = dominoPicked(dominoPickedOne(), DOMINO_PICKED_STANDS + 19_500);
+        $dealt = dominoPairs(dominoHandOne(), DOMINO_HAND_ONE_ENDS + 500);
+
+        expect($played->phase)->toBe(RoomDominoPhase::Sheet)
+            ->and($played->ply)->toBe(28 + 19)
+            ->and([$played->hand()?->ending, $played->hand()?->by, $played->hand()?->count])->toBe([$dealt->hand()?->ending, $dealt->hand()?->by, $dealt->hand()?->count])
+            ->and($played->ledger)->toEqual($dealt->ledger)
+            ->and($played->pileOpen())->toBeTrue()
+            ->and($played->untilMs())->toBe(DOMINO_PICKED_STANDS + 19_000 + Domino::REVEAL);
+    });
+
+    it('lays the next hand\'s pile after the sheet, its opener the one the hand before gave the right to (ADR 038 decisions 108, 133; R8 a)', function (): void {
+        $next = DOMINO_PICKED_STANDS + 19_000 + Domino::REVEAL;
+        $game = dominoPicked(dominoPickedOne(), $next);
+
+        expect($game->phase)->toBe(RoomDominoPhase::Deal)
+            ->and($game->dealing()?->hand)->toBe(2)
+            ->and($game->dealing()?->laidPly)->toBe(47)
+            ->and($game->dealOpener())->toBe([2, RoomOpenerWhy::Finished])
+            ->and($game->dealOpensMs())->toBe($next)
+            ->and($game->sheet())->toBeNull()
+            ->and($game->hand()?->number)->toBe(1)
+            ->and($game->pileOpen())->toBeFalse();
+    });
+
+    it('passes over a take the server would not have taken (ADR 038 decisions 112, 121)', function (DominoAct $act): void {
+        $game = dominoPicked([...array_slice(Domino::takes(RoomTable::Pairs, 0, Domino::STARTS), 0, 7), $act], Domino::STARTS + Domino::DEAL + 10_000);
+
+        expect($game->ply)->toBe(7)
+            ->and(array_sum(array_map($game->held(...), [0, 1, 2, 3])))->toBe(7);
+    })->with([
+        'a place taken' => [fn (): DominoAct => DominoAct::take(7, 1, 3, Domino::STARTS + 500)],
+        'a stale ply' => [fn (): DominoAct => DominoAct::take(6, 28, 3, Domino::STARTS + 500)],
+        'a ply ahead' => [fn (): DominoAct => DominoAct::take(8, 28, 3, Domino::STARTS + 500)],
+        'at the flag' => [fn (): DominoAct => DominoAct::take(7, 28, 3, Domino::STARTS + Domino::DEAL)],
+        'no place' => [fn (): DominoAct => DominoAct::take(7, 29, 3, Domino::STARTS + 500)],
+        'no seat of the table' => [fn (): DominoAct => DominoAct::take(7, 28, 4, Domino::STARTS + 500)],
+    ]);
+
+    it('passes over an eighth take, and a take or a draw in a game dealt by the server (ADR 038 decisions 110, 120)', function (): void {
+        $eighth = [...array_map(static fn (int $nth): DominoAct => DominoAct::take($nth, $nth + 1, 0, Domino::STARTS + $nth), range(0, 6)), DominoAct::take(7, 20, 0, Domino::STARTS + 100)];
+        $dealt = dominoPairs([DominoAct::take(0, 1, 0, Domino::STARTS + 10), DominoAct::draw(0, [2], Domino::STARTS + 20), ...dominoHandOne(1)], Domino::STARTS + 1_500);
+
+        expect(dominoPicked($eighth, Domino::STARTS + 200)->ply)->toBe(7)
+            ->and(dominoPicked($eighth, Domino::STARTS + 200)->held(0))->toBe(7)
+            ->and($dealt->ply)->toBe(1)
+            ->and($dealt->pile)->toBeNull()
+            ->and($dealt->byHand())->toBeFalse();
+    });
+
+    it('takes the server\'s places at or after the flag, and counts a deal it finished as a turn played for the seat (ADR 038 decisions 113, 138)', function (): void {
+        // Every seat took six, places 7s + 1 … 7s + 6: places 7, 14, 21 and 28 are left.
+        $own = array_slice(Domino::takes(RoomTable::Pairs, 0, Domino::STARTS), 0, 24);
+        $flag = Domino::STARTS + Domino::DEAL;
+        $server = [DominoAct::take(24, 7, 0, $flag + 5, true), DominoAct::take(25, 14, 1, $flag + 5, true), DominoAct::take(26, 21, 2, $flag + 5, true), DominoAct::take(27, 28, 3, $flag + 5, true)];
+        $short = dominoPicked($own, $flag);
+
+        expect($short->serverTakesFrom(1_000))->toBe($flag)
+            ->and($short->serverTakes($flag - 1, 1_000))->toBe([])
+            ->and($short->serverTakes($flag, 1_000))->toBe([1, 1, 1, 1])
+            // A seat's own tap at the flag is late.
+            ->and(dominoPicked([...$own, DominoAct::take(24, 28, 3, $flag)], $flag + 10)->ply)->toBe(24);
+
+        $game = dominoPicked([...$own, ...$server], $flag + 10);
+
+        expect($game->phase)->toBe(RoomDominoPhase::Play)
+            ->and($game->ply)->toBe(28)
+            ->and($game->sinceMs())->toBe($flag + 5)
+            ->and($game->pile?->stoodIn)->toBe([7 => true, 14 => true, 21 => true, 28 => true])
+            ->and(array_map($game->away(...), [0, 1, 2, 3]))->toBe([false, false, false, false]);
+    });
+
+    it('takes for a seat the server plays once the players are done — the players choose first — and at the flag (ADR 038 decisions 113, 136)', function (): void {
+        $presence = [RoomSeatStanding::Playing, RoomSeatStanding::Computer, RoomSeatStanding::Left, RoomSeatStanding::Playing];
+        $players = array_values(array_filter(Domino::takes(RoomTable::Pairs, 0, Domino::STARTS), static fn (DominoAct $act): bool => in_array($act->seat, [0, 3], true)));
+        $players = array_map(static fn (int $nth, DominoAct $act): DominoAct => DominoAct::take($nth, $act->places[0], (int) $act->seat, Domino::STARTS + 100 * $nth), array_keys($players), $players);
+        $waiting = dominoPicked(array_slice($players, 0, 13), Domino::STARTS + 1_300, $presence);
+        $done = dominoPicked($players, Domino::STARTS + 1_400, $presence);
+
+        expect($waiting->serverTakesFrom(1_000))->toBe(Domino::STARTS + Domino::DEAL)
+            ->and($waiting->serverTakes(Domino::STARTS + 1_300, 1_000))->toBe([])
+            ->and($done->serverTakesFrom(1_000))->toBe(Domino::STARTS + 1_300 + 1_000)
+            ->and($done->serverTakes(Domino::STARTS + 2_299, 1_000))->toBe([])
+            ->and($done->serverTakes(Domino::STARTS + 2_300, 1_000))->toBe([1 => 7, 2 => 7]);
+
+        // A table of one player: from the laying, the computer waits only for it.
+        $alone = dominoPicked([], Domino::STARTS, [RoomSeatStanding::Playing, RoomSeatStanding::Computer, RoomSeatStanding::Computer, RoomSeatStanding::Computer]);
+
+        expect($alone->serverTakesFrom(1_000))->toBe(Domino::STARTS + Domino::DEAL);
+    });
+
+    it('throws a deal R4 throws, opens its pile for half the pause, and lays the next try, taken again (ADR 038 decisions 114, 140; R4)', function (): void {
+        $deals = Domino::source([1 => [
+            Domino::deal(RoomTable::Pairs, [['0-0', '1-1', '2-2', '3-3', '4-4', '6-5', '6-4'], ['5-5', '1-0', '2-0', '3-1', '4-2', '5-3', '6-3'], ['6-6', '3-0', '4-0', '2-1', '4-1', '5-2', '5-4'], ['5-0', '6-0', '5-1', '6-1', '3-2', '6-2', '4-3']]),
+            dominoPairsDeals()(1, 0),
+        ]]);
+        $first = Domino::takes(RoomTable::Pairs, 0, Domino::STARTS);
+        $thrown = dominoPicked($first, DOMINO_PICKED_STANDS, deals: $deals);
+        $until = DOMINO_PICKED_STANDS + intdiv(Domino::REVEAL, 2);
+
+        expect($thrown->phase)->toBe(RoomDominoPhase::Deal)
+            ->and($thrown->dealing()?->thrown)->toBe([['seat' => 0, 'doubles' => 5]])
+            ->and($thrown->pileOpen())->toBeTrue()
+            ->and($thrown->thrownUntilMs())->toBe($until)
+            ->and($thrown->dealUntilMs())->toBeNull()
+            ->and($thrown->hand())->toBeNull()
+            ->and($thrown->ply)->toBe(28)
+            ->and($thrown->serverTakesFrom(1_000))->toBeNull();
+
+        $again = dominoPicked($first, $until, deals: $deals);
+
+        expect($again->dealing()?->try)->toBe(1)
+            ->and($again->dealing()?->laidMs)->toBe($until)
+            ->and($again->dealing()?->laidPly)->toBe(28)
+            ->and($again->dealing()?->free())->toBe(range(1, 28))
+            ->and($again->dealUntilMs())->toBe($until + Domino::DEAL)
+            ->and($again->dealOpensMs())->toBe(Domino::STARTS)
+            ->and($again->pileOpen())->toBeFalse();
+
+        // A take sent to the thrown pile before the next is laid is passed over; the next try's taken again stands.
+        $second = Domino::takes(RoomTable::Pairs, 28, $until + 100);
+        $stood = dominoPicked([...$first, DominoAct::take(28, 1, 0, $until - 1), ...$second], $until + 100 + 27 * 10, deals: $deals);
+
+        expect($stood->phase)->toBe(RoomDominoPhase::Play)
+            ->and($stood->ply)->toBe(56)
+            ->and($stood->hand()?->opensMs)->toBe(Domino::STARTS)
+            ->and($stood->turn())->toBe(2);
+    });
+
+    it('makes the seat that holds no play draw by its own act, each draw a whole turn\'s time again (ADR 038 decisions 115, 117)', function (RoomTable $table, int $seed): void {
+        ['acts' => $acts, 'game' => $game, 'at' => $at] = dominoPickedToDraw($table, $seed);
+        $drawing = $game->drawing() ?? throw new LogicException('A seat to draw.');
+        $hand = $game->hand();
+        $free = $game->pile?->free() ?? [];
+
+        expect($drawing['seat'])->toBe($game->turn())
+            ->and($drawing['take'])->toBe(min(2, count($hand->boneyard ?? []) - 2))
+            ->and($game->legal())->toBe([])
+            ->and($game->serverPlaysFrom(1_000))->toBe($game->sinceMs() + Domino::TURN)
+            ->and(count($free))->toBe(count($hand->boneyard ?? []));
+
+        $places = array_slice($free, -$drawing['take']);
+        $tiles = array_map(static fn (int $place): string => $game->pile->tileAt($place)->name(), $places);
+        $after = Domino::byHand($table, DominoDeal::source($table, $seed), [...$acts, DominoAct::draw($game->ply, $places, $at + 500)], $at + 600);
+
+        expect($after->ply)->toBe($game->ply + 1)
+            ->and(array_slice(DominoTile::names($after->hand()->tiles[$drawing['seat']] ?? []), -$drawing['take']))->toBe($tiles)
+            ->and(DominoTile::names($after->hand()->drawn[$drawing['seat']] ?? []))->toBe($tiles)
+            ->and(array_map(static fn (int $place): ?int => $after->pile?->by[$place] ?? null, $places))->toBe(array_fill(0, $drawing['take'], $drawing['seat']))
+            ->and($after->turn() === $drawing['seat'] ? $after->sinceMs() : $at + 500)->toBe($at + 500)
+            ->and($after->hand()?->last['then'][0] ?? null)->toMatchArray(['seat' => $drawing['seat'], 'drew' => $drawing['take']]);
+
+        // Passed over: places not free, too few, too many, twice the same, another ply, after the flag; the server's at its flag stands.
+        foreach ([
+            DominoAct::draw($game->ply, [1], $at + 500),
+            DominoAct::draw($game->ply, array_slice($free, 0, $drawing['take'] - 1) ?: [], $at + 500),
+            DominoAct::draw($game->ply, array_slice($free, 0, $drawing['take'] + 1), $at + 500),
+            DominoAct::draw($game->ply, array_fill(0, 2, $free[0]), $at + 500),
+            DominoAct::draw($game->ply - 1, array_slice($free, 0, $drawing['take']), $at + 500),
+            DominoAct::draw($game->ply, array_slice($free, 0, $drawing['take']), (int) $game->sinceMs() + Domino::TURN),
+            DominoAct::play($game->ply, [DominoTile::names($hand->tiles[$drawing['seat']] ?? [])[0], 'left'], $at + 500),
+        ] as $index => $wrong) {
+            expect(Domino::byHand($table, DominoDeal::source($table, $seed), [...$acts, $wrong], $at + Domino::TURN * 2)->ply)->toBe($game->ply, "wrong {$index}");
+        }
+
+        $server = Domino::byHand($table, DominoDeal::source($table, $seed), [...$acts, DominoAct::draw($game->ply, array_slice($free, 0, $drawing['take']), (int) $game->sinceMs() + Domino::TURN + 5, true)], $at + Domino::TURN * 2);
+
+        expect($server->ply)->toBe($game->ply + 1)
+            ->and($server->pile?->stoodIn)->toHaveKey(array_slice($free, 0, 1)[0]);
+    })->with([
+        '«101» at two' => [RoomTable::Two, 1],
+        '«101» at three' => [RoomTable::Three, 7],
+    ]);
+
+    it('draws one place at «Bazar» where only one is above the reserve (ADR 038 R12, decision 115)', function (): void {
+        ['game' => $game, 'acts' => $acts, 'at' => $at] = Domino::pickedTo(new Domino101, RoomTable::Three, 1, 43);
+        $drawing = $game->drawing();
+        $free = $game->pile?->free() ?? [];
+
+        expect($drawing['take'] ?? null)->toBe(1)
+            ->and(count($game->hand()->boneyard ?? []))->toBe(Domino101::RESERVE + 1)
+            ->and($free)->toHaveCount(Domino101::RESERVE + 1);
+
+        $two = Domino::byHand(RoomTable::Three, DominoDeal::source(RoomTable::Three, 1), [...$acts, DominoAct::draw($game->ply, array_slice($free, 0, 2), $at + 100)], $at + 200);
+        $one = Domino::byHand(RoomTable::Three, DominoDeal::source(RoomTable::Three, 1), [...$acts, DominoAct::draw($game->ply, [$free[2]], $at + 100)], $at + 200);
+
+        expect($two->ply)->toBe($game->ply)
+            ->and($one->ply)->toBe($game->ply + 1)
+            ->and(count($one->hand()->boneyard ?? []))->toBe(Domino101::RESERVE)
+            ->and($one->pile?->free())->toBe(array_slice($free, 0, 2))
+            ->and($one->drawing())->toBeNull();
+    });
+
+    it('passes a seat without a play by itself once the boneyard is down to the reserve: nobody draws (ADR 038 R12, R14, decision 115)', function (): void {
+        ['game' => $game] = Domino::pickedTo(new Domino101, RoomTable::Two, 10, 42);
+        $hand = $game->hand();
+
+        expect(count($hand->boneyard ?? []))->toBe(Domino101::RESERVE)
+            ->and($hand?->closed())->toBeFalse()
+            ->and($hand?->drawable())->toBe(0)
+            ->and(array_filter($hand->last['then'] ?? [], static fn (array $then): bool => $then['passed'] && $then['drew'] === 0))->not->toBe([])
+            ->and($game->drawing())->toBeNull()
+            ->and($game->legal())->not->toBe([]);
+    });
+
+    it('passes a seat without a play by itself at a shut line, though tiles above the reserve lie face down (ADR 038 R13, decision 115)', function (): void {
+        ['game' => $game, 'at' => $at] = Domino::pickedTo(new Domino101, RoomTable::Two, 23, 30);
+        $hand = $game->hand();
+        $passed = array_values(array_filter($hand->last['then'] ?? [], static fn (array $then): bool => $then['passed'] && $then['drew'] === 0));
+
+        expect($hand?->closed())->toBeTrue()
+            ->and(count($hand->boneyard ?? []))->toBeGreaterThan(Domino101::RESERVE)
+            ->and($passed)->not->toBe([])
+            ->and($game->drawing())->toBeNull()
+            // Nothing of the boneyard was taken after the line shut: its places are as free as before.
+            ->and(count($game->pile?->free() ?? []))->toBe(count($hand->boneyard ?? []));
+    });
+
+    it('makes a seat away over a deal, a draw and a play the server made for it, and its own take ends the row (ADR 038 decisions 117, 138)', function (): void {
+        // Seat 3's seven are the server's at the flag; then its first turn of hand 1 is the server's too.
+        $flag = Domino::STARTS + Domino::DEAL;
+        $own = array_values(array_filter(Domino::takes(RoomTable::Pairs, 0, Domino::STARTS), static fn (DominoAct $act): bool => $act->seat !== 3));
+        $own = array_map(static fn (int $nth, DominoAct $act): DominoAct => DominoAct::take($nth, $act->places[0], (int) $act->seat, $act->actedMs), array_keys($own), $own);
+        $server = array_map(static fn (int $nth): DominoAct => DominoAct::take(21 + $nth, 22 + $nth, 3, $flag + 1, true), range(0, 6));
+        $dealt = dominoPicked([...$own, ...$server], $flag + 2);
+
+        expect($dealt->away(3))->toBeFalse()
+            ->and($dealt->phase)->toBe(RoomDominoPhase::Play);
+
+        // Hand 1's plays, seat 3's (the fifth, `3-3 right`) by the server: two in a row for it.
+        $plays = Domino::acts(array_slice(DOMINO_HAND_ONE, 0, 5), 28, $flag + 1);
+        $plays[4] = new DominoAct($plays[4]->kind, $plays[4]->ply, $plays[4]->path, null, true, $plays[4]->actedMs);
+        $away = dominoPicked([...$own, ...$server, ...$plays], $flag + 6_000);
+
+        expect($away->away(3))->toBeTrue()
+            ->and($away->standing(3))->toBe(RoomSeatStanding::Away);
+
+        // The same play for it after a deal it took itself: one turn in its row, so not away.
+        $taken = Domino::takes(RoomTable::Pairs, 0, Domino::STARTS);
+        $itself = dominoPicked([...$taken, ...Domino::acts(array_slice(DOMINO_HAND_ONE, 0, 4), 28, $flag + 1), $plays[4]], $flag + 6_000);
+
+        expect($itself->away(3))->toBeFalse()
+            ->and($itself->ply)->toBe(33);
+    });
+
+    it('ends a game stopped in a deal inside the hand being dealt: no sheet, its counts, its pile open (ADR 038 decision 134)', function (): void {
+        $takes = array_slice(Domino::takes(RoomTable::Pairs, 0, Domino::STARTS), 0, 9);
+        $game = dominoPicked($takes, Domino::STARTS + 5_000, endedMs: Domino::STARTS + 1_000);
+
+        expect($game->phase)->toBe(RoomDominoPhase::Over)
+            ->and($game->stopped)->toBeTrue()
+            ->and($game->dealing()?->hand)->toBe(1)
+            ->and(array_map($game->held(...), [0, 1, 2, 3]))->toBe([3, 2, 2, 2])
+            ->and($game->sheet())->toBeNull()
+            ->and($game->pileOpen())->toBeTrue()
+            ->and($game->dealUntilMs())->toBeNull()
+            ->and($game->winner)->toBeNull();
+    });
+});

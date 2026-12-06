@@ -2,17 +2,20 @@
 
 namespace Tests\Support;
 
+use App\Domain\Rooms\Enums\RoomDominoPhase;
 use App\Domain\Rooms\Enums\RoomHandEnding;
 use App\Domain\Rooms\Enums\RoomOpenerWhy;
 use App\Domain\Rooms\Enums\RoomSeatStanding;
 use App\Domain\Rooms\Enums\RoomTable;
 use App\Domain\Rooms\Support\Domino\Domino101;
+use App\Domain\Rooms\Support\Domino\DominoAccount;
 use App\Domain\Rooms\Support\Domino\DominoAct;
 use App\Domain\Rooms\Support\Domino\DominoDeal;
 use App\Domain\Rooms\Support\Domino\DominoGame;
 use App\Domain\Rooms\Support\Domino\DominoHand;
 use App\Domain\Rooms\Support\Domino\DominoLedger;
 use App\Domain\Rooms\Support\Domino\DominoTile;
+use App\Domain\Rooms\Support\Domino\DominoVariant;
 use Closure;
 use InvalidArgumentException;
 use RuntimeException;
@@ -34,6 +37,9 @@ final class Domino
     public const int REVEAL = 10_000;
 
     public const int AWAY_AFTER = 2;
+
+    /** A deal's time in a game taken by hand (ADR 038 decision 113). */
+    public const int DEAL = 20_000;
 
     /**
      * A deal set by hand: each seat's seven tiles, then the boneyard's
@@ -177,6 +183,91 @@ final class Domino
     }
 
     /**
+     * A game of «101» — or of another variant — taken by hand (ADR 038
+     * decisions 108–121) at the test's clock: its piles salted by a fixed
+     * rule, which a unit test need not keep secret.
+     *
+     * @param  Closure(int, int): DominoDeal  $deals
+     * @param  list<DominoAct>  $acts
+     * @param  list<RoomSeatStanding>|null  $presence  every seat a present player by default
+     * @param  DominoVariant<DominoAccount>|null  $rules
+     * @return DominoGame<DominoAccount>
+     */
+    public static function byHand(RoomTable $table, Closure $deals, array $acts, int $nowMs, ?array $presence = null, ?int $endedMs = null, ?DominoVariant $rules = null): DominoGame
+    {
+        return DominoGame::replay(
+            $rules ?? new Domino101,
+            $table,
+            $deals,
+            $presence ?? array_fill(0, $table->seats(), RoomSeatStanding::Playing),
+            self::STARTS,
+            self::TURN,
+            self::REVEAL,
+            self::AWAY_AFTER,
+            $endedMs,
+            $acts,
+            $nowMs,
+            self::DEAL,
+            static fn (int $hand, int $try): string => str_repeat(chr(($hand * 8 + $try) % 256), 32),
+        );
+    }
+
+    /**
+     * The takes that give every seat its deal's seven in the deal's order:
+     * a pile's layout is the deal's seats one after another and then the
+     * boneyard (decision 109), so seat `s` takes places `7s + 1` … `7s + 7`
+     * — the seats in turn, a tap apart, from `$fromPly`.
+     *
+     * @param  list<int>  $stoodIn  the seats the server takes for
+     * @return list<DominoAct>
+     */
+    public static function takes(RoomTable $table, int $fromPly, int $fromMs, int $apartMs = 10, array $stoodIn = []): array
+    {
+        $acts = [];
+
+        foreach (range(1, RoomTable::HAND) as $nth) {
+            foreach (range(0, $table->seats() - 1) as $seat) {
+                $acts[] = DominoAct::take($fromPly + count($acts), $seat * RoomTable::HAND + $nth, $seat, $fromMs + count($acts) * $apartMs, in_array($seat, $stoodIn, true));
+            }
+        }
+
+        return $acts;
+    }
+
+    /**
+     * A game taken by hand from a seeded source, each seat's seven taken in
+     * turn, then played a second apart by the first legal play — a give
+     * where a seat may only give —, every draw the first free places, until
+     * `$count` acts were made: the game then, its acts and the moment.
+     *
+     * @param  DominoVariant<DominoAccount>  $rules
+     * @return array{game: DominoGame<DominoAccount>, acts: list<DominoAct>, at: int}
+     */
+    public static function pickedTo(DominoVariant $rules, RoomTable $table, int $seed, int $count): array
+    {
+        $acts = self::takes($table, 0, self::STARTS);
+        $at = self::STARTS + 1_000;
+
+        while (true) {
+            $game = self::byHand($table, DominoDeal::source($table, $seed), $acts, $at, rules: $rules);
+
+            if (count($acts) >= $count) {
+                return ['game' => $game, 'acts' => $acts, 'at' => $at];
+            }
+
+            $drawing = $game->drawing();
+            $play = $game->legal()[0] ?? null;
+            $acts[] = match (true) {
+                $game->phase !== RoomDominoPhase::Play => throw new RuntimeException("The game left its play before act {$count}."),
+                $drawing !== null => DominoAct::draw($game->ply, array_slice(($game->pile ?? throw new RuntimeException('A pile.'))->free(), 0, $drawing['take']), $at),
+                $play === null => DominoAct::yield($game->ply, $at),
+                default => DominoAct::play($game->ply, $play['ends'] === [] ? [$play['tile']->name()] : [$play['tile']->name(), $play['ends'][0]], $at),
+            };
+            $at += 1_000;
+        }
+    }
+
+    /**
      * A game played out from a deal source by the first legal play, a
      * second apart within a hand, the next hand at its opening, until it is
      * over or `$maxPlies` plays were made.
@@ -267,11 +358,11 @@ final class Domino
      *
      * @param  array{table: string, deal: array{seats: list<list<string>>, boneyard: list<string>}, right: array{seat: int, why: string}|null}  $entry
      */
-    public static function opened(array $entry, int $number = 1): DominoHand
+    public static function opened(array $entry, int $number = 1, bool $taken = false): DominoHand
     {
         $table = RoomTable::from($entry['table']);
 
-        return DominoHand::open(new Domino101, self::dealOf($table, $entry['deal']), $number, self::rightOf($entry['right']), 0);
+        return DominoHand::open(new Domino101, self::dealOf($table, $entry['deal']), $number, self::rightOf($entry['right']), 0, null, $taken);
     }
 
     /**
@@ -280,13 +371,29 @@ final class Domino
      *
      * @param  list<string>  $act
      */
-    public static function act(DominoHand $hand, array $act, int $atMs): ?DominoHand
+    public static function act(DominoHand $hand, array $act, int $atMs, bool $taken = false): ?DominoHand
     {
-        return match ($act[0]) {
+        $next = match ($act[0]) {
             'play' => $hand->play(DominoTile::of($act[1]), $act[2] ?? null, $atMs, false),
             'yield' => $hand->give($atMs),
             default => throw new InvalidArgumentException("No act {$act[0]}."),
         };
+
+        return $taken ? self::drawnByHand($next, $atMs) : $next;
+    }
+
+    /**
+     * In a hand taken by hand (ADR 038 decisions 115–116), every draw that
+     * follows an act, each the tiles at the front of the boneyard — the
+     * places a seat tapped in the fixture's order —, until nobody is to draw.
+     */
+    public static function drawnByHand(?DominoHand $hand, int $atMs): ?DominoHand
+    {
+        while ($hand?->draw !== null) {
+            $hand = $hand->drew(array_slice($hand->boneyard, 0, $hand->draw['take']), $atMs) ?? throw new RuntimeException('The judge refused a draw of the boneyard\'s next tiles.');
+        }
+
+        return $hand;
     }
 
     /**
@@ -449,9 +556,9 @@ final class Domino
      * @param  array<string, mixed>  $entry
      * @return array{hand: DominoHand, steps: list<array{turn: int, expected: array<string, mixed>, actual: array<string, mixed>}>}
      */
-    public static function walk(array $entry, int $number = 1): array
+    public static function walk(array $entry, int $number = 1, bool $taken = false): array
     {
-        $hand = self::opened($entry, $number);
+        $hand = self::opened($entry, $number, $taken);
         $steps = [];
 
         foreach ($entry['turns'] as $index => $turn) {
@@ -466,7 +573,7 @@ final class Domino
                 'boneyard' => $turn['boneyard'],
                 'closed' => $turn['closed'],
             ];
-            $next = self::act($hand, $turn['act'], $index + 1);
+            $next = self::act($hand, $turn['act'], $index + 1, $taken);
             $actual = [
                 'seat' => $before['turn'],
                 'legal' => $before['legal'],

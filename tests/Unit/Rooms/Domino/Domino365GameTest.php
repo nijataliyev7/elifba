@@ -6,6 +6,7 @@ use App\Domain\Rooms\Enums\RoomOpenerWhy;
 use App\Domain\Rooms\Enums\RoomTable;
 use App\Domain\Rooms\Support\Domino\Domino365;
 use App\Domain\Rooms\Support\Domino\DominoAct;
+use App\Domain\Rooms\Support\Domino\DominoDeal;
 use App\Domain\Rooms\Support\Domino\DominoTile;
 use Tests\Support\Domino;
 use Tests\Support\Telefon;
@@ -340,4 +341,41 @@ it('holds games at every table, ended by a knockout, going on past 365 and won d
         ->and($endings)->toBe(['knockout', 'target'])
         ->and(array_filter(array_column($games, 'double')))->not->toBeEmpty()
         ->and(array_column($games, 'game'))->toContain('two-knockout', 'two-past-365', 'four-double');
+});
+
+/*
+ * «Telefon 365» taken by hand (Y13, ADR 038 decisions 108–140 as ADR 039
+ * decision 76 applies them): a seat draws one place at a time (T16), each
+ * draw its own act, and passes at the reserve of one.
+ */
+
+it('draws one place at a time at «Bazar», each its own act, until the seat holds a play or the reserve is reached (ADR 039 T16, decision 76)', function (): void {
+    ['game' => $game, 'acts' => $acts, 'at' => $at] = Domino::pickedTo(new Domino365, RoomTable::Two, 1, 25);
+    $drawing = $game->drawing();
+    $free = $game->pile?->free() ?? [];
+    $replay = static fn (array $more, int $nowMs) => Domino::byHand(RoomTable::Two, DominoDeal::source(RoomTable::Two, 1), [...$acts, ...$more], $nowMs, rules: new Domino365);
+
+    expect($drawing['take'] ?? null)->toBe(1)
+        ->and($drawing['seat'] ?? null)->toBe($game->turn())
+        ->and($game->legal())->toBe([])
+        ->and($game->together())->toBe([]);
+
+    // Two places at once are passed over; one is taken, and the seat that still has no play draws again.
+    expect($replay([DominoAct::draw($game->ply, array_slice($free, 0, 2), $at + 100)], $at + 200)->ply)->toBe($game->ply);
+
+    $one = $replay([DominoAct::draw($game->ply, [$free[0]], $at + 100)], $at + 200);
+
+    expect($one->ply)->toBe($game->ply + 1)
+        ->and($one->pile?->by[$free[0]] ?? null)->toBe($drawing['seat'] ?? null)
+        ->and($one->drawing() === null || $one->drawing() === ['seat' => $drawing['seat'], 'take' => 1])->toBeTrue();
+});
+
+it('passes a seat without a play by itself at the reserve of one (ADR 039 T16)', function (): void {
+    ['game' => $game] = Domino::pickedTo(new Domino365, RoomTable::Two, 89, 51);
+    $hand = $game->hand();
+
+    expect(count($hand->boneyard ?? []))->toBe(Domino365::RESERVE)
+        ->and($hand?->drawable())->toBe(0)
+        ->and(array_filter($hand->last['then'] ?? [], static fn (array $then): bool => $then['passed'] && $then['drew'] === 0))->not->toBe([])
+        ->and($game->drawing())->toBeNull();
 });
