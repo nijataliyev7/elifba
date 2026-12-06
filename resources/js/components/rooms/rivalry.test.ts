@@ -800,8 +800,9 @@ describe('a domino game’s strip (ADR 038 decision 48)', () => {
     }
 
     it('draws every fixture’s sides in the server’s order, never sorted, their totals the balances', () => {
-        const names = Object.keys(fixtures).filter((key) =>
-            key.includes('state.domino.'),
+        const names = Object.keys(fixtures).filter(
+            // A game taken by hand (`*.pick.*`, Y13) is drawn from Y14 (ADR 038 decision 131).
+            (key) => key.includes('state.domino.') && !key.includes('.pick.'),
         );
 
         expect(names).toHaveLength(14);
@@ -838,8 +839,8 @@ describe('a domino game’s strip (ADR 038 decision 48)', () => {
     });
 
     it('gives every fixture a pair of its sides, the viewer’s own on the left where it sits', () => {
-        for (const name of Object.keys(fixtures).filter((key) =>
-            key.includes('state.domino.'),
+        for (const name of Object.keys(fixtures).filter(
+            (key) => key.includes('state.domino.') && !key.includes('.pick.'),
         )) {
             const state = RoomState.parse(fixtures[name]);
 

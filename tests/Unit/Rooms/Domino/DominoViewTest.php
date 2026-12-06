@@ -233,3 +233,50 @@ it('gives a seat of «Telefon 365» the telephone, its arms, the sum, its own pl
     expect($chose)->toBeGreaterThan(4)
         ->and($phoned)->toBeTrue();
 })->with(RoomComputerLevel::cases());
+
+it('gives a seat one view and the computer one choice in two games taken by hand that differ only under places the seat has not taken (ADR 038 decisions 116, 139; Y13)', function (RoomComputerLevel $level): void {
+    // The pairs games above, taken by hand: their piles differ in places 9 and 24 alone — seat 1's and seat 3's.
+    $pairs = static fn (string $one, string $three): DominoDeal => Domino::deal(RoomTable::Pairs, [
+        ['5-0', '0-0', '4-1', '4-0', '5-3', '4-3', '6-0'],
+        ['6-3', $one, '3-1', '1-0', '3-0', '6-2', '2-0'],
+        ['4-2', '5-1', '1-1', '4-4', '6-5', '2-1', '6-1'],
+        ['3-3', '3-2', $three, '5-2', '5-4', '6-4', '2-2'],
+    ]);
+    $takes = Domino::takes(RoomTable::Pairs, 0, Domino::STARTS);
+    $stands = Domino::STARTS + 27 * 10;
+    $plays = Domino::acts(['1-1', '4-1 left', '3-1 right', '4-4 left', '3-3 right', '4-3 right', '4-2 left', '3-2 left', '4-0 right', '1-0 right', '2-1 right', '2-2 right', '5-3 left', '2-0 right', '5-1 left'], 28, $stands);
+    $acts = [...$takes, ...$plays];
+    $game = static fn (DominoDeal $deal, int $count): DominoGame => Domino::byHand(RoomTable::Pairs, Domino::source([1 => $deal]), array_slice($acts, 0, $count), $count === 0 ? Domino::STARTS : $acts[$count - 1]->actedMs + 1);
+    $chose = 0;
+
+    foreach (range(0, count($acts) - 1) as $count) {
+        $a = $game($pairs('6-6', '5-5'), $count);
+        $b = $game($pairs('5-5', '6-6'), $count);
+
+        expect($a->pile?->seal())->not->toBe($b->pile?->seal());
+
+        foreach ([0, 2] as $seat) {
+            expect($a->view($seat))->toEqual($b->view($seat), "seat {$seat} · act {$count}");
+        }
+
+        $seat = $a->turn();
+
+        if (in_array($seat, [0, 2], true)) {
+            $seed = 1_009 * $count + $seat;
+
+            expect(DominoEngine::choose($a->view($seat), $level, new Randomizer(new Xoshiro256StarStar($seed))))
+                ->toBe(DominoEngine::choose($b->view($seat), $level, new Randomizer(new Xoshiro256StarStar($seed))), "act {$count}");
+            $chose++;
+        }
+    }
+
+    expect($chose)->toBeGreaterThan(5);
+})->with(RoomComputerLevel::cases());
+
+it('gives a seat in the deal a view of the hand being dealt: no tile, each seat\'s count of places, nobody to move (ADR 038 decision 139)', function (): void {
+    $game = Domino::byHand(RoomTable::Three, DominoDeal::source(RoomTable::Three, 5), array_slice(Domino::takes(RoomTable::Three, 0, Domino::STARTS), 0, 8), Domino::STARTS + 100);
+    $view = $game->view(1);
+
+    expect([$view->hand, $view->turn, $view->tiles, $view->line, $view->held, $view->boneyard, $view->drawable, $view->events, $view->legal, $view->together])
+        ->toBe([1, null, [], [], [3, 3, 2], 0, 0, [], [], []]);
+});

@@ -13,6 +13,7 @@ use App\Domain\Rooms\Support\RoomState;
 use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Tests\Support\DominoRooms;
 
 /*
@@ -217,3 +218,44 @@ it('replays a dealt game as the commit before Y13 did', function (string $name):
         ->and($shown['results'])->toBe($recorded['results'])
         ->and($shown['past'])->toBe($recorded['past']);
 })->with(array_keys(dealtScenarios()));
+
+it('passes over a take and a draw sent to a dealt game: late, nothing stored (ADR 038 decision 120)', function (): void {
+    $recorded = json_decode((string) file_get_contents(__DIR__.'/../../Fixtures/rooms/dealt/h101-two.json'), true, 512, JSON_THROW_ON_ERROR);
+    ['room' => $room, 'people' => $people, 'game' => $game] = dealtRows(['acts' => array_slice($recorded['acts'], 0, 3), 'ended_ms' => null, 'name' => 'h101-two']);
+    test()->travelTo(CarbonImmutable::createFromTimestampMs($recorded['acts'][2]['acted_ms'] + 500));
+    $domino = DominoRooms::peek($people['resad'], $room);
+    $mover = $people[$domino['seats'][$domino['turn']]['player_id'] === DEALT_ROWS['resad'] ? 'resad' : 'aygun'];
+    $post = static fn (string $kind, array $path): array => test()->actingAs($mover)->postJson(route('rooms.acts.store', $room), [
+        'event_id' => strtolower((string) Str::ulid()), 'game_id' => $game->id, 'kind' => $kind, 'ply' => $domino['ply'], 'path' => $path,
+    ])->assertOk()->json();
+
+    expect($post('take', [5]))->toBe(['status' => 'late', 'revision' => $room->refresh()->revision])
+        ->and($post('draw', [5, 6]))->toBe(['status' => 'late', 'revision' => $room->refresh()->revision])
+        ->and($post('draw', [5]))->toBe(['status' => 'late', 'revision' => $room->refresh()->revision])
+        ->and(DB::table('room_acts')->where('room_game_id', $game->id)->count())->toBe(3)
+        ->and(DominoRooms::peek($people['resad'], $room))->toBe($domino);
+});
+
+it('keeps the oracles\' fixtures byte for byte as they were before Y13 (ADR 038 decision 116)', function (): void {
+    $before = [
+        'domino/cases.json' => 'cc8d82705767e5cb861b1bdd318f1778770a39bceef1f8284479c1629c79a42d',
+        'domino/games.json' => '2d6e2770de2e6f968412f5fcc2d1909adcc7d0b79c2eb5acad31b08a8c7140fd',
+        'domino/hands.json' => 'ae6c5959d6515401ad8000066e1a8097b18623dada3a038d35e9ac28e0920a8d',
+        'domino/ledger.json' => 'e55b4346a04ac86087d0ac1669b0b3f946e13f020e8d2c9112ec7749b3c6fd32',
+        'domino/study.json' => '5c292641b876d24fa8545eb1b0991ce07739b97120a84e369dfdb221db751c44',
+        'domino365/account.json' => '38be69f21649f31d510269d2d428e9da142a8d666828687fdf7deb6b30a238ee',
+        'domino365/cases.json' => 'b8a312c7b4530464446e48b60a0f565ab86b0207a19152b031bdb95ba1d5275a',
+        'domino365/games.json' => '850cebabd6ab18c629198d3a570db7ae545339a37ab31609f4ed070a13be8011',
+        'domino365/hands.json' => '21a06f090ca5a90b6f5cb4d6c1c307a65ddb731b1c37db9a1fed555c5e2ef181',
+        'domino365/study.json' => '50f7b10e74ac33ef1e82a761123d4c6b269f753131966a013e1efcbab9037221',
+    ];
+    $now = [];
+
+    foreach ([...glob(__DIR__.'/../../Fixtures/rooms/domino/*') ?: [], ...glob(__DIR__.'/../../Fixtures/rooms/domino365/*') ?: []] as $path) {
+        $now[basename(dirname($path)).'/'.basename($path)] = hash_file('sha256', $path);
+    }
+
+    ksort($now);
+
+    expect($now)->toBe($before);
+});

@@ -113,6 +113,13 @@ it('has every phase\'s fixture, the answer and the receipt', function (): void {
         'state.domino365.over', 'state.domino365.double', 'state.domino365.knockout', 'state.domino365.stopped',
         // ADR 025 as amended 2026-12-04: a room's second race over — the game's own winner trails the room's standing.
         'state.over.second',
+        // Y13 (ADR 038 decision 122): a game taken by hand — its deal to a seat, a watcher and the screen, a seat done while
+        // others take, a deal R4 threw, the seat to move, to draw and after it, a sheet, a stop inside a deal — and
+        // «Telefon 365»'s draw and sheet; a take and a draw.
+        'state.domino.pick.deal', 'state.domino.pick.deal.watch', 'state.domino.pick.deal.screen', 'state.domino.pick.deal.done',
+        'state.domino.pick.thrown', 'state.domino.pick.play', 'state.domino.pick.drawing', 'state.domino.pick.drawing.watch',
+        'state.domino.pick.drew', 'state.domino.pick.sheet', 'state.domino.pick.stopped',
+        'state.domino365.pick.drawing', 'state.domino365.pick.sheet', 'act.take', 'act.draw',
     ]);
 });
 
@@ -616,7 +623,7 @@ it('carries a domino game\'s domino in its game\'s state, shaped by its phase, a
 it('carries a game of «Telefon 365» in a shape of its own, tied to its mechanic, and refuses a key of either shape in the other (ADR 039 decisions 18, 45, 46)', function (): void {
     $names = array_values(array_filter(array_keys(roomPayloads()), static fn (string $name): bool => str_starts_with($name, 'state.domino365.')));
 
-    expect($names)->toHaveCount(14);
+    expect($names)->toHaveCount(16);
 
     foreach ($names as $name) {
         $state = roomFixture($name);
@@ -710,4 +717,35 @@ it('takes a domino act of each kind as the device sends it, and refuses one of a
     expect(RoomActData::validate([...$named, 'kind' => 'play', 'ply' => 3, 'path' => ['0-0']])->path)->toBe(['0-0'])
         ->and(RoomActData::validate([...$named, 'kind' => 'play', 'ply' => 3, 'path' => ['6-5', 'up']])->path)->toBe(['6-5', 'up'])
         ->and(RoomActData::validate([...$named, 'kind' => 'play', 'ply' => 3, 'path' => ['6-6', 'left', '5-5', 'down']])->path)->toBe(['6-6', 'left', '5-5', 'down']);
+});
+
+it('holds a game taken by hand to its pile: no tile under a place of a pile that is not open, no tile of a seat in the deal, no pile in a dealt game (ADR 038 decisions 111, 119, 120, 122)', function (): void {
+    $deal = roomFixture('state.domino.pick.deal');
+    $sheet = roomFixture('state.domino.pick.sheet');
+    $play = roomFixture('state.domino.play');
+    $with = static fn (array $state, array $domino): array => [...$state, 'domino' => [...$state['domino'], ...$domino]];
+    $pile = $deal['domino']['pile'];
+    $places = $pile['places'];
+    $places[0]['tile'] = '6-6';
+
+    expect(fn () => RoomStateData::fromArray($with($deal, ['pile' => [...$pile, 'places' => $places]])))->toThrow(InvalidArgumentException::class)
+        ->and(fn () => RoomStateData::fromArray($with($deal, ['pile' => [...$pile, 'open' => ['salt' => str_repeat('a', 64)]]])))->toThrow(InvalidArgumentException::class)
+        ->and(fn () => RoomStateData::fromArray($with($deal, ['mine' => [...$deal['domino']['mine'], 'tiles' => ['6-6', '5-5', '4-4']]])))->toThrow(InvalidArgumentException::class)
+        ->and(fn () => RoomStateData::fromArray($with($play, ['pile' => $sheet['domino']['pile']])))->toThrow(InvalidArgumentException::class)
+        ->and(fn () => RoomStateData::fromArray([...$deal, 'domino' => [...$deal['domino'], 'pile' => null]]))->toThrow(InvalidArgumentException::class);
+
+    // Every fixture of a dealt game has the keys v 13 added, null; every game taken by hand its pile.
+    foreach (array_keys(roomPayloads()) as $name) {
+        $state = roomFixture($name);
+
+        if (! str_starts_with($name, 'state.') || ($state['domino'] ?? null) === null) {
+            continue;
+        }
+
+        $byHand = str_contains($name, '.pick.');
+
+        expect($state['game']['deal_ms'])->toBe($byHand ? 20_000 : null, $name)
+            ->and($state['domino']['pile'] === null)->toBe(! $byHand, $name)
+            ->and($byHand || ($state['domino']['mine']['draw'] ?? null) === null)->toBeTrue($name);
+    }
 });

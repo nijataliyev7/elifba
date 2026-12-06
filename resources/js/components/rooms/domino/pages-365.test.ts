@@ -58,8 +58,12 @@ import { domino101, domino365, eitherDomino } from './variant';
  * after a knockout's stamp. Nothing here sums, scores or judges.
  */
 
+// A game taken by hand (`*.pick.*`, Y13) is drawn from Y14 (ADR 038 decision 131).
 const fixtures = import.meta.glob<unknown>(
-    '../../../../../tests/Fixtures/rooms/state.domino365.*.json',
+    [
+        '../../../../../tests/Fixtures/rooms/state.domino365.*.json',
+        '!../../../../../tests/Fixtures/rooms/state.domino365.pick.*.json',
+    ],
     { eager: true, import: 'default' },
 );
 

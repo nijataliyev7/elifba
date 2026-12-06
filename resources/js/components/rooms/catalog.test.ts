@@ -377,8 +377,12 @@ describe('a domino game’s choice (ADR 038 decisions 11–14, 57)', () => {
     };
 
     it('draws the choice of every fixture that has one: its table, its seats, its line', () => {
+        // A game taken by hand (`*.pick.*`, Y13) is drawn from Y14 (ADR 038 decision 131).
         const fixtures = import.meta.glob<unknown>(
-            '../../../../tests/Fixtures/rooms/state.domino.*.json',
+            [
+                '../../../../tests/Fixtures/rooms/state.domino.*.json',
+                '!../../../../tests/Fixtures/rooms/state.domino.pick.*.json',
+            ],
             { eager: true, import: 'default' },
         );
 

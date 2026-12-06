@@ -157,8 +157,12 @@ function rows(layout: ChainLayout): number[] {
         .sort((a, b) => a - b);
 }
 
+// A game taken by hand (`*.pick.*`, Y13) is drawn from Y14 (ADR 038 decision 131).
 const fixtures = import.meta.glob<unknown>(
-    '../../../../../tests/Fixtures/rooms/state.domino.*.json',
+    [
+        '../../../../../tests/Fixtures/rooms/state.domino.*.json',
+        '!../../../../../tests/Fixtures/rooms/state.domino.pick.*.json',
+    ],
     { eager: true, import: 'default' },
 );
 

@@ -994,6 +994,31 @@ describe('a game taken by hand (Y13)', function (): void {
             ->and(count($game->pile?->free() ?? []))->toBe(count($hand->boneyard ?? []));
     });
 
+    it('counts a draw the server made for a seat as a turn played for it, and the seat\'s own draw ends the row (ADR 038 decision 117)', function (): void {
+        ['acts' => $acts, 'game' => $game] = dominoPickedToDraw(RoomTable::Two, 1);
+        $seat = (int) $game->turn();
+        $source = DominoDeal::source(RoomTable::Two, 1);
+        $flag = (int) $game->sinceMs() + Domino::TURN;
+        $places = array_slice($game->pile?->free() ?? [], 0, $game->drawing()['take'] ?? 0);
+        $server = Domino::byHand(RoomTable::Two, $source, [...$acts, DominoAct::draw($game->ply, $places, $flag + 5, true)], $flag + 10);
+        $own = Domino::byHand(RoomTable::Two, $source, [...$acts, DominoAct::draw($game->ply, $places, $flag - 5)], $flag + 10);
+        // Then one more act the server makes for the seat — its next draw or its play — and it is away.
+        $next = $server->drawing() !== null
+            ? DominoAct::draw($server->ply, array_slice($server->pile?->free() ?? [], 0, $server->drawing()['take']), $flag + 20, true)
+            : (static function () use ($server, $flag): DominoAct {
+                $play = $server->legal()[0];
+
+                return DominoAct::play($server->ply, $play['ends'] === [] ? [$play['tile']->name()] : [$play['tile']->name(), $play['ends'][0]], $flag + 20, true);
+            })();
+        $twice = Domino::byHand(RoomTable::Two, $source, [...$acts, DominoAct::draw($game->ply, $places, $flag + 5, true), $next], $flag + 30);
+
+        expect($server->ply)->toBe($game->ply + 1)
+            ->and($server->turn() === $seat ? $server->away($seat) : false)->toBeFalse()
+            ->and($own->away($seat))->toBeFalse()
+            ->and($twice->ply)->toBe($game->ply + 2)
+            ->and($twice->away($seat))->toBeTrue();
+    });
+
     it('makes a seat away over a deal, a draw and a play the server made for it, and its own take ends the row (ADR 038 decisions 117, 138)', function (): void {
         // Seat 3's seven are the server's at the flag; then its first turn of hand 1 is the server's too.
         $flag = Domino::STARTS + Domino::DEAL;

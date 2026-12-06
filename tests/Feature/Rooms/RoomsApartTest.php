@@ -8,6 +8,7 @@ use App\Domain\Family\Models\Child;
 use App\Domain\Rooms\Enums\RoomPhase;
 use App\Domain\Rooms\Models\RoomAnswer;
 use App\Domain\Rooms\Models\RoomGame;
+use App\Domain\Rooms\Support\Domino\DominoPlaces;
 use App\Enums\Role;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
@@ -1062,4 +1063,43 @@ it('lets the domino computer read what its seat has seen and nothing else', func
             ->and(array_values(array_diff(appNamesIn($path), ['App\\Domain\\Rooms\\Support\\Domino', ...array_map(static fn (string $enum): string => "App\\Domain\\Rooms\\Enums\\{$enum}", $enums)])))->toBe([], $class)
             ->and((string) file_get_contents($path))->not->toContain('Illuminate\\')->not->toContain('RoomSeed');
     }
+});
+
+it('lets only the driver and the game read a pile\'s layout, and the engine and its view name no pile (ADR 038 decisions 113, 119, 131; Y13)', function (): void {
+    // What the computer reads names no pile: a place's tile is nowhere in its reach.
+    foreach (['DominoEngine', 'DominoUnseen', 'DominoView'] as $class) {
+        expect((string) file_get_contents(app_path("Domain/Rooms/Support/Domino/{$class}.php")))->not->toContain('DominoPile', $class);
+    }
+
+    // A layout leaves a pile only through `tileAt()`, `deal()` and the opened text (`text()`, `saltHex()`):
+    // nothing but `DominoGame` and `DominoDriver` asks for them.
+    $readers = [];
+
+    foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator(app_path())) as $file) {
+        if ($file->getExtension() !== 'php' || str_ends_with($file->getPathname(), 'DominoPile.php')) {
+            continue;
+        }
+
+        $code = (string) file_get_contents($file->getPathname());
+
+        if (preg_match('/->(tileAt|deal|text|saltHex)\(/', $code) === 1 && str_contains($code, 'DominoPile')) {
+            $readers[] = $file->getFilename();
+        }
+    }
+
+    sort($readers);
+
+    expect($readers)->toBe(['DominoDriver.php', 'DominoGame.php']);
+
+    // The server's places come from their numbers and a source alone.
+    $chosen = new ReflectionMethod(DominoPlaces::class, 'chosen');
+
+    $code = implode('', array_map(
+        static fn (array|string $token): string => is_array($token) ? (in_array($token[0], [T_COMMENT, T_DOC_COMMENT], true) ? '' : $token[1]) : $token,
+        token_get_all((string) file_get_contents(app_path('Domain/Rooms/Support/Domino/DominoPlaces.php'))),
+    ));
+    preg_match_all('/\bDomino[A-Z0-9]\w*/', $code, $named);
+
+    expect(array_map(static fn (ReflectionParameter $parameter): string => (string) $parameter->getType(), $chosen->getParameters()))->toBe(['array', 'int', 'Random\\Randomizer'])
+        ->and(array_values(array_unique($named[0])))->toBe(['DominoPlaces']);
 });

@@ -405,8 +405,12 @@ describe('a domino game’s final (ADR 038 decision 50)', () => {
     });
 
     it('opens the room’s ranking while a game is live, and the game’s own standing once it is over, on every fixture', () => {
+        // A game taken by hand (`*.pick.*`, Y13) is drawn from Y14 (ADR 038 decision 131).
         const fixtures = import.meta.glob<unknown>(
-            '../../../../tests/Fixtures/rooms/state.domino.*.json',
+            [
+                '../../../../tests/Fixtures/rooms/state.domino.*.json',
+                '!../../../../tests/Fixtures/rooms/state.domino.pick.*.json',
+            ],
             { eager: true, import: 'default' },
         );
 

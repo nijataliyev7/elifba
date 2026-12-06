@@ -2025,3 +2025,150 @@ describe('a game of «Telefon 365» (Y10, ADR 039 decisions 18, 45, 46)', () => 
         ).toBe(false);
     });
 });
+
+describe('a domino game taken by hand (v 13, ADR 038 decisions 108–140)', () => {
+    type State = z.infer<typeof RoomState>;
+    const names = [
+        'state.domino.pick.deal',
+        'state.domino.pick.deal.watch',
+        'state.domino.pick.deal.screen',
+        'state.domino.pick.deal.done',
+        'state.domino.pick.thrown',
+        'state.domino.pick.play',
+        'state.domino.pick.drawing',
+        'state.domino.pick.drawing.watch',
+        'state.domino.pick.drew',
+        'state.domino.pick.sheet',
+        'state.domino.pick.stopped',
+        'state.domino365.pick.drawing',
+        'state.domino365.pick.sheet',
+    ];
+    const state = (name: string): State => fixture(name) as State;
+    const domino = (source: State): Record<string, unknown> =>
+        source.domino as unknown as Record<string, unknown>;
+    const pileOf = (source: State) =>
+        domino(source).pile as {
+            places: { place: number; by: number | null; tile: string | null }[];
+            open: { salt: string } | null;
+        } & Record<string, unknown>;
+    const withDomino = (source: State, changes: Record<string, unknown>) => ({
+        ...source,
+        domino: { ...domino(source), ...changes },
+    });
+    const parses = (value: unknown): boolean =>
+        RoomState.safeParse(value).success;
+
+    it('has its fixtures and its two acts, each parsing strictly', () => {
+        for (const name of [...names, 'act.take', 'act.draw']) {
+            const schema = name.startsWith('act.') ? RoomAct : RoomState;
+            const result = schema.safeParse(fixture(name));
+
+            expect(result.error, name).toBeUndefined();
+            expect(result.data, name).toEqual(fixture(name));
+        }
+    });
+
+    it('shows no tile in the deal unless R4 threw it, and every tile of an open pile', () => {
+        for (const name of names) {
+            const source = state(name);
+            const pile = pileOf(source);
+            const shown = pile.places.filter((place) => place.tile !== null);
+
+            expect(shown.length, name).toBe(pile.open === null ? 0 : 28);
+
+            if (domino(source).phase === 'deal') {
+                expect(
+                    JSON.stringify(source).match(/"[0-6]-[0-6]"/g)?.length ?? 0,
+                    name,
+                ).toBe(pile.open === null ? 0 : 28);
+            }
+        }
+    });
+
+    it('refuses a tile under a place of a pile that is not open, a salt in it, a seat’s tiles in the deal and a pile in a dealt game', () => {
+        const deal = state('state.domino.pick.deal');
+        const pile = pileOf(deal);
+        const mine = domino(deal).mine as Record<string, unknown>;
+
+        expect(parses(deal)).toBe(true);
+        expect(
+            parses(
+                withDomino(deal, {
+                    pile: {
+                        ...pile,
+                        places: pile.places.map((place, index) =>
+                            index === 0 ? { ...place, tile: '6-6' } : place,
+                        ),
+                    },
+                }),
+            ),
+        ).toBe(false);
+        expect(
+            parses(
+                withDomino(deal, {
+                    pile: { ...pile, open: { salt: 'a'.repeat(64) } },
+                }),
+            ),
+        ).toBe(false);
+        expect(
+            parses(
+                withDomino(deal, {
+                    mine: { ...mine, tiles: ['6-6', '5-5', '4-4'] },
+                }),
+            ),
+        ).toBe(false);
+
+        const dealt = fixture('state.domino.play') as State;
+
+        expect(
+            parses(
+                withDomino(dealt, {
+                    pile: pileOf(state('state.domino.pick.sheet')),
+                }),
+            ),
+        ).toBe(false);
+        expect(parses(withDomino(deal, { pile: null }))).toBe(false);
+    });
+
+    it('says how many places the seat to move draws, to it and to everyone', () => {
+        const drawing = state('state.domino.pick.drawing');
+        const watch = state('state.domino.pick.drawing.watch');
+        const telefon = state('state.domino365.pick.drawing');
+
+        expect((domino(drawing).mine as { draw: unknown }).draw).toEqual({
+            take: 2,
+        });
+        expect(pileOf(watch).draw).toEqual(pileOf(drawing).draw);
+        expect((domino(telefon).mine as { draw: unknown }).draw).toEqual({
+            take: 1,
+        });
+        expect(
+            parses(
+                withDomino(telefon, {
+                    mine: {
+                        ...(domino(telefon).mine as Record<string, unknown>),
+                        draw: { take: 2 },
+                    },
+                }),
+            ),
+        ).toBe(false);
+    });
+
+    it('takes a take of one place and a draw of one or two', () => {
+        const take = fixture('act.take') as RoomAct;
+        const draw = fixture('act.draw') as RoomAct;
+        const path = (act: RoomAct, value: unknown[]) =>
+            RoomAct.safeParse({ ...act, path: value }).success;
+
+        expect(path(take, [1])).toBe(true);
+        expect(path(take, [28])).toBe(true);
+        expect(path(take, [29])).toBe(false);
+        expect(path(take, [0])).toBe(false);
+        expect(path(take, [1, 2])).toBe(false);
+        expect(path(take, ['6-6'])).toBe(false);
+        expect(path(draw, [3])).toBe(true);
+        expect(path(draw, [3, 4])).toBe(true);
+        expect(path(draw, [3, 4, 5])).toBe(false);
+        expect(path(draw, [])).toBe(false);
+    });
+});

@@ -311,8 +311,10 @@ describe('a domino game’s moments', () => {
         };
 
         expect(
-            Object.keys(fixtures).filter((key) =>
-                key.includes('state.domino.'),
+            Object.keys(fixtures).filter(
+                // A game taken by hand (`*.pick.*`, Y13) is drawn from Y14 (ADR 038 decision 131).
+                (key) =>
+                    key.includes('state.domino.') && !key.includes('.pick.'),
             ),
         ).toHaveLength(14);
 
