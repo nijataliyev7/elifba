@@ -1,0 +1,2901 @@
+{
+    "name": "h365-knockout",
+    "acts": [
+        {
+            "kind": "play",
+            "ply": 0,
+            "path": [
+                "3-2"
+            ],
+            "acted_ms": 1795534803000,
+            "player": "01kaqrx4bc5d6e7f8g9h0jkmnp",
+            "event_id": "01kb0000000000000000000000"
+        },
+        {
+            "kind": "play",
+            "ply": 1,
+            "path": [
+                "3-3",
+                "left",
+                "2-2",
+                "right"
+            ],
+            "acted_ms": 1795534804000,
+            "player": "01kaqrx5cd6e7f8g9h0jkmnpqr",
+            "event_id": "01kb0000000000000000000001"
+        },
+        {
+            "kind": "play",
+            "ply": 2,
+            "path": [
+                "3-1",
+                "left"
+            ],
+            "acted_ms": 1795534805000,
+            "player": "01kaqrx2ab3c4d5e6f7g8h9jkm",
+            "event_id": "01kb0000000000000000000002"
+        },
+        {
+            "kind": "play",
+            "ply": 3,
+            "path": [
+                "5-3",
+                "up"
+            ],
+            "acted_ms": 1795534806000,
+            "player": "01kaqrx3mn4p5q6r7s8t9vwxyz",
+            "event_id": "01kb0000000000000000000003"
+        },
+        {
+            "kind": "play",
+            "ply": 4,
+            "path": [
+                "4-2",
+                "right"
+            ],
+            "acted_ms": 1795534807000,
+            "player": "01kaqrx4bc5d6e7f8g9h0jkmnp",
+            "event_id": "01kb0000000000000000000004"
+        },
+        {
+            "kind": "play",
+            "ply": 5,
+            "path": [
+                "5-5",
+                "up"
+            ],
+            "acted_ms": 1795534808000,
+            "player": "01kaqrx5cd6e7f8g9h0jkmnpqr",
+            "event_id": "01kb0000000000000000000005"
+        },
+        {
+            "kind": "play",
+            "ply": 6,
+            "path": [
+                "6-4",
+                "right"
+            ],
+            "acted_ms": 1795534809000,
+            "player": "01kaqrx2ab3c4d5e6f7g8h9jkm",
+            "event_id": "01kb0000000000000000000006"
+        },
+        {
+            "kind": "play",
+            "ply": 7,
+            "path": [
+                "6-5",
+                "right"
+            ],
+            "acted_ms": 1795534810000,
+            "player": "01kaqrx3mn4p5q6r7s8t9vwxyz",
+            "event_id": "01kb0000000000000000000007"
+        },
+        {
+            "kind": "play",
+            "ply": 8,
+            "path": [
+                "4-3",
+                "down"
+            ],
+            "acted_ms": 1795534811000,
+            "player": "01kaqrx4bc5d6e7f8g9h0jkmnp",
+            "event_id": "01kb0000000000000000000008"
+        },
+        {
+            "kind": "play",
+            "ply": 9,
+            "path": [
+                "6-1",
+                "left"
+            ],
+            "acted_ms": 1795534812000,
+            "player": "01kaqrx5cd6e7f8g9h0jkmnpqr",
+            "event_id": "01kb0000000000000000000009"
+        },
+        {
+            "kind": "play",
+            "ply": 10,
+            "path": [
+                "6-6",
+                "left",
+                "4-4",
+                "down"
+            ],
+            "acted_ms": 1795534813000,
+            "player": "01kaqrx2ab3c4d5e6f7g8h9jkm",
+            "event_id": "01kb0000000000000000000010"
+        }
+    ],
+    "ended_ms": null,
+    "reads": [
+        {
+            "at_ms": 1795534801000,
+            "viewer": "resad",
+            "screen": false,
+            "sha256": "97d79e55d049e27f5b9210a62d608042062c0d092905f3f28793863c90ac100e"
+        },
+        {
+            "at_ms": 1795534801000,
+            "viewer": "aygun",
+            "screen": false,
+            "sha256": "d53d9661f226b04a40a19a415746c2d27b51965ee31d0e6230ae6d92342cfa9f"
+        },
+        {
+            "at_ms": 1795534801000,
+            "viewer": "tural",
+            "screen": false,
+            "sha256": "d8cb1306f3078cec1de6258c0af15b6add8e5416dc490b3200dd36144d485ea9"
+        },
+        {
+            "at_ms": 1795534801000,
+            "viewer": "leyla",
+            "screen": false,
+            "sha256": "d39c5d6f1bedb034d3e6e85465939ced10e1a1af3611e1dc4050559533f4ebe3"
+        },
+        {
+            "at_ms": 1795534801000,
+            "viewer": "kamal",
+            "screen": false,
+            "sha256": "5e7bb8cf4af07d95e755390917b5d71f842c095e48e9fa5bdc1a63a9bb5451d9"
+        },
+        {
+            "at_ms": 1795534801000,
+            "viewer": "resad",
+            "screen": true,
+            "sha256": "560eb51a5224772d00d39f1f10b16d24d069a30d3eb7a526fd29a09bfde69df1"
+        },
+        {
+            "at_ms": 1795534803001,
+            "viewer": "resad",
+            "screen": false,
+            "sha256": "ad5e498b9218a53756cb6712e9529264c50c97709cd45319142137a8a7e67394"
+        },
+        {
+            "at_ms": 1795534803001,
+            "viewer": "aygun",
+            "screen": false,
+            "sha256": "96f4ee8ea3c8ce3e9e55458431dabdaa5d642706700ae15e40116d6aabd02197"
+        },
+        {
+            "at_ms": 1795534803001,
+            "viewer": "tural",
+            "screen": false,
+            "sha256": "95d2ea844a1b1eb75960f5ea44df4ccd123e275ec77f8f0a3b06153e57f61207"
+        },
+        {
+            "at_ms": 1795534803001,
+            "viewer": "leyla",
+            "screen": false,
+            "sha256": "e0c9e204e14232b59d38105ef00e39787e5b88fd04075c9c83ddf3f13d040450"
+        },
+        {
+            "at_ms": 1795534803001,
+            "viewer": "kamal",
+            "screen": false,
+            "sha256": "2bbdedbb2ca9b9f225d44d8f6d9e81f8df2a8efeb7fa66058bcc139dba279ffb"
+        },
+        {
+            "at_ms": 1795534803001,
+            "viewer": "resad",
+            "screen": true,
+            "sha256": "5d0de40de83d5653346becb8ed6061bd91df88d8bb0123958e029b2fe6c7406a"
+        },
+        {
+            "at_ms": 1795534804001,
+            "viewer": "resad",
+            "screen": false,
+            "sha256": "7e769d4be3a8cb92891d0f7aa971ca180df4bb4edc7f9b7e5fd6095b276307db"
+        },
+        {
+            "at_ms": 1795534804001,
+            "viewer": "aygun",
+            "screen": false,
+            "sha256": "ce5d7c7e5e80e06462e313a76689707c7592e0dd9a0131dd9d9d3b9c58557242"
+        },
+        {
+            "at_ms": 1795534804001,
+            "viewer": "tural",
+            "screen": false,
+            "sha256": "7cd999527d67aba0af9c0bc92f700368619bac6812452e6bf2703142aaeeba34"
+        },
+        {
+            "at_ms": 1795534804001,
+            "viewer": "leyla",
+            "screen": false,
+            "sha256": "b0cf43adf6521b34b9007b41bf7f507a6660f7313d2a7dc933b84c33cff56345"
+        },
+        {
+            "at_ms": 1795534804001,
+            "viewer": "kamal",
+            "screen": false,
+            "sha256": "e3310f27a2caba58de38ab96bc9624b6ce15fa221895fa8799296dafb24cd628"
+        },
+        {
+            "at_ms": 1795534804001,
+            "viewer": "resad",
+            "screen": true,
+            "sha256": "f84e6df32fbb484aa43cf875ea4bdc532eb9a8fe7d6c29d985ed95ee30e849f9"
+        },
+        {
+            "at_ms": 1795534805001,
+            "viewer": "resad",
+            "screen": false,
+            "sha256": "ecfdf01e2b56b9dedcd1fb4454d256e0c976d59757778ed8ffb7c3658cf9fdca"
+        },
+        {
+            "at_ms": 1795534805001,
+            "viewer": "aygun",
+            "screen": false,
+            "sha256": "a0d4e6edf9dd0aed4c7e8610d3e21481e5ad2d6fb518114368f2f5fb5c701163"
+        },
+        {
+            "at_ms": 1795534805001,
+            "viewer": "tural",
+            "screen": false,
+            "sha256": "05a6f3dff90f2379dfb1d38bedbaee40fa9167b3ee88bb7d71ba1d7d3e7ee2ec"
+        },
+        {
+            "at_ms": 1795534805001,
+            "viewer": "leyla",
+            "screen": false,
+            "sha256": "77fe206441e21c74f349513f863a49f16911f2c260b163d187e74f6674a867cd"
+        },
+        {
+            "at_ms": 1795534805001,
+            "viewer": "kamal",
+            "screen": false,
+            "sha256": "6c408b466c5d59b0c7d36481a878c1c5e3304783677a25f72bf31fa0e26f629c"
+        },
+        {
+            "at_ms": 1795534805001,
+            "viewer": "resad",
+            "screen": true,
+            "sha256": "fb578f51fbbd9db7ca616b978fd0b2075fd94dc6fe208659726687602530289d"
+        },
+        {
+            "at_ms": 1795534806001,
+            "viewer": "resad",
+            "screen": false,
+            "sha256": "2a303113c0c1d850017ac52530d3363ddc532aaa86cb334142203215a6d2caaa"
+        },
+        {
+            "at_ms": 1795534806001,
+            "viewer": "aygun",
+            "screen": false,
+            "sha256": "4e35c1026ecfaa623e6a23106da7948150d4dafeea64cb9287c9cb060edf592d"
+        },
+        {
+            "at_ms": 1795534806001,
+            "viewer": "tural",
+            "screen": false,
+            "sha256": "6581d89c0bc83d7714ea0959b971110620d5345d8ff5e8f58dd87ee6ed6591d8"
+        },
+        {
+            "at_ms": 1795534806001,
+            "viewer": "leyla",
+            "screen": false,
+            "sha256": "788a6d8485a3babeebfdf0a8073a9d94d5fd422983cfba5ca1b8507f2f32c045"
+        },
+        {
+            "at_ms": 1795534806001,
+            "viewer": "kamal",
+            "screen": false,
+            "sha256": "c4be690d42d992817a7e4c4a98730addd99e949be87d1b7a0b69eb3348a3ecaf"
+        },
+        {
+            "at_ms": 1795534806001,
+            "viewer": "resad",
+            "screen": true,
+            "sha256": "2a448e90557a3637fe5b89fddfbe8d0dcb37e802c4b1a1e0455525d4cdcdae5d"
+        },
+        {
+            "at_ms": 1795534807001,
+            "viewer": "resad",
+            "screen": false,
+            "sha256": "7ac7674edc0ecdd19f4c5ee608289b0baa8f9e62264f51cc3b305dbe18f8e009"
+        },
+        {
+            "at_ms": 1795534807001,
+            "viewer": "aygun",
+            "screen": false,
+            "sha256": "af5a2fe83682a0b0fd96a25efe849b59cfcabdc06f751735843ee9fc28526c94"
+        },
+        {
+            "at_ms": 1795534807001,
+            "viewer": "tural",
+            "screen": false,
+            "sha256": "f8ac3aadae35391f4b5e1777f454826d87e817c98b252029819f607bcfd4de8a"
+        },
+        {
+            "at_ms": 1795534807001,
+            "viewer": "leyla",
+            "screen": false,
+            "sha256": "38c121d03e47d06a1635967099673435569df3c150ae59c5165db383ae4f2490"
+        },
+        {
+            "at_ms": 1795534807001,
+            "viewer": "kamal",
+            "screen": false,
+            "sha256": "badba1233632d4ef42a00ff44d8b49c0b3b402d8a904a7803fadc42c430d695e"
+        },
+        {
+            "at_ms": 1795534807001,
+            "viewer": "resad",
+            "screen": true,
+            "sha256": "c6ef9bf8bb56ba6b14f68c768a9b27ad17d048ddb30e5d41292dd2d27586e02e"
+        },
+        {
+            "at_ms": 1795534808001,
+            "viewer": "resad",
+            "screen": false,
+            "sha256": "8bb1e9de8f0426601c77d47704a5d18f4b40fe7887b0feec414bf5ce88ec84be"
+        },
+        {
+            "at_ms": 1795534808001,
+            "viewer": "aygun",
+            "screen": false,
+            "sha256": "b3b79c3cd1421a82b7bed1879360bae0ffbac70cbf0d4b0e0d7f9ef483b12d90"
+        },
+        {
+            "at_ms": 1795534808001,
+            "viewer": "tural",
+            "screen": false,
+            "sha256": "18ba49b34630b5066a199af40562411605b50b4ed8fc98ab940b1029521c128a"
+        },
+        {
+            "at_ms": 1795534808001,
+            "viewer": "leyla",
+            "screen": false,
+            "sha256": "df75a10653492efb113550df5d069b3cb618a2e6c5b3a156a434d13f15f1926b"
+        },
+        {
+            "at_ms": 1795534808001,
+            "viewer": "kamal",
+            "screen": false,
+            "sha256": "0e89fd51408c01037336e8ddde6b2449ddf683006c8c4dd2a23b0c06d89a33c8"
+        },
+        {
+            "at_ms": 1795534808001,
+            "viewer": "resad",
+            "screen": true,
+            "sha256": "22ba4bf0c4cd8e65e16a355912a413732dbbac81cd47c4a527057d2470d7f68d"
+        },
+        {
+            "at_ms": 1795534809001,
+            "viewer": "resad",
+            "screen": false,
+            "sha256": "3243a9ab62f6f10140954efd897275b003d7914a0b15e69b89b13b7447c3aa80"
+        },
+        {
+            "at_ms": 1795534809001,
+            "viewer": "aygun",
+            "screen": false,
+            "sha256": "c57e960d14ee50531d778bd541d017538b5103f6c159cb4a7715eb7a854cc346"
+        },
+        {
+            "at_ms": 1795534809001,
+            "viewer": "tural",
+            "screen": false,
+            "sha256": "060cfca6fdb0af33fbe8ede6307c72cdd739a573e89ff89008ed07d3ff3d3365"
+        },
+        {
+            "at_ms": 1795534809001,
+            "viewer": "leyla",
+            "screen": false,
+            "sha256": "8075a98bc2bb89906e7b7ab4fc5c37418fc9b7fe6ab5e76d819e56966fe25aca"
+        },
+        {
+            "at_ms": 1795534809001,
+            "viewer": "kamal",
+            "screen": false,
+            "sha256": "9af7f5454fb417353a71552c3237313c00e0d560b1fd72b23a711ad178dd98d9"
+        },
+        {
+            "at_ms": 1795534809001,
+            "viewer": "resad",
+            "screen": true,
+            "sha256": "9b1272259d4f6be3732501113352ed20fa11b8d011ed1ba7e584e175f88178d5"
+        },
+        {
+            "at_ms": 1795534810001,
+            "viewer": "resad",
+            "screen": false,
+            "sha256": "89702fa26e7b2b2b6578f320c2cbe6064612bba866b940718fbbb91ca6178e1b"
+        },
+        {
+            "at_ms": 1795534810001,
+            "viewer": "aygun",
+            "screen": false,
+            "sha256": "84201de33d2810d88d1be23445784971fb0415e7d61752de0b5002f7c77f796a"
+        },
+        {
+            "at_ms": 1795534810001,
+            "viewer": "tural",
+            "screen": false,
+            "sha256": "09bff12dee0b18c3c6e22b8d48369d82621e88bdd262ac7ccf8c18e84e6a0a05"
+        },
+        {
+            "at_ms": 1795534810001,
+            "viewer": "leyla",
+            "screen": false,
+            "sha256": "412f547570169649bd0c90a725d1436558acad73042a7383223b469eb2f760d2"
+        },
+        {
+            "at_ms": 1795534810001,
+            "viewer": "kamal",
+            "screen": false,
+            "sha256": "7b81e9d3408dc35f7713c7e792afc0c638bdc9da8e63af985f45864dc321b6b9"
+        },
+        {
+            "at_ms": 1795534810001,
+            "viewer": "resad",
+            "screen": true,
+            "sha256": "16ff5ff9789dbd5a56b9ac012ad9aa26788fb367f0d454b5ee8272492bc5b772"
+        },
+        {
+            "at_ms": 1795534811001,
+            "viewer": "resad",
+            "screen": false,
+            "sha256": "2e61f6e0bd28888350b89e27d224b40a11b48c1b7d69c76b7df4f135bceed150"
+        },
+        {
+            "at_ms": 1795534811001,
+            "viewer": "aygun",
+            "screen": false,
+            "sha256": "71b214068c7da13d63c1425a7ef9dc85fc76c8f538e47851e87560aa5f5abba0"
+        },
+        {
+            "at_ms": 1795534811001,
+            "viewer": "tural",
+            "screen": false,
+            "sha256": "87e845f83d94c1641f0adcefaa2aceb3dffa6e06e46d3bd4ee266185e1083617"
+        },
+        {
+            "at_ms": 1795534811001,
+            "viewer": "leyla",
+            "screen": false,
+            "sha256": "9d10f537ed8667f07d0c6ac333cc014744d3d8330dd071367122febf41c8fec6"
+        },
+        {
+            "at_ms": 1795534811001,
+            "viewer": "kamal",
+            "screen": false,
+            "sha256": "6762e6de75075b05516d60c7c87c04ee6e0f53491b3c42409865bd9369d681d8"
+        },
+        {
+            "at_ms": 1795534811001,
+            "viewer": "resad",
+            "screen": true,
+            "sha256": "e7aacc57065fb072ee6ed25bda703eb167571569fa2029b7f087cf36ecc610b3"
+        },
+        {
+            "at_ms": 1795534812001,
+            "viewer": "resad",
+            "screen": false,
+            "sha256": "5d1d6993a2634309541dd60b13eb7f584a84f606250aad7dcf976771b8ff7ac2"
+        },
+        {
+            "at_ms": 1795534812001,
+            "viewer": "aygun",
+            "screen": false,
+            "sha256": "b9d791a49c9bc1e2fb3e34ef8dfc0130b25c9e327d75552e813254398cb6f101"
+        },
+        {
+            "at_ms": 1795534812001,
+            "viewer": "tural",
+            "screen": false,
+            "sha256": "3714522d9fa74283afd2cc5b22f0167220a0df811fb3b0fced6618092a235b6e"
+        },
+        {
+            "at_ms": 1795534812001,
+            "viewer": "leyla",
+            "screen": false,
+            "sha256": "c7a2c1c333d5cf76722307033b451779599865bc62f694c2ed5a1a70d7a10631"
+        },
+        {
+            "at_ms": 1795534812001,
+            "viewer": "kamal",
+            "screen": false,
+            "sha256": "d3d06db6884204de29e08d2ec669891457f42f7926abf00f64c9f28f44a08cd8"
+        },
+        {
+            "at_ms": 1795534812001,
+            "viewer": "resad",
+            "screen": true,
+            "sha256": "4012e03098deb54aea410b8125f4460e68c87b55aebf2d9c9958ecdd7c051465"
+        },
+        {
+            "at_ms": 1795534813001,
+            "viewer": "resad",
+            "screen": false,
+            "sha256": "fc07b115ac64da7deba79bde79df5050aaafeb65d4483c5eb3ed67689b610f4e"
+        },
+        {
+            "at_ms": 1795534813001,
+            "viewer": "aygun",
+            "screen": false,
+            "sha256": "7107e46b38168e47244d29780769303daa551626f8a0400ca3b2ed2c7bbd9bff"
+        },
+        {
+            "at_ms": 1795534813001,
+            "viewer": "tural",
+            "screen": false,
+            "sha256": "2ae742fd8c3ab667b22fe887b27c84f3a8ba3bf6b053d203a683a3e2aaa4a7b0"
+        },
+        {
+            "at_ms": 1795534813001,
+            "viewer": "leyla",
+            "screen": false,
+            "sha256": "0ba65dc748cffbf48ffdab4b5f162f366aa811e5069d9b9147aca54e887287f4"
+        },
+        {
+            "at_ms": 1795534813001,
+            "viewer": "kamal",
+            "screen": false,
+            "sha256": "360d31eade26f8bd3aecd423c445a49b7ce4e5acd792fa622ebe1fd94955bcf6"
+        },
+        {
+            "at_ms": 1795534813001,
+            "viewer": "resad",
+            "screen": true,
+            "sha256": "3acd107778c9e39cb14afe521451577bbf9956d1a728094ea690994677d0873a"
+        }
+    ],
+    "final": {
+        "resad": {
+            "v": 12,
+            "revision": 1,
+            "server_ms": 1795534828001,
+            "room": {
+                "id": "01kaqrx1zd7w4n5v6b8c9defgh",
+                "status": "open",
+                "locked": false,
+                "code": "482913",
+                "taunts": true,
+                "screen": false
+            },
+            "me": {
+                "player_id": "01kaqrx2ab3c4d5e6f7g8h9jkm",
+                "host": true
+            },
+            "players": [
+                {
+                    "id": "01kaqrx2ab3c4d5e6f7g8h9jkm",
+                    "name": "Rəşad Quliyev",
+                    "present": true,
+                    "host": true,
+                    "voice": null,
+                    "ready": false
+                },
+                {
+                    "id": "01kaqrx3mn4p5q6r7s8t9vwxyz",
+                    "name": "Aygün Məmmədova",
+                    "present": true,
+                    "host": false,
+                    "voice": null,
+                    "ready": false
+                },
+                {
+                    "id": "01kaqrx4bc5d6e7f8g9h0jkmnp",
+                    "name": "Tural Əliyev",
+                    "present": true,
+                    "host": false,
+                    "voice": null,
+                    "ready": false
+                },
+                {
+                    "id": "01kaqrx5cd6e7f8g9h0jkmnpqr",
+                    "name": "Leyla Həsənova",
+                    "present": true,
+                    "host": false,
+                    "voice": null,
+                    "ready": false
+                },
+                {
+                    "id": "01kaqrx6de7f8g9h0jkmnpqrst",
+                    "name": "Kamal Səfərov",
+                    "present": true,
+                    "host": false,
+                    "voice": null,
+                    "ready": false
+                }
+            ],
+            "game": {
+                "kind": "domino",
+                "id": "01kaqs0a1b2c3d4e5f6g7h8j9k",
+                "mechanic": "domino_365",
+                "difficulty": 2,
+                "turn_ms": 30000,
+                "table": "pairs",
+                "target": 365,
+                "computer": null,
+                "phase": "over"
+            },
+            "round": null,
+            "match": null,
+            "domino": {
+                "phase": "over",
+                "starts_ms": 1795534802000,
+                "seats": [
+                    {
+                        "seat": 0,
+                        "player_id": "01kaqrx2ab3c4d5e6f7g8h9jkm",
+                        "side": 0,
+                        "tiles": 3,
+                        "standing": "playing"
+                    },
+                    {
+                        "seat": 1,
+                        "player_id": "01kaqrx3mn4p5q6r7s8t9vwxyz",
+                        "side": 1,
+                        "tiles": 5,
+                        "standing": "playing"
+                    },
+                    {
+                        "seat": 2,
+                        "player_id": "01kaqrx4bc5d6e7f8g9h0jkmnp",
+                        "side": 0,
+                        "tiles": 4,
+                        "standing": "playing"
+                    },
+                    {
+                        "seat": 3,
+                        "player_id": "01kaqrx5cd6e7f8g9h0jkmnpqr",
+                        "side": 1,
+                        "tiles": 3,
+                        "standing": "playing"
+                    }
+                ],
+                "sides": [
+                    {
+                        "side": 0,
+                        "seats": [
+                            0,
+                            2
+                        ],
+                        "balance": 70,
+                        "lined": false,
+                        "place": 1
+                    },
+                    {
+                        "side": 1,
+                        "seats": [
+                            1,
+                            3
+                        ],
+                        "balance": 60,
+                        "lined": false,
+                        "place": 2
+                    }
+                ],
+                "bank": 0,
+                "hand": {
+                    "number": 1,
+                    "opens_ms": 1795534802000,
+                    "opener": 2,
+                    "why": "three_two"
+                },
+                "ply": 11,
+                "turn": null,
+                "since_ms": null,
+                "flag_ms": null,
+                "line": [
+                    {
+                        "tile": "6-6",
+                        "left": 6,
+                        "right": 6
+                    },
+                    {
+                        "tile": "6-1",
+                        "left": 6,
+                        "right": 1
+                    },
+                    {
+                        "tile": "3-1",
+                        "left": 1,
+                        "right": 3
+                    },
+                    {
+                        "tile": "3-3",
+                        "left": 3,
+                        "right": 3
+                    },
+                    {
+                        "tile": "3-2",
+                        "left": 3,
+                        "right": 2
+                    },
+                    {
+                        "tile": "2-2",
+                        "left": 2,
+                        "right": 2
+                    },
+                    {
+                        "tile": "4-2",
+                        "left": 2,
+                        "right": 4
+                    },
+                    {
+                        "tile": "6-4",
+                        "left": 4,
+                        "right": 6
+                    },
+                    {
+                        "tile": "6-5",
+                        "left": 6,
+                        "right": 5
+                    }
+                ],
+                "first": 4,
+                "phone": 3,
+                "arms": {
+                    "up": [
+                        {
+                            "tile": "5-3",
+                            "near": 3,
+                            "far": 5
+                        },
+                        {
+                            "tile": "5-5",
+                            "near": 5,
+                            "far": 5
+                        }
+                    ],
+                    "down": [
+                        {
+                            "tile": "4-3",
+                            "near": 3,
+                            "far": 4
+                        },
+                        {
+                            "tile": "4-4",
+                            "near": 4,
+                            "far": 4
+                        }
+                    ]
+                },
+                "ends": [
+                    {
+                        "end": "left",
+                        "number": 6,
+                        "counts": 12
+                    },
+                    {
+                        "end": "right",
+                        "number": 5,
+                        "counts": 5
+                    },
+                    {
+                        "end": "up",
+                        "number": 5,
+                        "counts": 10
+                    },
+                    {
+                        "end": "down",
+                        "number": 4,
+                        "counts": 8
+                    }
+                ],
+                "sum": 35,
+                "scored": [
+                    {
+                        "side": 0,
+                        "points": 70
+                    },
+                    {
+                        "side": 1,
+                        "points": 60
+                    }
+                ],
+                "boneyard": {
+                    "tiles": 0,
+                    "reserve": 1,
+                    "closed": false
+                },
+                "last": {
+                    "seat": 0,
+                    "kind": "play",
+                    "laid": [
+                        {
+                            "tile": "6-6",
+                            "end": "left"
+                        },
+                        {
+                            "tile": "4-4",
+                            "end": "down"
+                        }
+                    ],
+                    "points": 35,
+                    "stood_in": false,
+                    "then": []
+                },
+                "mine": {
+                    "seat": 0,
+                    "tiles": [
+                        "4-1",
+                        "4-0",
+                        "0-0"
+                    ],
+                    "drawn": [],
+                    "legal": null,
+                    "together": null,
+                    "barred": null,
+                    "may_yield": false,
+                    "away": false
+                },
+                "sheet": null,
+                "result": {
+                    "ending": "knockout",
+                    "winner": 0,
+                    "double": true,
+                    "standing": [
+                        {
+                            "player_id": "01kaqrx2ab3c4d5e6f7g8h9jkm",
+                            "seat": 0,
+                            "side": 0,
+                            "points": 6,
+                            "place": 1
+                        },
+                        {
+                            "player_id": "01kaqrx4bc5d6e7f8g9h0jkmnp",
+                            "seat": 2,
+                            "side": 0,
+                            "points": 6,
+                            "place": 1
+                        },
+                        {
+                            "player_id": "01kaqrx3mn4p5q6r7s8t9vwxyz",
+                            "seat": 1,
+                            "side": 1,
+                            "points": 0,
+                            "place": 2
+                        },
+                        {
+                            "player_id": "01kaqrx5cd6e7f8g9h0jkmnpqr",
+                            "seat": 3,
+                            "side": 1,
+                            "points": 0,
+                            "place": 2
+                        }
+                    ],
+                    "spent": []
+                }
+            },
+            "ranking": [
+                {
+                    "player_id": "01kaqrx2ab3c4d5e6f7g8h9jkm",
+                    "points": 6,
+                    "place": 1
+                },
+                {
+                    "player_id": "01kaqrx4bc5d6e7f8g9h0jkmnp",
+                    "points": 6,
+                    "place": 1
+                },
+                {
+                    "player_id": "01kaqrx3mn4p5q6r7s8t9vwxyz",
+                    "points": 0,
+                    "place": null
+                },
+                {
+                    "player_id": "01kaqrx6de7f8g9h0jkmnpqrst",
+                    "points": 0,
+                    "place": null
+                },
+                {
+                    "player_id": "01kaqrx5cd6e7f8g9h0jkmnpqr",
+                    "points": 0,
+                    "place": null
+                }
+            ],
+            "final": null,
+            "setup": {
+                "kind": "domino",
+                "mechanic": "domino_365",
+                "difficulty": 2,
+                "turn_ms": 30000,
+                "table": "pairs",
+                "seats": [
+                    "01kaqrx2ab3c4d5e6f7g8h9jkm",
+                    "01kaqrx3mn4p5q6r7s8t9vwxyz",
+                    "01kaqrx4bc5d6e7f8g9h0jkmnp",
+                    "01kaqrx5cd6e7f8g9h0jkmnpqr"
+                ],
+                "computer": null,
+                "played": true
+            },
+            "taunts": null,
+            "voice": null
+        },
+        "aygun": {
+            "v": 12,
+            "revision": 1,
+            "server_ms": 1795534828001,
+            "room": {
+                "id": "01kaqrx1zd7w4n5v6b8c9defgh",
+                "status": "open",
+                "locked": false,
+                "code": "482913",
+                "taunts": true,
+                "screen": false
+            },
+            "me": {
+                "player_id": "01kaqrx3mn4p5q6r7s8t9vwxyz",
+                "host": false
+            },
+            "players": [
+                {
+                    "id": "01kaqrx2ab3c4d5e6f7g8h9jkm",
+                    "name": "Rəşad Quliyev",
+                    "present": true,
+                    "host": true,
+                    "voice": null,
+                    "ready": false
+                },
+                {
+                    "id": "01kaqrx3mn4p5q6r7s8t9vwxyz",
+                    "name": "Aygün Məmmədova",
+                    "present": true,
+                    "host": false,
+                    "voice": null,
+                    "ready": false
+                },
+                {
+                    "id": "01kaqrx4bc5d6e7f8g9h0jkmnp",
+                    "name": "Tural Əliyev",
+                    "present": true,
+                    "host": false,
+                    "voice": null,
+                    "ready": false
+                },
+                {
+                    "id": "01kaqrx5cd6e7f8g9h0jkmnpqr",
+                    "name": "Leyla Həsənova",
+                    "present": true,
+                    "host": false,
+                    "voice": null,
+                    "ready": false
+                },
+                {
+                    "id": "01kaqrx6de7f8g9h0jkmnpqrst",
+                    "name": "Kamal Səfərov",
+                    "present": true,
+                    "host": false,
+                    "voice": null,
+                    "ready": false
+                }
+            ],
+            "game": {
+                "kind": "domino",
+                "id": "01kaqs0a1b2c3d4e5f6g7h8j9k",
+                "mechanic": "domino_365",
+                "difficulty": 2,
+                "turn_ms": 30000,
+                "table": "pairs",
+                "target": 365,
+                "computer": null,
+                "phase": "over"
+            },
+            "round": null,
+            "match": null,
+            "domino": {
+                "phase": "over",
+                "starts_ms": 1795534802000,
+                "seats": [
+                    {
+                        "seat": 0,
+                        "player_id": "01kaqrx2ab3c4d5e6f7g8h9jkm",
+                        "side": 0,
+                        "tiles": 3,
+                        "standing": "playing"
+                    },
+                    {
+                        "seat": 1,
+                        "player_id": "01kaqrx3mn4p5q6r7s8t9vwxyz",
+                        "side": 1,
+                        "tiles": 5,
+                        "standing": "playing"
+                    },
+                    {
+                        "seat": 2,
+                        "player_id": "01kaqrx4bc5d6e7f8g9h0jkmnp",
+                        "side": 0,
+                        "tiles": 4,
+                        "standing": "playing"
+                    },
+                    {
+                        "seat": 3,
+                        "player_id": "01kaqrx5cd6e7f8g9h0jkmnpqr",
+                        "side": 1,
+                        "tiles": 3,
+                        "standing": "playing"
+                    }
+                ],
+                "sides": [
+                    {
+                        "side": 0,
+                        "seats": [
+                            0,
+                            2
+                        ],
+                        "balance": 70,
+                        "lined": false,
+                        "place": 1
+                    },
+                    {
+                        "side": 1,
+                        "seats": [
+                            1,
+                            3
+                        ],
+                        "balance": 60,
+                        "lined": false,
+                        "place": 2
+                    }
+                ],
+                "bank": 0,
+                "hand": {
+                    "number": 1,
+                    "opens_ms": 1795534802000,
+                    "opener": 2,
+                    "why": "three_two"
+                },
+                "ply": 11,
+                "turn": null,
+                "since_ms": null,
+                "flag_ms": null,
+                "line": [
+                    {
+                        "tile": "6-6",
+                        "left": 6,
+                        "right": 6
+                    },
+                    {
+                        "tile": "6-1",
+                        "left": 6,
+                        "right": 1
+                    },
+                    {
+                        "tile": "3-1",
+                        "left": 1,
+                        "right": 3
+                    },
+                    {
+                        "tile": "3-3",
+                        "left": 3,
+                        "right": 3
+                    },
+                    {
+                        "tile": "3-2",
+                        "left": 3,
+                        "right": 2
+                    },
+                    {
+                        "tile": "2-2",
+                        "left": 2,
+                        "right": 2
+                    },
+                    {
+                        "tile": "4-2",
+                        "left": 2,
+                        "right": 4
+                    },
+                    {
+                        "tile": "6-4",
+                        "left": 4,
+                        "right": 6
+                    },
+                    {
+                        "tile": "6-5",
+                        "left": 6,
+                        "right": 5
+                    }
+                ],
+                "first": 4,
+                "phone": 3,
+                "arms": {
+                    "up": [
+                        {
+                            "tile": "5-3",
+                            "near": 3,
+                            "far": 5
+                        },
+                        {
+                            "tile": "5-5",
+                            "near": 5,
+                            "far": 5
+                        }
+                    ],
+                    "down": [
+                        {
+                            "tile": "4-3",
+                            "near": 3,
+                            "far": 4
+                        },
+                        {
+                            "tile": "4-4",
+                            "near": 4,
+                            "far": 4
+                        }
+                    ]
+                },
+                "ends": [
+                    {
+                        "end": "left",
+                        "number": 6,
+                        "counts": 12
+                    },
+                    {
+                        "end": "right",
+                        "number": 5,
+                        "counts": 5
+                    },
+                    {
+                        "end": "up",
+                        "number": 5,
+                        "counts": 10
+                    },
+                    {
+                        "end": "down",
+                        "number": 4,
+                        "counts": 8
+                    }
+                ],
+                "sum": 35,
+                "scored": [
+                    {
+                        "side": 0,
+                        "points": 70
+                    },
+                    {
+                        "side": 1,
+                        "points": 60
+                    }
+                ],
+                "boneyard": {
+                    "tiles": 0,
+                    "reserve": 1,
+                    "closed": false
+                },
+                "last": {
+                    "seat": 0,
+                    "kind": "play",
+                    "laid": [
+                        {
+                            "tile": "6-6",
+                            "end": "left"
+                        },
+                        {
+                            "tile": "4-4",
+                            "end": "down"
+                        }
+                    ],
+                    "points": 35,
+                    "stood_in": false,
+                    "then": []
+                },
+                "mine": {
+                    "seat": 1,
+                    "tiles": [
+                        "2-1",
+                        "5-4",
+                        "3-0",
+                        "6-0",
+                        "5-2"
+                    ],
+                    "drawn": [],
+                    "legal": null,
+                    "together": null,
+                    "barred": null,
+                    "may_yield": false,
+                    "away": false
+                },
+                "sheet": null,
+                "result": {
+                    "ending": "knockout",
+                    "winner": 0,
+                    "double": true,
+                    "standing": [
+                        {
+                            "player_id": "01kaqrx2ab3c4d5e6f7g8h9jkm",
+                            "seat": 0,
+                            "side": 0,
+                            "points": 6,
+                            "place": 1
+                        },
+                        {
+                            "player_id": "01kaqrx4bc5d6e7f8g9h0jkmnp",
+                            "seat": 2,
+                            "side": 0,
+                            "points": 6,
+                            "place": 1
+                        },
+                        {
+                            "player_id": "01kaqrx3mn4p5q6r7s8t9vwxyz",
+                            "seat": 1,
+                            "side": 1,
+                            "points": 0,
+                            "place": 2
+                        },
+                        {
+                            "player_id": "01kaqrx5cd6e7f8g9h0jkmnpqr",
+                            "seat": 3,
+                            "side": 1,
+                            "points": 0,
+                            "place": 2
+                        }
+                    ],
+                    "spent": []
+                }
+            },
+            "ranking": [
+                {
+                    "player_id": "01kaqrx2ab3c4d5e6f7g8h9jkm",
+                    "points": 6,
+                    "place": 1
+                },
+                {
+                    "player_id": "01kaqrx4bc5d6e7f8g9h0jkmnp",
+                    "points": 6,
+                    "place": 1
+                },
+                {
+                    "player_id": "01kaqrx3mn4p5q6r7s8t9vwxyz",
+                    "points": 0,
+                    "place": null
+                },
+                {
+                    "player_id": "01kaqrx6de7f8g9h0jkmnpqrst",
+                    "points": 0,
+                    "place": null
+                },
+                {
+                    "player_id": "01kaqrx5cd6e7f8g9h0jkmnpqr",
+                    "points": 0,
+                    "place": null
+                }
+            ],
+            "final": null,
+            "setup": {
+                "kind": "domino",
+                "mechanic": "domino_365",
+                "difficulty": 2,
+                "turn_ms": 30000,
+                "table": "pairs",
+                "seats": [
+                    "01kaqrx2ab3c4d5e6f7g8h9jkm",
+                    "01kaqrx3mn4p5q6r7s8t9vwxyz",
+                    "01kaqrx4bc5d6e7f8g9h0jkmnp",
+                    "01kaqrx5cd6e7f8g9h0jkmnpqr"
+                ],
+                "computer": null,
+                "played": true
+            },
+            "taunts": null,
+            "voice": null
+        },
+        "tural": {
+            "v": 12,
+            "revision": 1,
+            "server_ms": 1795534828001,
+            "room": {
+                "id": "01kaqrx1zd7w4n5v6b8c9defgh",
+                "status": "open",
+                "locked": false,
+                "code": "482913",
+                "taunts": true,
+                "screen": false
+            },
+            "me": {
+                "player_id": "01kaqrx4bc5d6e7f8g9h0jkmnp",
+                "host": false
+            },
+            "players": [
+                {
+                    "id": "01kaqrx2ab3c4d5e6f7g8h9jkm",
+                    "name": "Rəşad Quliyev",
+                    "present": true,
+                    "host": true,
+                    "voice": null,
+                    "ready": false
+                },
+                {
+                    "id": "01kaqrx3mn4p5q6r7s8t9vwxyz",
+                    "name": "Aygün Məmmədova",
+                    "present": true,
+                    "host": false,
+                    "voice": null,
+                    "ready": false
+                },
+                {
+                    "id": "01kaqrx4bc5d6e7f8g9h0jkmnp",
+                    "name": "Tural Əliyev",
+                    "present": true,
+                    "host": false,
+                    "voice": null,
+                    "ready": false
+                },
+                {
+                    "id": "01kaqrx5cd6e7f8g9h0jkmnpqr",
+                    "name": "Leyla Həsənova",
+                    "present": true,
+                    "host": false,
+                    "voice": null,
+                    "ready": false
+                },
+                {
+                    "id": "01kaqrx6de7f8g9h0jkmnpqrst",
+                    "name": "Kamal Səfərov",
+                    "present": true,
+                    "host": false,
+                    "voice": null,
+                    "ready": false
+                }
+            ],
+            "game": {
+                "kind": "domino",
+                "id": "01kaqs0a1b2c3d4e5f6g7h8j9k",
+                "mechanic": "domino_365",
+                "difficulty": 2,
+                "turn_ms": 30000,
+                "table": "pairs",
+                "target": 365,
+                "computer": null,
+                "phase": "over"
+            },
+            "round": null,
+            "match": null,
+            "domino": {
+                "phase": "over",
+                "starts_ms": 1795534802000,
+                "seats": [
+                    {
+                        "seat": 0,
+                        "player_id": "01kaqrx2ab3c4d5e6f7g8h9jkm",
+                        "side": 0,
+                        "tiles": 3,
+                        "standing": "playing"
+                    },
+                    {
+                        "seat": 1,
+                        "player_id": "01kaqrx3mn4p5q6r7s8t9vwxyz",
+                        "side": 1,
+                        "tiles": 5,
+                        "standing": "playing"
+                    },
+                    {
+                        "seat": 2,
+                        "player_id": "01kaqrx4bc5d6e7f8g9h0jkmnp",
+                        "side": 0,
+                        "tiles": 4,
+                        "standing": "playing"
+                    },
+                    {
+                        "seat": 3,
+                        "player_id": "01kaqrx5cd6e7f8g9h0jkmnpqr",
+                        "side": 1,
+                        "tiles": 3,
+                        "standing": "playing"
+                    }
+                ],
+                "sides": [
+                    {
+                        "side": 0,
+                        "seats": [
+                            0,
+                            2
+                        ],
+                        "balance": 70,
+                        "lined": false,
+                        "place": 1
+                    },
+                    {
+                        "side": 1,
+                        "seats": [
+                            1,
+                            3
+                        ],
+                        "balance": 60,
+                        "lined": false,
+                        "place": 2
+                    }
+                ],
+                "bank": 0,
+                "hand": {
+                    "number": 1,
+                    "opens_ms": 1795534802000,
+                    "opener": 2,
+                    "why": "three_two"
+                },
+                "ply": 11,
+                "turn": null,
+                "since_ms": null,
+                "flag_ms": null,
+                "line": [
+                    {
+                        "tile": "6-6",
+                        "left": 6,
+                        "right": 6
+                    },
+                    {
+                        "tile": "6-1",
+                        "left": 6,
+                        "right": 1
+                    },
+                    {
+                        "tile": "3-1",
+                        "left": 1,
+                        "right": 3
+                    },
+                    {
+                        "tile": "3-3",
+                        "left": 3,
+                        "right": 3
+                    },
+                    {
+                        "tile": "3-2",
+                        "left": 3,
+                        "right": 2
+                    },
+                    {
+                        "tile": "2-2",
+                        "left": 2,
+                        "right": 2
+                    },
+                    {
+                        "tile": "4-2",
+                        "left": 2,
+                        "right": 4
+                    },
+                    {
+                        "tile": "6-4",
+                        "left": 4,
+                        "right": 6
+                    },
+                    {
+                        "tile": "6-5",
+                        "left": 6,
+                        "right": 5
+                    }
+                ],
+                "first": 4,
+                "phone": 3,
+                "arms": {
+                    "up": [
+                        {
+                            "tile": "5-3",
+                            "near": 3,
+                            "far": 5
+                        },
+                        {
+                            "tile": "5-5",
+                            "near": 5,
+                            "far": 5
+                        }
+                    ],
+                    "down": [
+                        {
+                            "tile": "4-3",
+                            "near": 3,
+                            "far": 4
+                        },
+                        {
+                            "tile": "4-4",
+                            "near": 4,
+                            "far": 4
+                        }
+                    ]
+                },
+                "ends": [
+                    {
+                        "end": "left",
+                        "number": 6,
+                        "counts": 12
+                    },
+                    {
+                        "end": "right",
+                        "number": 5,
+                        "counts": 5
+                    },
+                    {
+                        "end": "up",
+                        "number": 5,
+                        "counts": 10
+                    },
+                    {
+                        "end": "down",
+                        "number": 4,
+                        "counts": 8
+                    }
+                ],
+                "sum": 35,
+                "scored": [
+                    {
+                        "side": 0,
+                        "points": 70
+                    },
+                    {
+                        "side": 1,
+                        "points": 60
+                    }
+                ],
+                "boneyard": {
+                    "tiles": 0,
+                    "reserve": 1,
+                    "closed": false
+                },
+                "last": {
+                    "seat": 0,
+                    "kind": "play",
+                    "laid": [
+                        {
+                            "tile": "6-6",
+                            "end": "left"
+                        },
+                        {
+                            "tile": "4-4",
+                            "end": "down"
+                        }
+                    ],
+                    "points": 35,
+                    "stood_in": false,
+                    "then": []
+                },
+                "mine": {
+                    "seat": 2,
+                    "tiles": [
+                        "1-1",
+                        "6-3",
+                        "1-0",
+                        "5-0"
+                    ],
+                    "drawn": [],
+                    "legal": null,
+                    "together": null,
+                    "barred": null,
+                    "may_yield": false,
+                    "away": false
+                },
+                "sheet": null,
+                "result": {
+                    "ending": "knockout",
+                    "winner": 0,
+                    "double": true,
+                    "standing": [
+                        {
+                            "player_id": "01kaqrx2ab3c4d5e6f7g8h9jkm",
+                            "seat": 0,
+                            "side": 0,
+                            "points": 6,
+                            "place": 1
+                        },
+                        {
+                            "player_id": "01kaqrx4bc5d6e7f8g9h0jkmnp",
+                            "seat": 2,
+                            "side": 0,
+                            "points": 6,
+                            "place": 1
+                        },
+                        {
+                            "player_id": "01kaqrx3mn4p5q6r7s8t9vwxyz",
+                            "seat": 1,
+                            "side": 1,
+                            "points": 0,
+                            "place": 2
+                        },
+                        {
+                            "player_id": "01kaqrx5cd6e7f8g9h0jkmnpqr",
+                            "seat": 3,
+                            "side": 1,
+                            "points": 0,
+                            "place": 2
+                        }
+                    ],
+                    "spent": []
+                }
+            },
+            "ranking": [
+                {
+                    "player_id": "01kaqrx2ab3c4d5e6f7g8h9jkm",
+                    "points": 6,
+                    "place": 1
+                },
+                {
+                    "player_id": "01kaqrx4bc5d6e7f8g9h0jkmnp",
+                    "points": 6,
+                    "place": 1
+                },
+                {
+                    "player_id": "01kaqrx3mn4p5q6r7s8t9vwxyz",
+                    "points": 0,
+                    "place": null
+                },
+                {
+                    "player_id": "01kaqrx6de7f8g9h0jkmnpqrst",
+                    "points": 0,
+                    "place": null
+                },
+                {
+                    "player_id": "01kaqrx5cd6e7f8g9h0jkmnpqr",
+                    "points": 0,
+                    "place": null
+                }
+            ],
+            "final": null,
+            "setup": {
+                "kind": "domino",
+                "mechanic": "domino_365",
+                "difficulty": 2,
+                "turn_ms": 30000,
+                "table": "pairs",
+                "seats": [
+                    "01kaqrx2ab3c4d5e6f7g8h9jkm",
+                    "01kaqrx3mn4p5q6r7s8t9vwxyz",
+                    "01kaqrx4bc5d6e7f8g9h0jkmnp",
+                    "01kaqrx5cd6e7f8g9h0jkmnpqr"
+                ],
+                "computer": null,
+                "played": true
+            },
+            "taunts": null,
+            "voice": null
+        },
+        "leyla": {
+            "v": 12,
+            "revision": 1,
+            "server_ms": 1795534828001,
+            "room": {
+                "id": "01kaqrx1zd7w4n5v6b8c9defgh",
+                "status": "open",
+                "locked": false,
+                "code": "482913",
+                "taunts": true,
+                "screen": false
+            },
+            "me": {
+                "player_id": "01kaqrx5cd6e7f8g9h0jkmnpqr",
+                "host": false
+            },
+            "players": [
+                {
+                    "id": "01kaqrx2ab3c4d5e6f7g8h9jkm",
+                    "name": "Rəşad Quliyev",
+                    "present": true,
+                    "host": true,
+                    "voice": null,
+                    "ready": false
+                },
+                {
+                    "id": "01kaqrx3mn4p5q6r7s8t9vwxyz",
+                    "name": "Aygün Məmmədova",
+                    "present": true,
+                    "host": false,
+                    "voice": null,
+                    "ready": false
+                },
+                {
+                    "id": "01kaqrx4bc5d6e7f8g9h0jkmnp",
+                    "name": "Tural Əliyev",
+                    "present": true,
+                    "host": false,
+                    "voice": null,
+                    "ready": false
+                },
+                {
+                    "id": "01kaqrx5cd6e7f8g9h0jkmnpqr",
+                    "name": "Leyla Həsənova",
+                    "present": true,
+                    "host": false,
+                    "voice": null,
+                    "ready": false
+                },
+                {
+                    "id": "01kaqrx6de7f8g9h0jkmnpqrst",
+                    "name": "Kamal Səfərov",
+                    "present": true,
+                    "host": false,
+                    "voice": null,
+                    "ready": false
+                }
+            ],
+            "game": {
+                "kind": "domino",
+                "id": "01kaqs0a1b2c3d4e5f6g7h8j9k",
+                "mechanic": "domino_365",
+                "difficulty": 2,
+                "turn_ms": 30000,
+                "table": "pairs",
+                "target": 365,
+                "computer": null,
+                "phase": "over"
+            },
+            "round": null,
+            "match": null,
+            "domino": {
+                "phase": "over",
+                "starts_ms": 1795534802000,
+                "seats": [
+                    {
+                        "seat": 0,
+                        "player_id": "01kaqrx2ab3c4d5e6f7g8h9jkm",
+                        "side": 0,
+                        "tiles": 3,
+                        "standing": "playing"
+                    },
+                    {
+                        "seat": 1,
+                        "player_id": "01kaqrx3mn4p5q6r7s8t9vwxyz",
+                        "side": 1,
+                        "tiles": 5,
+                        "standing": "playing"
+                    },
+                    {
+                        "seat": 2,
+                        "player_id": "01kaqrx4bc5d6e7f8g9h0jkmnp",
+                        "side": 0,
+                        "tiles": 4,
+                        "standing": "playing"
+                    },
+                    {
+                        "seat": 3,
+                        "player_id": "01kaqrx5cd6e7f8g9h0jkmnpqr",
+                        "side": 1,
+                        "tiles": 3,
+                        "standing": "playing"
+                    }
+                ],
+                "sides": [
+                    {
+                        "side": 0,
+                        "seats": [
+                            0,
+                            2
+                        ],
+                        "balance": 70,
+                        "lined": false,
+                        "place": 1
+                    },
+                    {
+                        "side": 1,
+                        "seats": [
+                            1,
+                            3
+                        ],
+                        "balance": 60,
+                        "lined": false,
+                        "place": 2
+                    }
+                ],
+                "bank": 0,
+                "hand": {
+                    "number": 1,
+                    "opens_ms": 1795534802000,
+                    "opener": 2,
+                    "why": "three_two"
+                },
+                "ply": 11,
+                "turn": null,
+                "since_ms": null,
+                "flag_ms": null,
+                "line": [
+                    {
+                        "tile": "6-6",
+                        "left": 6,
+                        "right": 6
+                    },
+                    {
+                        "tile": "6-1",
+                        "left": 6,
+                        "right": 1
+                    },
+                    {
+                        "tile": "3-1",
+                        "left": 1,
+                        "right": 3
+                    },
+                    {
+                        "tile": "3-3",
+                        "left": 3,
+                        "right": 3
+                    },
+                    {
+                        "tile": "3-2",
+                        "left": 3,
+                        "right": 2
+                    },
+                    {
+                        "tile": "2-2",
+                        "left": 2,
+                        "right": 2
+                    },
+                    {
+                        "tile": "4-2",
+                        "left": 2,
+                        "right": 4
+                    },
+                    {
+                        "tile": "6-4",
+                        "left": 4,
+                        "right": 6
+                    },
+                    {
+                        "tile": "6-5",
+                        "left": 6,
+                        "right": 5
+                    }
+                ],
+                "first": 4,
+                "phone": 3,
+                "arms": {
+                    "up": [
+                        {
+                            "tile": "5-3",
+                            "near": 3,
+                            "far": 5
+                        },
+                        {
+                            "tile": "5-5",
+                            "near": 5,
+                            "far": 5
+                        }
+                    ],
+                    "down": [
+                        {
+                            "tile": "4-3",
+                            "near": 3,
+                            "far": 4
+                        },
+                        {
+                            "tile": "4-4",
+                            "near": 4,
+                            "far": 4
+                        }
+                    ]
+                },
+                "ends": [
+                    {
+                        "end": "left",
+                        "number": 6,
+                        "counts": 12
+                    },
+                    {
+                        "end": "right",
+                        "number": 5,
+                        "counts": 5
+                    },
+                    {
+                        "end": "up",
+                        "number": 5,
+                        "counts": 10
+                    },
+                    {
+                        "end": "down",
+                        "number": 4,
+                        "counts": 8
+                    }
+                ],
+                "sum": 35,
+                "scored": [
+                    {
+                        "side": 0,
+                        "points": 70
+                    },
+                    {
+                        "side": 1,
+                        "points": 60
+                    }
+                ],
+                "boneyard": {
+                    "tiles": 0,
+                    "reserve": 1,
+                    "closed": false
+                },
+                "last": {
+                    "seat": 0,
+                    "kind": "play",
+                    "laid": [
+                        {
+                            "tile": "6-6",
+                            "end": "left"
+                        },
+                        {
+                            "tile": "4-4",
+                            "end": "down"
+                        }
+                    ],
+                    "points": 35,
+                    "stood_in": false,
+                    "then": []
+                },
+                "mine": {
+                    "seat": 3,
+                    "tiles": [
+                        "5-1",
+                        "6-2",
+                        "2-0"
+                    ],
+                    "drawn": [],
+                    "legal": null,
+                    "together": null,
+                    "barred": null,
+                    "may_yield": false,
+                    "away": false
+                },
+                "sheet": null,
+                "result": {
+                    "ending": "knockout",
+                    "winner": 0,
+                    "double": true,
+                    "standing": [
+                        {
+                            "player_id": "01kaqrx2ab3c4d5e6f7g8h9jkm",
+                            "seat": 0,
+                            "side": 0,
+                            "points": 6,
+                            "place": 1
+                        },
+                        {
+                            "player_id": "01kaqrx4bc5d6e7f8g9h0jkmnp",
+                            "seat": 2,
+                            "side": 0,
+                            "points": 6,
+                            "place": 1
+                        },
+                        {
+                            "player_id": "01kaqrx3mn4p5q6r7s8t9vwxyz",
+                            "seat": 1,
+                            "side": 1,
+                            "points": 0,
+                            "place": 2
+                        },
+                        {
+                            "player_id": "01kaqrx5cd6e7f8g9h0jkmnpqr",
+                            "seat": 3,
+                            "side": 1,
+                            "points": 0,
+                            "place": 2
+                        }
+                    ],
+                    "spent": []
+                }
+            },
+            "ranking": [
+                {
+                    "player_id": "01kaqrx2ab3c4d5e6f7g8h9jkm",
+                    "points": 6,
+                    "place": 1
+                },
+                {
+                    "player_id": "01kaqrx4bc5d6e7f8g9h0jkmnp",
+                    "points": 6,
+                    "place": 1
+                },
+                {
+                    "player_id": "01kaqrx3mn4p5q6r7s8t9vwxyz",
+                    "points": 0,
+                    "place": null
+                },
+                {
+                    "player_id": "01kaqrx6de7f8g9h0jkmnpqrst",
+                    "points": 0,
+                    "place": null
+                },
+                {
+                    "player_id": "01kaqrx5cd6e7f8g9h0jkmnpqr",
+                    "points": 0,
+                    "place": null
+                }
+            ],
+            "final": null,
+            "setup": {
+                "kind": "domino",
+                "mechanic": "domino_365",
+                "difficulty": 2,
+                "turn_ms": 30000,
+                "table": "pairs",
+                "seats": [
+                    "01kaqrx2ab3c4d5e6f7g8h9jkm",
+                    "01kaqrx3mn4p5q6r7s8t9vwxyz",
+                    "01kaqrx4bc5d6e7f8g9h0jkmnp",
+                    "01kaqrx5cd6e7f8g9h0jkmnpqr"
+                ],
+                "computer": null,
+                "played": true
+            },
+            "taunts": null,
+            "voice": null
+        },
+        "kamal": {
+            "v": 12,
+            "revision": 1,
+            "server_ms": 1795534828001,
+            "room": {
+                "id": "01kaqrx1zd7w4n5v6b8c9defgh",
+                "status": "open",
+                "locked": false,
+                "code": "482913",
+                "taunts": true,
+                "screen": false
+            },
+            "me": {
+                "player_id": "01kaqrx6de7f8g9h0jkmnpqrst",
+                "host": false
+            },
+            "players": [
+                {
+                    "id": "01kaqrx2ab3c4d5e6f7g8h9jkm",
+                    "name": "Rəşad Quliyev",
+                    "present": true,
+                    "host": true,
+                    "voice": null,
+                    "ready": false
+                },
+                {
+                    "id": "01kaqrx3mn4p5q6r7s8t9vwxyz",
+                    "name": "Aygün Məmmədova",
+                    "present": true,
+                    "host": false,
+                    "voice": null,
+                    "ready": false
+                },
+                {
+                    "id": "01kaqrx4bc5d6e7f8g9h0jkmnp",
+                    "name": "Tural Əliyev",
+                    "present": true,
+                    "host": false,
+                    "voice": null,
+                    "ready": false
+                },
+                {
+                    "id": "01kaqrx5cd6e7f8g9h0jkmnpqr",
+                    "name": "Leyla Həsənova",
+                    "present": true,
+                    "host": false,
+                    "voice": null,
+                    "ready": false
+                },
+                {
+                    "id": "01kaqrx6de7f8g9h0jkmnpqrst",
+                    "name": "Kamal Səfərov",
+                    "present": true,
+                    "host": false,
+                    "voice": null,
+                    "ready": false
+                }
+            ],
+            "game": {
+                "kind": "domino",
+                "id": "01kaqs0a1b2c3d4e5f6g7h8j9k",
+                "mechanic": "domino_365",
+                "difficulty": 2,
+                "turn_ms": 30000,
+                "table": "pairs",
+                "target": 365,
+                "computer": null,
+                "phase": "over"
+            },
+            "round": null,
+            "match": null,
+            "domino": {
+                "phase": "over",
+                "starts_ms": 1795534802000,
+                "seats": [
+                    {
+                        "seat": 0,
+                        "player_id": "01kaqrx2ab3c4d5e6f7g8h9jkm",
+                        "side": 0,
+                        "tiles": 3,
+                        "standing": "playing"
+                    },
+                    {
+                        "seat": 1,
+                        "player_id": "01kaqrx3mn4p5q6r7s8t9vwxyz",
+                        "side": 1,
+                        "tiles": 5,
+                        "standing": "playing"
+                    },
+                    {
+                        "seat": 2,
+                        "player_id": "01kaqrx4bc5d6e7f8g9h0jkmnp",
+                        "side": 0,
+                        "tiles": 4,
+                        "standing": "playing"
+                    },
+                    {
+                        "seat": 3,
+                        "player_id": "01kaqrx5cd6e7f8g9h0jkmnpqr",
+                        "side": 1,
+                        "tiles": 3,
+                        "standing": "playing"
+                    }
+                ],
+                "sides": [
+                    {
+                        "side": 0,
+                        "seats": [
+                            0,
+                            2
+                        ],
+                        "balance": 70,
+                        "lined": false,
+                        "place": 1
+                    },
+                    {
+                        "side": 1,
+                        "seats": [
+                            1,
+                            3
+                        ],
+                        "balance": 60,
+                        "lined": false,
+                        "place": 2
+                    }
+                ],
+                "bank": 0,
+                "hand": {
+                    "number": 1,
+                    "opens_ms": 1795534802000,
+                    "opener": 2,
+                    "why": "three_two"
+                },
+                "ply": 11,
+                "turn": null,
+                "since_ms": null,
+                "flag_ms": null,
+                "line": [
+                    {
+                        "tile": "6-6",
+                        "left": 6,
+                        "right": 6
+                    },
+                    {
+                        "tile": "6-1",
+                        "left": 6,
+                        "right": 1
+                    },
+                    {
+                        "tile": "3-1",
+                        "left": 1,
+                        "right": 3
+                    },
+                    {
+                        "tile": "3-3",
+                        "left": 3,
+                        "right": 3
+                    },
+                    {
+                        "tile": "3-2",
+                        "left": 3,
+                        "right": 2
+                    },
+                    {
+                        "tile": "2-2",
+                        "left": 2,
+                        "right": 2
+                    },
+                    {
+                        "tile": "4-2",
+                        "left": 2,
+                        "right": 4
+                    },
+                    {
+                        "tile": "6-4",
+                        "left": 4,
+                        "right": 6
+                    },
+                    {
+                        "tile": "6-5",
+                        "left": 6,
+                        "right": 5
+                    }
+                ],
+                "first": 4,
+                "phone": 3,
+                "arms": {
+                    "up": [
+                        {
+                            "tile": "5-3",
+                            "near": 3,
+                            "far": 5
+                        },
+                        {
+                            "tile": "5-5",
+                            "near": 5,
+                            "far": 5
+                        }
+                    ],
+                    "down": [
+                        {
+                            "tile": "4-3",
+                            "near": 3,
+                            "far": 4
+                        },
+                        {
+                            "tile": "4-4",
+                            "near": 4,
+                            "far": 4
+                        }
+                    ]
+                },
+                "ends": [
+                    {
+                        "end": "left",
+                        "number": 6,
+                        "counts": 12
+                    },
+                    {
+                        "end": "right",
+                        "number": 5,
+                        "counts": 5
+                    },
+                    {
+                        "end": "up",
+                        "number": 5,
+                        "counts": 10
+                    },
+                    {
+                        "end": "down",
+                        "number": 4,
+                        "counts": 8
+                    }
+                ],
+                "sum": 35,
+                "scored": [
+                    {
+                        "side": 0,
+                        "points": 70
+                    },
+                    {
+                        "side": 1,
+                        "points": 60
+                    }
+                ],
+                "boneyard": {
+                    "tiles": 0,
+                    "reserve": 1,
+                    "closed": false
+                },
+                "last": {
+                    "seat": 0,
+                    "kind": "play",
+                    "laid": [
+                        {
+                            "tile": "6-6",
+                            "end": "left"
+                        },
+                        {
+                            "tile": "4-4",
+                            "end": "down"
+                        }
+                    ],
+                    "points": 35,
+                    "stood_in": false,
+                    "then": []
+                },
+                "mine": null,
+                "sheet": null,
+                "result": {
+                    "ending": "knockout",
+                    "winner": 0,
+                    "double": true,
+                    "standing": [
+                        {
+                            "player_id": "01kaqrx2ab3c4d5e6f7g8h9jkm",
+                            "seat": 0,
+                            "side": 0,
+                            "points": 6,
+                            "place": 1
+                        },
+                        {
+                            "player_id": "01kaqrx4bc5d6e7f8g9h0jkmnp",
+                            "seat": 2,
+                            "side": 0,
+                            "points": 6,
+                            "place": 1
+                        },
+                        {
+                            "player_id": "01kaqrx3mn4p5q6r7s8t9vwxyz",
+                            "seat": 1,
+                            "side": 1,
+                            "points": 0,
+                            "place": 2
+                        },
+                        {
+                            "player_id": "01kaqrx5cd6e7f8g9h0jkmnpqr",
+                            "seat": 3,
+                            "side": 1,
+                            "points": 0,
+                            "place": 2
+                        }
+                    ],
+                    "spent": []
+                }
+            },
+            "ranking": [
+                {
+                    "player_id": "01kaqrx2ab3c4d5e6f7g8h9jkm",
+                    "points": 6,
+                    "place": 1
+                },
+                {
+                    "player_id": "01kaqrx4bc5d6e7f8g9h0jkmnp",
+                    "points": 6,
+                    "place": 1
+                },
+                {
+                    "player_id": "01kaqrx3mn4p5q6r7s8t9vwxyz",
+                    "points": 0,
+                    "place": null
+                },
+                {
+                    "player_id": "01kaqrx6de7f8g9h0jkmnpqrst",
+                    "points": 0,
+                    "place": null
+                },
+                {
+                    "player_id": "01kaqrx5cd6e7f8g9h0jkmnpqr",
+                    "points": 0,
+                    "place": null
+                }
+            ],
+            "final": null,
+            "setup": {
+                "kind": "domino",
+                "mechanic": "domino_365",
+                "difficulty": 2,
+                "turn_ms": 30000,
+                "table": "pairs",
+                "seats": [
+                    "01kaqrx2ab3c4d5e6f7g8h9jkm",
+                    "01kaqrx3mn4p5q6r7s8t9vwxyz",
+                    "01kaqrx4bc5d6e7f8g9h0jkmnp",
+                    "01kaqrx5cd6e7f8g9h0jkmnpqr"
+                ],
+                "computer": null,
+                "played": true
+            },
+            "taunts": null,
+            "voice": null
+        },
+        "resad:screen": {
+            "v": 12,
+            "revision": 1,
+            "server_ms": 1795534828001,
+            "room": {
+                "id": "01kaqrx1zd7w4n5v6b8c9defgh",
+                "status": "open",
+                "locked": false,
+                "code": "482913",
+                "taunts": true,
+                "screen": false
+            },
+            "me": {
+                "player_id": "01kaqrx2ab3c4d5e6f7g8h9jkm",
+                "host": true
+            },
+            "players": [
+                {
+                    "id": "01kaqrx2ab3c4d5e6f7g8h9jkm",
+                    "name": "Rəşad Quliyev",
+                    "present": true,
+                    "host": true,
+                    "voice": null,
+                    "ready": false
+                },
+                {
+                    "id": "01kaqrx3mn4p5q6r7s8t9vwxyz",
+                    "name": "Aygün Məmmədova",
+                    "present": true,
+                    "host": false,
+                    "voice": null,
+                    "ready": false
+                },
+                {
+                    "id": "01kaqrx4bc5d6e7f8g9h0jkmnp",
+                    "name": "Tural Əliyev",
+                    "present": true,
+                    "host": false,
+                    "voice": null,
+                    "ready": false
+                },
+                {
+                    "id": "01kaqrx5cd6e7f8g9h0jkmnpqr",
+                    "name": "Leyla Həsənova",
+                    "present": true,
+                    "host": false,
+                    "voice": null,
+                    "ready": false
+                },
+                {
+                    "id": "01kaqrx6de7f8g9h0jkmnpqrst",
+                    "name": "Kamal Səfərov",
+                    "present": true,
+                    "host": false,
+                    "voice": null,
+                    "ready": false
+                }
+            ],
+            "game": {
+                "kind": "domino",
+                "id": "01kaqs0a1b2c3d4e5f6g7h8j9k",
+                "mechanic": "domino_365",
+                "difficulty": 2,
+                "turn_ms": 30000,
+                "table": "pairs",
+                "target": 365,
+                "computer": null,
+                "phase": "over"
+            },
+            "round": null,
+            "match": null,
+            "domino": {
+                "phase": "over",
+                "starts_ms": 1795534802000,
+                "seats": [
+                    {
+                        "seat": 0,
+                        "player_id": "01kaqrx2ab3c4d5e6f7g8h9jkm",
+                        "side": 0,
+                        "tiles": 3,
+                        "standing": "playing"
+                    },
+                    {
+                        "seat": 1,
+                        "player_id": "01kaqrx3mn4p5q6r7s8t9vwxyz",
+                        "side": 1,
+                        "tiles": 5,
+                        "standing": "playing"
+                    },
+                    {
+                        "seat": 2,
+                        "player_id": "01kaqrx4bc5d6e7f8g9h0jkmnp",
+                        "side": 0,
+                        "tiles": 4,
+                        "standing": "playing"
+                    },
+                    {
+                        "seat": 3,
+                        "player_id": "01kaqrx5cd6e7f8g9h0jkmnpqr",
+                        "side": 1,
+                        "tiles": 3,
+                        "standing": "playing"
+                    }
+                ],
+                "sides": [
+                    {
+                        "side": 0,
+                        "seats": [
+                            0,
+                            2
+                        ],
+                        "balance": 70,
+                        "lined": false,
+                        "place": 1
+                    },
+                    {
+                        "side": 1,
+                        "seats": [
+                            1,
+                            3
+                        ],
+                        "balance": 60,
+                        "lined": false,
+                        "place": 2
+                    }
+                ],
+                "bank": 0,
+                "hand": {
+                    "number": 1,
+                    "opens_ms": 1795534802000,
+                    "opener": 2,
+                    "why": "three_two"
+                },
+                "ply": 11,
+                "turn": null,
+                "since_ms": null,
+                "flag_ms": null,
+                "line": [
+                    {
+                        "tile": "6-6",
+                        "left": 6,
+                        "right": 6
+                    },
+                    {
+                        "tile": "6-1",
+                        "left": 6,
+                        "right": 1
+                    },
+                    {
+                        "tile": "3-1",
+                        "left": 1,
+                        "right": 3
+                    },
+                    {
+                        "tile": "3-3",
+                        "left": 3,
+                        "right": 3
+                    },
+                    {
+                        "tile": "3-2",
+                        "left": 3,
+                        "right": 2
+                    },
+                    {
+                        "tile": "2-2",
+                        "left": 2,
+                        "right": 2
+                    },
+                    {
+                        "tile": "4-2",
+                        "left": 2,
+                        "right": 4
+                    },
+                    {
+                        "tile": "6-4",
+                        "left": 4,
+                        "right": 6
+                    },
+                    {
+                        "tile": "6-5",
+                        "left": 6,
+                        "right": 5
+                    }
+                ],
+                "first": 4,
+                "phone": 3,
+                "arms": {
+                    "up": [
+                        {
+                            "tile": "5-3",
+                            "near": 3,
+                            "far": 5
+                        },
+                        {
+                            "tile": "5-5",
+                            "near": 5,
+                            "far": 5
+                        }
+                    ],
+                    "down": [
+                        {
+                            "tile": "4-3",
+                            "near": 3,
+                            "far": 4
+                        },
+                        {
+                            "tile": "4-4",
+                            "near": 4,
+                            "far": 4
+                        }
+                    ]
+                },
+                "ends": [
+                    {
+                        "end": "left",
+                        "number": 6,
+                        "counts": 12
+                    },
+                    {
+                        "end": "right",
+                        "number": 5,
+                        "counts": 5
+                    },
+                    {
+                        "end": "up",
+                        "number": 5,
+                        "counts": 10
+                    },
+                    {
+                        "end": "down",
+                        "number": 4,
+                        "counts": 8
+                    }
+                ],
+                "sum": 35,
+                "scored": [
+                    {
+                        "side": 0,
+                        "points": 70
+                    },
+                    {
+                        "side": 1,
+                        "points": 60
+                    }
+                ],
+                "boneyard": {
+                    "tiles": 0,
+                    "reserve": 1,
+                    "closed": false
+                },
+                "last": {
+                    "seat": 0,
+                    "kind": "play",
+                    "laid": [
+                        {
+                            "tile": "6-6",
+                            "end": "left"
+                        },
+                        {
+                            "tile": "4-4",
+                            "end": "down"
+                        }
+                    ],
+                    "points": 35,
+                    "stood_in": false,
+                    "then": []
+                },
+                "mine": null,
+                "sheet": null,
+                "result": {
+                    "ending": "knockout",
+                    "winner": 0,
+                    "double": true,
+                    "standing": [
+                        {
+                            "player_id": "01kaqrx2ab3c4d5e6f7g8h9jkm",
+                            "seat": 0,
+                            "side": 0,
+                            "points": 6,
+                            "place": 1
+                        },
+                        {
+                            "player_id": "01kaqrx4bc5d6e7f8g9h0jkmnp",
+                            "seat": 2,
+                            "side": 0,
+                            "points": 6,
+                            "place": 1
+                        },
+                        {
+                            "player_id": "01kaqrx3mn4p5q6r7s8t9vwxyz",
+                            "seat": 1,
+                            "side": 1,
+                            "points": 0,
+                            "place": 2
+                        },
+                        {
+                            "player_id": "01kaqrx5cd6e7f8g9h0jkmnpqr",
+                            "seat": 3,
+                            "side": 1,
+                            "points": 0,
+                            "place": 2
+                        }
+                    ],
+                    "spent": []
+                }
+            },
+            "ranking": [
+                {
+                    "player_id": "01kaqrx2ab3c4d5e6f7g8h9jkm",
+                    "points": 6,
+                    "place": 1
+                },
+                {
+                    "player_id": "01kaqrx4bc5d6e7f8g9h0jkmnp",
+                    "points": 6,
+                    "place": 1
+                },
+                {
+                    "player_id": "01kaqrx3mn4p5q6r7s8t9vwxyz",
+                    "points": 0,
+                    "place": null
+                },
+                {
+                    "player_id": "01kaqrx6de7f8g9h0jkmnpqrst",
+                    "points": 0,
+                    "place": null
+                },
+                {
+                    "player_id": "01kaqrx5cd6e7f8g9h0jkmnpqr",
+                    "points": 0,
+                    "place": null
+                }
+            ],
+            "final": null,
+            "setup": {
+                "kind": "domino",
+                "mechanic": "domino_365",
+                "difficulty": 2,
+                "turn_ms": 30000,
+                "table": "pairs",
+                "seats": [
+                    "01kaqrx2ab3c4d5e6f7g8h9jkm",
+                    "01kaqrx3mn4p5q6r7s8t9vwxyz",
+                    "01kaqrx4bc5d6e7f8g9h0jkmnp",
+                    "01kaqrx5cd6e7f8g9h0jkmnpqr"
+                ],
+                "computer": null,
+                "played": true
+            },
+            "taunts": null,
+            "voice": null
+        }
+    },
+    "results": [
+        {
+            "id": "01kaqs0a1b2c3d4e5f6g7h8j9k",
+            "mechanic": "domino_365",
+            "difficulty": 2,
+            "turn_ms": 30000,
+            "table": "pairs",
+            "computer": null,
+            "balances": [
+                70,
+                60
+            ],
+            "ranking": [
+                {
+                    "player_id": "01kaqrx2ab3c4d5e6f7g8h9jkm",
+                    "points": 6,
+                    "place": 1
+                },
+                {
+                    "player_id": "01kaqrx4bc5d6e7f8g9h0jkmnp",
+                    "points": 6,
+                    "place": 1
+                },
+                {
+                    "player_id": "01kaqrx3mn4p5q6r7s8t9vwxyz",
+                    "points": 0,
+                    "place": null
+                },
+                {
+                    "player_id": "01kaqrx6de7f8g9h0jkmnpqrst",
+                    "points": 0,
+                    "place": null
+                },
+                {
+                    "player_id": "01kaqrx5cd6e7f8g9h0jkmnpqr",
+                    "points": 0,
+                    "place": null
+                }
+            ]
+        }
+    ],
+    "past": {
+        "resad": [
+            {
+                "id": "01kaqrx1zd7w4n5v6b8c9defgh",
+                "date": "24 noyabr 2026",
+                "host": true,
+                "players": 5,
+                "games": [
+                    {
+                        "mechanic": "domino_365",
+                        "difficulty": 2,
+                        "turn_ms": 30000,
+                        "table": "pairs",
+                        "computer": null,
+                        "balances": [
+                            70,
+                            60
+                        ]
+                    }
+                ],
+                "mine": {
+                    "points": 6,
+                    "place": "1-ci"
+                }
+            }
+        ],
+        "aygun": [
+            {
+                "id": "01kaqrx1zd7w4n5v6b8c9defgh",
+                "date": "24 noyabr 2026",
+                "host": false,
+                "players": 5,
+                "games": [
+                    {
+                        "mechanic": "domino_365",
+                        "difficulty": 2,
+                        "turn_ms": 30000,
+                        "table": "pairs",
+                        "computer": null,
+                        "balances": [
+                            70,
+                            60
+                        ]
+                    }
+                ],
+                "mine": {
+                    "points": 0,
+                    "place": null
+                }
+            }
+        ],
+        "tural": [
+            {
+                "id": "01kaqrx1zd7w4n5v6b8c9defgh",
+                "date": "24 noyabr 2026",
+                "host": false,
+                "players": 5,
+                "games": [
+                    {
+                        "mechanic": "domino_365",
+                        "difficulty": 2,
+                        "turn_ms": 30000,
+                        "table": "pairs",
+                        "computer": null,
+                        "balances": [
+                            70,
+                            60
+                        ]
+                    }
+                ],
+                "mine": {
+                    "points": 6,
+                    "place": "1-ci"
+                }
+            }
+        ],
+        "leyla": [
+            {
+                "id": "01kaqrx1zd7w4n5v6b8c9defgh",
+                "date": "24 noyabr 2026",
+                "host": false,
+                "players": 5,
+                "games": [
+                    {
+                        "mechanic": "domino_365",
+                        "difficulty": 2,
+                        "turn_ms": 30000,
+                        "table": "pairs",
+                        "computer": null,
+                        "balances": [
+                            70,
+                            60
+                        ]
+                    }
+                ],
+                "mine": {
+                    "points": 0,
+                    "place": null
+                }
+            }
+        ],
+        "kamal": [
+            {
+                "id": "01kaqrx1zd7w4n5v6b8c9defgh",
+                "date": "24 noyabr 2026",
+                "host": false,
+                "players": 5,
+                "games": [
+                    {
+                        "mechanic": "domino_365",
+                        "difficulty": 2,
+                        "turn_ms": 30000,
+                        "table": "pairs",
+                        "computer": null,
+                        "balances": [
+                            70,
+                            60
+                        ]
+                    }
+                ],
+                "mine": {
+                    "points": 0,
+                    "place": null
+                }
+            }
+        ]
+    }
+}
