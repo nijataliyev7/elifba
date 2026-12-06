@@ -4,6 +4,7 @@ import type { RoomState as State } from '@/rooms/contract';
 import { nextDrawn, ownArrival } from './draughts/use-arrival';
 import {
     countUpValue,
+    momentKey,
     rankShift,
     roomMoment,
     sawBegin,
@@ -26,6 +27,15 @@ function state(name: string): State {
     return RoomState.parse(
         fixtures[`../../../../tests/Fixtures/rooms/state.${name}.json`],
     );
+}
+
+/** The same domino state with some of its game's fields changed. */
+function withDomino(base: State, change: { ply: number }): State {
+    if (base.domino === null) {
+        throw new Error('a domino game is needed');
+    }
+
+    return { ...base, domino: { ...base.domino, ...change } } as State;
 }
 
 /** The same state with its round in another phase or index, or its game over. */
@@ -321,6 +331,29 @@ describe('a domino game’s moments', () => {
         for (const [name, moment] of Object.entries(moments)) {
             expect(roomMoment(state(`domino.${name}`)), name).toEqual(moment);
         }
+    });
+
+    it('make a pile laid face down one moment while seats take from it, and every act after the deal a moment (ADR 038 decision 128)', () => {
+        const deal = roomMoment(state('domino.pick.deal'));
+
+        expect(deal).toEqual({
+            game: deal.game,
+            round: 'pile:1.0',
+            phase: 'deal',
+        });
+        // Takes come in bunches: a later ply of the same pile is the same moment.
+        expect(
+            momentKey(
+                roomMoment(withDomino(state('domino.pick.deal'), { ply: 13 })),
+                'phase',
+            ),
+        ).toBe(momentKey(deal, 'phase'));
+        expect(roomMoment(state('domino.pick.thrown')).round).toBe('pile:1.0');
+        expect(roomMoment(state('domino.pick.play')).round).toBe(16);
+        expect(roomMoment(state('domino.pick.drawing')).round).toBe(29);
+        // A draw by a seat's own tap moves the ply: a moment of its own.
+        expect(roomMoment(state('domino.pick.drew')).round).toBe(30);
+        expect(roomMoment(state('domino.pick.sheet')).phase).toBe('sheet');
     });
 
     it('make a play a moment, the sheet after a hand’s last play another, and the next hand’s opening a third', () => {

@@ -23,7 +23,13 @@ import {
     tapTile,
     targetsOf,
 } from './taps';
-import { PLAY_LANDS_MS, STEP_MS, stepCounts } from './turn';
+import {
+    drewSince,
+    PLAY_LANDS_MS,
+    STEP_MS,
+    stepCounts,
+    turnSteps,
+} from './turn';
 import { domino101 } from '@/components/rooms/domino/variant';
 
 /*
@@ -530,5 +536,114 @@ describe('the act a page saw arrive', () => {
         expect(nextShown(next, 'g', 5, 'z', arrive)).toBe(next);
         expect(nextShown(opened, 'g', 6, 'y', arrive).arrival).toBeNull();
         expect(nextShown(opened, 'h', 5, 'y', arrive).arrival).toBeNull();
+    });
+});
+
+describe('the line in a game taken by hand (ADR 038 decisions 125, 126)', () => {
+    const pick = (name: string) => state(`pick.${name}`);
+    const input = (viewer: string | null, more = {}) => ({
+        viewer,
+        picking: false,
+        failed: false,
+        seconds: 0,
+        nameOf: (seat: number) => `seat${seat}`,
+        ...more,
+    });
+    const said = (name: string, more = {}, viewer?: string | null) => {
+        const one = pick(name);
+
+        return lineParts(
+            domino101(one) ?? never(),
+            input(viewer === undefined ? one.me.player_id : viewer, more),
+        ).map((part) => [part.key, part.params, part.band ?? false]);
+    };
+
+    it('is the deal’s band for a seat still short, its count and the pile’s the state’s, with the deal’s seconds', () => {
+        const deal = pick('deal');
+        const parts = lineParts(
+            domino101(deal) ?? never(),
+            input(deal.me.player_id, { dealSeconds: 18 }),
+        );
+
+        expect(parts.at(-1)).toMatchObject({
+            key: 'rooms.domino.pick.take',
+            params: { count: 3, total: 7 },
+            band: true,
+            seconds: 18,
+        });
+    });
+
+    it('says a seat with its seven waits for the others, and a watcher that the players pick', () => {
+        expect(said('deal.done').at(-1)).toEqual([
+            'rooms.domino.pick.done',
+            {},
+            false,
+        ]);
+        expect(said('deal.watch').at(-1)).toEqual([
+            'rooms.domino.pick.watching',
+            {},
+            false,
+        ]);
+        expect(said('deal.screen', {}, null).at(-1)).toEqual([
+            'rooms.domino.pick.watching',
+            {},
+            false,
+        ]);
+    });
+
+    it('asks the seat to draw to tap «Bazar», then for as many places as the state says', () => {
+        expect(said('drawing').at(-1)).toEqual([
+            'rooms.domino.draw.open',
+            { count: 2 },
+            true,
+        ]);
+        expect(said('drawing', { boneyardOpen: true }).at(-1)).toEqual([
+            'rooms.domino.draw.pick',
+            { count: 2 },
+            true,
+        ]);
+        expect(said('drawing.watch').at(-1)).toEqual([
+            'rooms.domino.draw.their',
+            { name: 'seat1' },
+            false,
+        ]);
+    });
+
+    it('says a thrown deal nothing on the line: its sentence stands on the table', () => {
+        const thrown = pick('thrown');
+        const keys = lineParts(
+            domino101(thrown) ?? never(),
+            input(thrown.me.player_id),
+        ).map((part) => part.key);
+
+        expect(
+            keys.filter((key) => key.startsWith('rooms.domino.pick.')),
+        ).toEqual([]);
+    });
+});
+
+describe('a draw by a seat’s own tap (ADR 038 decision 128)', () => {
+    it('is told from a play: the same latest act, a later ply and `then` grown', () => {
+        const drawing = domino('pick.drawing');
+        const drew = domino('pick.drew');
+
+        expect(drewSince(drawing, drew)).toBe(true);
+        // The state a ply before with nothing gained in `then` is no draw.
+        expect(drewSince({ ...drew, ply: 29 }, drew)).toBe(false);
+        expect(drewSince(drew, drew)).toBe(false);
+        expect(drewSince(null, drew)).toBe(false);
+        expect(drewSince(domino('pick.play'), drew)).toBe(false);
+    });
+
+    it('has the steps since the state drawn before: the draw at 0, not the latest play again', () => {
+        const drawing = domino('pick.drawing');
+        const drew = domino('pick.drew');
+        const since = turnSteps(drew, drawing);
+
+        expect(since.steps).toEqual([
+            expect.objectContaining({ kind: 'draw', seat: 1, at: 0 }),
+        ]);
+        expect(turnSteps(drew).steps[0]).toMatchObject({ kind: 'play' });
+        expect(turnBeginsAt(drew, drawing)).toBe(since.ends);
     });
 });

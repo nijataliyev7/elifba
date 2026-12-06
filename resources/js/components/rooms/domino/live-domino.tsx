@@ -4,7 +4,12 @@ import { useRef } from 'react';
 import type { ReactNode, RefObject } from 'react';
 import { gameLabel } from '@/components/rooms/catalog';
 import { computerOf } from '@/components/rooms/computer';
-import { useDealt, useDominoArrival } from '@/components/rooms/domino/arrival';
+import {
+    useDealt,
+    useDominoArrival,
+    usePileArrival,
+} from '@/components/rooms/domino/arrival';
+import { dealCalls } from '@/components/rooms/domino/pile';
 import { DominoHand } from '@/components/rooms/domino/domino-hand';
 import { DominoLine } from '@/components/rooms/domino/domino-line';
 import { DominoStrip } from '@/components/rooms/domino/domino-strip';
@@ -56,11 +61,16 @@ import type {
     RoomState,
 } from '@/rooms/contract';
 
-/** A turn's steps in either game (`turnSteps()`, `turnSteps365()`). */
-export function stepsOf(drawn: DominoDrawn): TurnSteps | TurnSteps365 {
+/** A turn's steps in either game (`turnSteps()`, `turnSteps365()`) — after a draw, those since the state drawn before it. */
+export function stepsOf(
+    drawn: DominoDrawn,
+    arrival: DominoArrival | null = null,
+): TurnSteps | TurnSteps365 {
+    const since = arrival?.since ?? null;
+
     return drawn.phoned !== null
-        ? turnSteps365(drawn.phoned)
-        : turnSteps(drawn.classic);
+        ? turnSteps365(drawn.phoned, since)
+        : turnSteps(drawn.classic, since);
 }
 
 /**
@@ -204,8 +214,24 @@ export function LiveDomino({
     const seat = viewerSeat(domino, viewer);
     const turn = yourPlay(domino, viewer);
     const arrival = useDominoArrival(game.id, drawn);
-    // Only in the moment the hand opens: a tile that comes later is drawn as what it is (ADR 038 "As built (Y7)").
-    const dealt = dealtNow(useDealt(game.id, drawn), domino) && motion.phase;
+    const pileMoved = usePileArrival(game.id, drawn);
+    const handBox = useRef<HTMLDivElement>(null);
+    // Only in the moment the hand opens: a tile that comes later is drawn as what it is (ADR 038 "As built (Y7)");
+    // a hand taken by hand turns its tiles as the deal stands instead (decision 128).
+    const dealt =
+        dealtNow(useDealt(game.id, drawn), domino) &&
+        domino.pile === null &&
+        motion.phase;
+    const flip =
+        pileMoved !== null && pileMoved.stood && motion.phase
+            ? pileMoved.key
+            : null;
+    const leaving =
+        pileMoved === null || !motion.phase || pileMoved.leaving.length === 0
+            ? null
+            : { key: pileMoved.key, places: pileMoved.leaving };
+    // The deal calls the seat as its turn does (decision 125): the tab's title.
+    const called = dealCalls(domino, viewer);
     const rivalry = useRivalry(state, viewer);
     const acts = useDominoActs({
         roomId,
@@ -222,7 +248,7 @@ export function LiveDomino({
         acts.posted !== null &&
         acts.posted.ply + 1 === domino.ply &&
         acts.posted.path[0] === arrival.tile;
-    const steps = arrival === null ? null : stepsOf(drawn);
+    const steps = arrival === null ? null : stepsOf(drawn, arrival);
     const drawAt =
         steps?.steps.find((step) => step.kind === 'draw' && step.seat === seat)
             ?.at ?? null;
@@ -238,6 +264,7 @@ export function LiveDomino({
     return (
         <>
             {turn && <Head title={t('rooms.match.turn_title')} />}
+            {called && <Head title={t('rooms.domino.pick.tab')} />}
             <DominoDefs />
             <div
                 ref={root}
@@ -300,6 +327,15 @@ export function LiveDomino({
                         onTarget={acts.tapTarget}
                         pending={acts.pending}
                         arrival={tableArrival(arrival, own)}
+                        taking={acts.taking}
+                        onTake={acts.tapPlace}
+                        boneyardOpen={acts.boneyardOpen}
+                        onBoneyard={acts.openBoneyard}
+                        lifted={acts.lifted}
+                        drawing={acts.drawing}
+                        onDrawPlace={acts.tapDrawPlace}
+                        leaving={leaving}
+                        hand={handBox}
                         className="flex-1"
                     />
                     {domino.phase === 'countdown' && (
@@ -333,6 +369,8 @@ export function LiveDomino({
                         onYield={acts.yieldOpening}
                         motion={motion.phase}
                         arrived={arrival !== null}
+                        since={arrival?.since ?? null}
+                        boneyardOpen={acts.boneyardOpen}
                         reason={acts.reason}
                         together={turn && acts.together}
                         ticked={acts.ticked?.length ?? null}
@@ -343,7 +381,7 @@ export function LiveDomino({
                 </div>
 
                 {mine !== null && (
-                    <div className="relative shrink-0">
+                    <div ref={handBox} className="relative shrink-0">
                         <DominoHand
                             key={`hand:${domino.hand?.number ?? 0}`}
                             tiles={
@@ -360,6 +398,12 @@ export function LiveDomino({
                             drawn={mine.drawn}
                             drawAt={motion.phase ? drawAt : null}
                             dealt={dealt}
+                            backs={
+                                domino.phase === 'deal'
+                                    ? (domino.seats[mine.seat]?.tiles ?? 0)
+                                    : 0
+                            }
+                            flip={flip}
                             dimmed={mine.away}
                             locked={acts.locked}
                             lockedName={(tile) =>

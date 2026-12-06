@@ -2546,3 +2546,198 @@ describe('roomCues in a game of «Telefon 365»: the owner’s six (ADR 039 deci
         }
     });
 });
+
+describe('roomCues in a game taken by hand (ADR 038 decision 128)', () => {
+    const p = (name: string) => state(`domino.pick.${name}`);
+
+    type Pile = NonNullable<NonNullable<State['domino']>['pile']>;
+
+    /** The same state with its domino game changed: an earlier ply, another phase, its pile. */
+    function changed(
+        source: State,
+        change: Record<string, unknown>,
+        pile?: (pile: Pile) => Pile,
+    ): State {
+        const domino = source.domino;
+
+        if (domino === null) {
+            throw new Error('a domino game is needed');
+        }
+
+        return {
+            ...source,
+            domino: {
+                ...domino,
+                ...change,
+                pile:
+                    pile === undefined || domino.pile === null
+                        ? domino.pile
+                        : pile(domino.pile),
+            },
+        } as State;
+    }
+
+    /** The pile with the places named free again. */
+    const freed =
+        (places: number[] | 'all') =>
+        (pile: Pile): Pile => ({
+            ...pile,
+            places: pile.places.map((one) =>
+                places === 'all' || places.includes(one.place)
+                    ? { ...one, by: null, stood_in: false }
+                    : one,
+            ),
+        });
+
+    /** The state heard `ms` later or earlier. */
+    const at = (source: State, ms: number): State =>
+        ({ ...source, server_ms: source.server_ms + ms }) as State;
+
+    function cues(
+        previous: State | null,
+        current: State,
+        speaker: RoomSpeaker,
+        screen = true,
+    ): RoomCue[] {
+        const room = (one: State) => withScreen(one, screen);
+
+        return roomCues(
+            previous === null
+                ? null
+                : { state: room(previous), now: previous.server_ms },
+            { state: room(current), now: current.server_ms },
+            speaker,
+        );
+    }
+
+    const sounds = (played: RoomCue[]) =>
+        played.map((cue) => [cue.sound, cue.at]);
+
+    /** The same game before its first pile: the countdown. */
+    const countdown = (source: State) =>
+        changed(source, {
+            phase: 'countdown',
+            ply: 0,
+            pile: null,
+            hand: null,
+            turn: null,
+        });
+
+    it('opens the game’s first pile with `go`, and plays nothing for a page opened on it', () => {
+        const laid = changed(p('deal'), { ply: 0 }, freed('all'));
+
+        expect(sounds(cues(countdown(laid), laid, 'screen'))).toEqual([
+            ['go', 0],
+        ]);
+        expect(cues(null, p('deal'), 'screen')).toEqual([]);
+        // A later try of a thrown deal is laid without `go`.
+        const again = changed(laid, {}, (pile) => ({ ...pile, try: 1 }));
+
+        expect(
+            sounds(cues(countdown(laid), again, 'screen')).map(
+                ([sound]) => sound,
+            ),
+        ).not.toContain('go');
+    });
+
+    it('plays `draw` once for a state in which the pile lost places, however many went, and nothing for the same state again', () => {
+        const before = changed(p('deal'), { ply: 7 }, freed([3, 10, 23]));
+
+        expect(sounds(cues(before, p('deal'), 'screen'))).toEqual([
+            ['draw', 0],
+        ]);
+        expect(cues(p('deal'), p('deal'), 'screen')).toEqual([]);
+        expect(cues(p('deal'), at(p('deal'), 300), 'screen')).toEqual([]);
+    });
+
+    it('plays `hand` when R4 throws the deal', () => {
+        const thrown = p('thrown');
+        const before = changed(thrown, { ply: 13 }, (pile) => ({
+            ...freed([25])(pile),
+            thrown: null,
+            open: null,
+            until_ms: thrown.server_ms + 15_000,
+            places: freed([25])(pile).places.map((one) => ({
+                ...one,
+                tile: null,
+            })),
+        }));
+
+        expect(
+            sounds(cues(before, thrown, 'screen')).map(([sound]) => sound),
+        ).toEqual(['draw', 'hand']);
+    });
+
+    it('plays `clock` in the last five seconds before the deal’s flag, ending at it, and not again', () => {
+        const deal = p('deal');
+        const flag =
+            deal.domino?.phase === 'deal'
+                ? (deal.domino.pile.until_ms ?? 0)
+                : 0;
+        const early = at(deal, flag - deal.server_ms - 8_000);
+        const late = at(deal, flag - deal.server_ms - 4_000);
+
+        expect(sounds(cues(early, late, 'screen'))).toEqual([['clock', 4_000]]);
+        expect(cues(late, at(late, 500), 'screen')).toEqual([]);
+    });
+
+    it('plays the last takes as the deal stands, and no `go`', () => {
+        const play = changed(p('play'), { ply: 14, last: null });
+        const before = changed(
+            p('play'),
+            {
+                phase: 'deal',
+                ply: 12,
+                last: null,
+                turn: null,
+                since_ms: null,
+                flag_ms: null,
+            },
+            (pile) => ({
+                ...freed([7, 14])(pile),
+                until_ms: p('play').server_ms + 9_000,
+            }),
+        );
+
+        expect(sounds(cues(before, play, 'screen'))).toEqual([['draw', 0]]);
+    });
+
+    it('calls a seat’s phone with `turn` once a pile, never once a tile, and not a seat with its seven', () => {
+        const laid = changed(p('deal'), { ply: 0 }, freed('all'));
+        const phone = cues(countdown(laid), laid, 'phone', true);
+
+        expect(sounds(phone)).toEqual([
+            ['turn', 0],
+            ['buzz', 0],
+        ]);
+        expect(
+            cues(
+                changed(p('deal'), { ply: 7 }, freed([3, 10, 23])),
+                p('deal'),
+                'phone',
+                true,
+            ).map((cue) => cue.sound),
+        ).not.toContain('turn');
+
+        const done = p('deal.done');
+
+        expect(
+            cues(
+                countdown(done),
+                changed(done, {}, freed([1, 2, 3])),
+                'phone',
+                true,
+            ).map((cue) => cue.sound),
+        ).toEqual([]);
+    });
+
+    it('plays a draw by a seat’s own tap as its own moment — `draw`, not the latest play again — and no `turn` on the drawer’s phone', () => {
+        const drawing = p('drawing');
+        const drew = p('drew');
+
+        expect(sounds(cues(drawing, drew, 'screen'))).toEqual([['draw', 0]]);
+        expect(
+            cues(drawing, drew, 'phone', true).map((cue) => cue.sound),
+        ).toEqual([]);
+    });
+});

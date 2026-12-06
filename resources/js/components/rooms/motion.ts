@@ -19,11 +19,13 @@ import type {
  * phase — or, in a board game, the ply and the match's phase (ADR 034
  * decision 29), and in a domino game the ply and its phase (ADR 038
  * decision 41): a play is a moment, and so is the sheet after a hand's
- * last play and the next hand's opening.
+ * last play and the next hand's opening — and a pile laid face down is
+ * one moment while seats take from it (decision 128).
  */
 export type RoomMoment = {
     game: string | null;
-    round: number | null;
+    /** A round's index, a ply — or, in a domino deal, its pile (`pile:hand.try`). */
+    round: number | string | null;
     phase:
         | 'none'
         | 'lobby'
@@ -72,9 +74,15 @@ export function roomMoment(state: RoomState | null): RoomMoment {
     }
 
     if (state.domino !== null) {
+        // A deal taken by hand is one moment a pile (ADR 038 decision 128): its takes are its beats, not moments.
+        const pile = state.domino.phase === 'deal' ? state.domino.pile : null;
+
         return {
             game: game.id,
-            round: state.domino.ply,
+            round:
+                pile === null
+                    ? state.domino.ply
+                    : `pile:${pile.hand}.${pile.try}`,
             phase: state.domino.phase,
         };
     }

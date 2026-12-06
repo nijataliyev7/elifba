@@ -109,9 +109,9 @@ use WeakMap;
  *   any other seat at its flag: a play `DominoEngine` chooses from that
  *   seat's `DominoView` alone, at the game's level for a computer's seat
  *   and at «Orta» for a player's.
- * - From Y13 (§12 "Tiles taken face down", ADR 038 decisions 108–140) a
- *   game started while `elifba.rooms.domino.by_hand` is on is taken by
- *   hand: its `deal_ms` is copied at the start, each hand's tiles lie face
+ * - From Y14 (§12 "Tiles taken face down", ADR 038 decisions 108–142)
+ *   every game started is taken by hand — one started before it, with a
+ *   null `deal_ms`, is dealt and replays as it did (decision 120): its `deal_ms` is copied at the start, each hand's tiles lie face
  *   down in a pile (`DominoPile`) — its layout and salt derived, read here
  *   and in `DominoGame` alone, and never sent before the pile is open —,
  *   a seat takes its seven by `take` acts and draws by a `draw` act; the
@@ -206,8 +206,8 @@ final class DominoDriver extends RoomGameDriver
         $game->seats = $seats;
         $game->computer = in_array(null, $seats, true) ? ($setup->computer ?? RoomSeats::ALONE) : null;
         $game->turn_ms = (int) app(ContentRepository::class)->roomLevel($setup->mechanic, $setup->difficulty)->turnMs;
-        // ADR 038 decision 120: taken by hand only while the switch is on, until the pages draw a pile (Y14).
-        $game->deal_ms = Config::boolean('elifba.rooms.domino.by_hand') ? Config::integer('elifba.rooms.domino.deal_ms') : null;
+        // ADR 038 decision 120: from Y14 every game is taken by hand; a null `deal_ms` is a game started before it.
+        $game->deal_ms = Config::integer('elifba.rooms.domino.deal_ms');
         $game->save();
     }
 

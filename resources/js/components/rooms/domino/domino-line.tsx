@@ -7,6 +7,7 @@ import {
     Hourglass,
     Lock,
     Send,
+    Timer,
     TriangleAlert,
     Undo2,
     Users,
@@ -22,6 +23,7 @@ import type { LineIcon, LinePart } from '@/components/rooms/domino/line';
 import { dominoSeatName } from '@/components/rooms/domino/names';
 import type { BarredWhy } from '@/components/rooms/domino/taps';
 import { turnSteps365 } from '@/components/rooms/domino/turn';
+import type { StepsSince } from '@/components/rooms/domino/turn';
 import type { DominoDrawn } from '@/components/rooms/domino/variant';
 import { secondsUntil } from '@/components/rooms/use-server-now';
 import { Button } from '@/components/ui/button';
@@ -80,6 +82,8 @@ export function DominoLine({
     onYield,
     motion = false,
     arrived = false,
+    since = null,
+    boneyardOpen = false,
     big = false,
     reason = null,
     together = false,
@@ -103,6 +107,10 @@ export function DominoLine({
     motion?: boolean;
     /** The page saw this moment's act arrive: the band waits for its steps. */
     arrived?: boolean;
+    /** A draw the page saw arrive: the state drawn before it, whose steps since the band waits for. */
+    since?: StepsSince | null;
+    /** «Bazar»'s panel is open on the viewer's phone. */
+    boneyardOpen?: boolean;
     big?: boolean;
     /** «Telefon 365»: the tile the line says why of. */
     reason?: { tile: string; why: BarredWhy } | null;
@@ -129,6 +137,11 @@ export function DominoLine({
             domino.phase === 'countdown'
                 ? secondsUntil(domino.starts_ms, now)
                 : 0,
+        dealSeconds:
+            domino.phase === 'deal' && domino.pile.until_ms !== null
+                ? secondsUntil(domino.pile.until_ms, now)
+                : 0,
+        boneyardOpen,
         nameOf: (seat) => dominoSeatName(t, players, domino, level, seat),
     });
     const shown = big ? parts : parts.slice(-2);
@@ -139,8 +152,8 @@ export function DominoLine({
     const delay = !arrived
         ? 0
         : phoned !== null
-          ? turnSteps365(phoned).ends
-          : turnBeginsAt(classic);
+          ? turnSteps365(phoned, since).ends
+          : turnBeginsAt(classic, since);
     const choosing = ticked !== null;
     // The seat's turn begins when the steps before it end (ADR 038 decision 89): the band waits for them.
     const waits = band && motion && delay > 0;
@@ -191,6 +204,21 @@ export function DominoLine({
                         )}
                         {t(part.key, part.params)}
                     </span>
+                    {part.seconds !== undefined && (
+                        <span
+                            data-deal-seconds={part.seconds}
+                            className={cn(
+                                'ml-auto flex shrink-0 items-center gap-0.5 font-bold tabular-nums',
+                                part.seconds <= 5 &&
+                                    'text-red-200 dark:text-red-300',
+                            )}
+                        >
+                            {part.seconds <= 5 && (
+                                <Timer aria-hidden className={icon} />
+                            )}
+                            {part.seconds}
+                        </span>
+                    )}
                 </span>
             );
         });
@@ -212,7 +240,8 @@ export function DominoLine({
             {band ? (
                 // One band a turn: a tap that lifts a tile, or a refusal, changes its words, never its moment.
                 <div
-                    key={`band:${domino.ply}`}
+                    // A deal is one band a pile: its takes change the count, never the band.
+                    key={`band:${domino.phase === 'deal' ? `pile:${domino.pile.hand}.${domino.pile.try}` : domino.ply}`}
                     data-turn-band=""
                     data-band-grows={grows ? '' : undefined}
                     className={cn(

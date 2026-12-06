@@ -235,6 +235,7 @@ function secrecyGame(RoomTable $table, User $host, bool $hostSits, array $seated
     app(ChooseRoomGame::class)->handle($room, new RoomGameSetupData($mechanic, 2, null, null, null, null, $table, $seats));
     $game = app(StartRoomGame::class)->handle($room->refresh());
     $game->forceFill(['seed' => $seed])->save();
+    DominoRooms::dealtUnlessByHand($game);
     $viewers = [];
 
     foreach ($seated as $index => $account) {
@@ -499,6 +500,7 @@ it('sends no viewer a tile it may not know through a computer\'s seat, flags, an
     app(ChooseRoomGame::class)->handle($room, new RoomGameSetupData(RoomMechanic::Domino101, 2, null, null, null, RoomComputerLevel::Hard, RoomTable::Three, [...$rows, null]));
     $game = app(StartRoomGame::class)->handle($room->refresh());
     $game->forceFill(['seed' => 1_802_368_024])->save();
+    DominoRooms::dealtUnlessByHand($game);
     $game->refresh();
     $viewers = [
         ['name' => 'seat 0, the host', 'account' => $resad, 'seat' => 0, 'screen' => false],
@@ -769,7 +771,7 @@ function secrecyPlayByHand(RoomGame $game, array $viewers, callable $stop, Rando
 
 describe('a game taken by hand', function (): void {
     beforeEach(function (): void {
-        Config::set('elifba.rooms.domino.by_hand', true);
+        DominoRooms::$byHand = true;
     });
 
     it('sends no viewer a tile it may not know at four seats, to a watcher, a host who does not sit and the screen, through a deal, a hand and the host\'s end inside the next deal', function (): void {

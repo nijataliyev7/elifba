@@ -99,11 +99,18 @@ export function serverClock(local: LocalClock = localNow): ServerClock {
 export function phaseEnds(state: RoomState): number | null {
     const round = state.round;
 
-    // A live domino game has three moments of time (ADR 038 decision 40): the first hand's opening, the flag, the pause's end.
+    // A live domino game has three moments of time (ADR 038 decision 40): the first hand's opening, the flag, the pause's end;
+    // a game taken by hand two more, the deal's flag and a thrown deal's pause (decision 123).
     if (state.domino !== null) {
         switch (state.domino.phase) {
             case 'countdown':
                 return state.domino.starts_ms;
+            case 'deal':
+                // The deal's flag, or a thrown deal's pause (ADR 038 decision 123).
+                return (
+                    state.domino.pile.thrown?.until_ms ??
+                    state.domino.pile.until_ms
+                );
             case 'play':
                 return state.domino.flag_ms;
             case 'sheet':

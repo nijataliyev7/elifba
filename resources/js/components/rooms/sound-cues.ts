@@ -1,6 +1,8 @@
 import { isComputerKey } from '@/components/rooms/computer';
+import { dealCalls } from '@/components/rooms/domino/pile';
 import {
     AFTER_STEPS_MS,
+    drewSince,
     PLAY_LANDS_MS,
     turnSteps,
     turnSteps365,
@@ -103,6 +105,18 @@ import {
  * (`finalDelay()`). `phone` and `cap` are read against the state the page
  * heard one ply before, never from a sum: a page that missed it hears
  * neither.
+ *
+ * A game whose tiles are taken face down (ADR 038 decision 128): a pile
+ * laid is a moment — `go` at the game's first —, and its takes and its
+ * flag are beats of it: `draw` for each state the page saw arrive in
+ * which the pile lost places, one cue however many went, `hand` when R4
+ * throws the deal, `clock` in the last `CLOCK_MS` before the deal's flag;
+ * the deal standing is the next moment, and `draw` for its last takes. A
+ * draw by a seat's own tap is a moment of its own whose steps are those
+ * since the state heard before: `draw`, then a `knock` for each pass that
+ * followed — the latest play is not heard again. A seat's phone plays its
+ * own `turn` and buzzes once when a pile it takes from is laid; its own
+ * draw sounds nothing more on it.
  *
  * A taunt is said (ADR 029 as amended 2026-11-19, decisions 47 and 48) by
  * the devices that draw its reaction: the target's phone, for a taunt of
@@ -246,7 +260,12 @@ type Heard = {
     moment: string;
     began: number | null;
     cues: RoomCue[];
-    beats: Partial<Record<'clock' | 'sent' | 'offer', RoomCue[]>>;
+    beats: Partial<
+        Record<
+            'clock' | 'sent' | 'offer' | 'thrown' | `took:${number}`,
+            RoomCue[]
+        >
+    >;
     players: string[] | null;
 };
 
@@ -400,9 +419,15 @@ function stepCues(turn: TurnSteps | TurnSteps365): RoomCue[] {
 function dominoEndCues(
     domino: RoomDomino | RoomDomino365 | null,
     phoned: Heard365 | null,
+    before: RoomDomino | RoomDomino365 | null = null,
 ): RoomCue[] {
     if (domino === null || domino.phase !== 'over') {
         return [];
+    }
+
+    // A hand blocked at a draw (ADR 038 decision 137): the draw, then `close` — the last play is not played again.
+    if (domino.result.ending !== 'stopped' && drewSince(before, domino)) {
+        return [now0('draw'), { sound: 'close', at: AFTER_STEPS_MS }];
     }
 
     if (phoned !== null && knockoutOf(phoned.domino) !== null) {
@@ -505,25 +530,80 @@ function playLands(turn: TurnSteps | TurnSteps365): number | null {
     return play === undefined || play.kind !== 'play' ? null : play.lands;
 }
 
-/** A live domino game of either kind, with its turn's one timeline. */
+/** A live domino game of either kind, with its turn's one timeline and the same game's state the page heard before it. */
 type DominoTurn = {
     domino: RoomDomino | RoomDomino365;
     steps: TurnSteps | TurnSteps365;
+    before: RoomDomino | RoomDomino365 | null;
 };
 
-/** The state's domino game with its turn's steps — «101»'s or «Telefon 365»'s (ADR 039 decision 56) —, or null. */
-function dominoTurn(state: RoomState): DominoTurn | null {
+/** The same game's domino in the state the page heard before `state`, or null. */
+function dominoBefore(
+    state: RoomState,
+    before: RoomState | null,
+): RoomDomino | RoomDomino365 | null {
+    return before !== null && before.game?.id === state.game?.id
+        ? eitherDomino(before)
+        : null;
+}
+
+/**
+ * The state's domino game with its turn's steps — «101»'s or «Telefon
+ * 365»'s (ADR 039 decision 56) —, or null. After a draw by a seat's own tap
+ * (ADR 038 decision 128) the steps are those since the state heard before
+ * (`turnSteps()`'s `since`).
+ */
+function dominoTurn(
+    state: RoomState,
+    before: RoomState | null = null,
+): DominoTurn | null {
+    const then = dominoBefore(state, before);
     const domino = domino101(state);
 
     if (domino !== null) {
-        return { domino, steps: turnSteps(domino) };
+        return { domino, before: then, steps: turnSteps(domino, then) };
     }
 
     const phoned = domino365(state);
 
     return phoned === null
         ? null
-        : { domino: phoned, steps: turnSteps365(phoned) };
+        : {
+              domino: phoned,
+              before: then,
+              steps: turnSteps365(phoned, then),
+          };
+}
+
+/**
+ * A deal's beats on the room's speaker (ADR 038 decision 128): `draw` once
+ * for each state the page saw arrive in which the pile lost places — one
+ * cue however many went —, `hand` when R4 throws the deal, and `clock` in
+ * the last `CLOCK_MS` before the deal's flag while a seat is short, ending
+ * at it and stopped when the deal is complete (a moment of its own).
+ */
+function dealBeats(
+    pile: NonNullable<RoomDomino['pile']>,
+    now: number | null,
+): Heard['beats'] {
+    const taken = pile.places.filter((place) => place.by !== null).length;
+    const left =
+        now === null || pile.until_ms === null ? null : pile.until_ms - now;
+    const beats: Heard['beats'] = {};
+
+    if (taken > 0) {
+        beats[`took:${taken}`] = [now0('draw')];
+    }
+
+    if (pile.thrown !== null) {
+        beats.thrown = [now0('hand')];
+    }
+
+    if (left !== null && left > 0 && left <= CLOCK_MS + LEAD_MS) {
+        beats.clock = [{ sound: 'clock', at: left, ends: true }];
+    }
+
+    return beats;
 }
 
 /**
@@ -535,7 +615,7 @@ function dominoTurn(state: RoomState): DominoTurn | null {
  * its sheet rises.
  */
 function hearDomino(
-    { domino, steps }: DominoTurn,
+    { domino, steps, before }: DominoTurn,
     now: number | null,
     quiet: Heard,
     phoned: Heard365 | null,
@@ -543,6 +623,16 @@ function hearDomino(
     const lands = playLands(steps);
 
     switch (domino.phase) {
+        case 'deal':
+            // A pile is a moment; `go` as the game's first pile is laid, its takes and its flag beats of it.
+            return {
+                ...quiet,
+                cues:
+                    domino.hand.number === 1 && domino.pile.try === 0
+                        ? [now0('go')]
+                        : [],
+                beats: dealBeats(domino.pile, now),
+            };
         case 'countdown':
             return now === null
                 ? quiet
@@ -566,9 +656,15 @@ function hearDomino(
                 began: domino.since_ms,
                 cues:
                     domino.last === null
-                        ? domino.hand.number === 1
-                            ? [now0('go')]
-                            : []
+                        ? domino.pile !== null
+                            ? // A deal taken by hand stands: its last takes, heard where the page heard the deal.
+                              before?.phase === 'deal' &&
+                              before.hand?.number === domino.hand.number
+                                ? [now0('draw')]
+                                : []
+                            : domino.hand.number === 1
+                              ? [now0('go')]
+                              : []
                         : [
                               ...stepCues(steps),
                               ...(phoned === null || lands === null
@@ -702,7 +798,11 @@ function hearScreen(
             ...quiet,
             cues: [
                 ...endCues(state.match),
-                ...dominoEndCues(eitherDomino(state), phoned),
+                ...dominoEndCues(
+                    eitherDomino(state),
+                    phoned,
+                    dominoBefore(state, before),
+                ),
                 ...finalCues(state, pace),
             ],
             players,
@@ -712,7 +812,7 @@ function hearScreen(
     const round = state.round;
 
     if (round === null) {
-        const turn = dominoTurn(state);
+        const turn = dominoTurn(state, before);
 
         if (turn !== null) {
             return hearDomino(turn, now, quiet, phoned);
@@ -780,6 +880,7 @@ function hearPhone(
     state: RoomState | null,
     now: number | null,
     carried: boolean,
+    before: RoomState | null = null,
 ): Heard {
     const moment = momentKey(roomMoment(state), 'phase');
     const quiet: Heard = {
@@ -815,23 +916,40 @@ function hearPhone(
 
     const turn =
         state !== null && state.game?.phase === 'live'
-            ? dominoTurn(state)
+            ? dominoTurn(state, before)
             : null;
     const domino = turn?.domino ?? null;
+    const viewer = state?.me.player_id ?? null;
+
+    // A pile the viewer's seat takes from is laid: its phone calls it as a turn does, once a pile (ADR 038 decision 125).
+    if (turn !== null && domino !== null && domino.phase === 'deal') {
+        return {
+            ...quiet,
+            cues: dealCalls(domino, viewer)
+                ? [now0('turn'), { sound: 'buzz', at: 0 }]
+                : [],
+        };
+    }
 
     if (turn !== null && domino !== null && domino.phase === 'play') {
-        // The seat whose turn began plays its own `turn` and feels it once, as the steps before it end (ADR 038 decision 90).
+        // The seat whose turn began plays its own `turn` and feels it once, as the steps before it end (ADR 038 decision 90);
+        // its own draw leaves the turn its own, so nothing sounds again (decision 128).
         const begins = turn.steps.ends;
+        const drawing =
+            turn.before !== null &&
+            turn.before.turn === domino.turn &&
+            drewSince(turn.before, domino);
 
         return {
             ...quiet,
             began: domino.since_ms,
-            cues: yourPlay(domino, state?.me.player_id ?? null)
-                ? [
-                      { sound: 'turn', at: begins },
-                      { sound: 'buzz', at: begins },
-                  ]
-                : [],
+            cues:
+                yourPlay(domino, viewer) && !drawing
+                    ? [
+                          { sound: 'turn', at: begins },
+                          { sound: 'buzz', at: begins },
+                      ]
+                    : [],
         };
     }
 
@@ -894,7 +1012,7 @@ function hearBoth(
     before: RoomState | null,
 ): Heard {
     const room = hearScreen(state, now, 'phone', before);
-    const own = hearPhone(state, now, true);
+    const own = hearPhone(state, now, true, before);
 
     return {
         moment: room.moment,
@@ -917,7 +1035,7 @@ function hear(
 
     return carriesRoom(ear.state)
         ? hearBoth(ear.state, ear.now, before)
-        : hearPhone(ear.state, ear.now, false);
+        : hearPhone(ear.state, ear.now, false, before);
 }
 
 /**

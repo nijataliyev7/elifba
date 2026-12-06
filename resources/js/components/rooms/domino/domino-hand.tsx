@@ -1,14 +1,17 @@
 import { Check, Lock } from 'lucide-react';
-import { useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import type { UIEvent } from 'react';
 import { HAND_ACROSS } from '@/components/rooms/domino/places';
 import { handPlaces, offEdge } from '@/components/rooms/domino/stage';
-import { TileSvg } from '@/components/rooms/domino/tile';
+import { BackSvg, TileSvg } from '@/components/rooms/domino/tile';
+import { reducedMotion } from '@/components/rooms/motion-dom';
 import { useTranslation } from '@/hooks/use-translation';
 import { cn } from '@/lib/utils';
 
 /** A hand's tile: 46px wide and 92 tall with 5px between, never under 44 wide. */
 const TILE_PX = 46;
+/** A tile turned face up as the deal stands: 140 ms each, one after another (ADR 038 decision 128). */
+const FLIP_MS = 140;
 const MIN_PX = 44;
 const GAP_PX = 5;
 
@@ -37,6 +40,13 @@ const GAP_PX = 5;
  * saying why, and a tap on it is the page's — it posts nothing, and the
  * line says why; while several doubles are chosen (`ticks`) the doubles
  * that may go are lit, each with a tick box, filled when it is ticked.
+ *
+ * Tiles taken face down (ADR 038 decisions 111, 125, 128): in the deal the
+ * row holds the seat's backs (`backs`, the state's count), 46 × 92px as
+ * its tiles will be, and no button; a deal the page saw stand (`flip`,
+ * its moment's key) turns the tiles where they stand, a flip in
+ * `transform` of 140 ms each, one after another — at once under reduced
+ * motion.
  */
 export function DominoHand({
     tiles,
@@ -51,6 +61,8 @@ export function DominoHand({
     locked,
     lockedName,
     ticks = null,
+    backs = 0,
+    flip = null,
 }: {
     tiles: string[];
     /** The tiles `mine.legal` offers. */
@@ -72,9 +84,49 @@ export function DominoHand({
     lockedName?: (tile: string) => string;
     /** «Telefon 365»: the doubles ticked while several are chosen; null outside the choice. */
     ticks?: Set<string> | null;
+    /** In a deal taken by hand: the seat's tiles so far, drawn as backs. */
+    backs?: number;
+    /** The deal stood in the moment the page saw (its key): the tiles turn face up. */
+    flip?: string | null;
 }) {
     const { t } = useTranslation();
-    const { places, across } = handPlaces(tiles);
+    const grid = useRef<HTMLDivElement>(null);
+    const flipping = flip !== null && !reducedMotion();
+    const names =
+        backs > 0
+            ? Array.from({ length: backs }, (_, n) => `back:${n}`)
+            : tiles;
+    const { places, across } = handPlaces(names);
+
+    useLayoutEffect(() => {
+        const element = grid.current;
+
+        if (flip === null || element === null || reducedMotion()) {
+            return;
+        }
+
+        element.querySelectorAll('[data-tile]').forEach((tile, index) => {
+            const delay = index * FLIP_MS;
+
+            tile.animate(
+                [
+                    { transform: 'scaleX(1)' },
+                    { transform: 'scaleX(0)', offset: 0.5 },
+                    { transform: 'scaleX(1)' },
+                ],
+                { duration: FLIP_MS, delay, easing: 'ease-in-out' },
+            );
+            tile.querySelector('[data-flip-back]')?.animate(
+                [
+                    { opacity: 1 },
+                    { opacity: 1, offset: 0.5 },
+                    { opacity: 0, offset: 0.5 },
+                    { opacity: 0 },
+                ],
+                { duration: FLIP_MS, delay, fill: 'both' },
+            );
+        });
+    }, [flip]);
     const scrolls = across > HAND_ACROSS;
     const [shownAcross, setShownAcross] = useState<number | null>(null);
     const fresh = new Set(drawn);
@@ -105,6 +157,7 @@ export function DominoHand({
             >
                 {/* One list on a grid of half-tile columns: a tile that moves between the rows keeps its node. */}
                 <div
+                    ref={grid}
                     className={cn(
                         'grid gap-y-1.5',
                         scrolls ? 'w-max justify-start' : 'justify-center',
@@ -114,6 +167,24 @@ export function DominoHand({
                     }}
                 >
                     {places.map(({ tile: name, row, column }, index) => {
+                        if (backs > 0) {
+                            return (
+                                <span
+                                    key={name}
+                                    data-back={index + 1}
+                                    aria-hidden
+                                    className="relative aspect-[1/2] justify-self-center"
+                                    style={{
+                                        gridRow: row,
+                                        gridColumn: `${column} / span 2`,
+                                        width: `calc(100% - ${GAP_PX}px)`,
+                                    }}
+                                >
+                                    <BackSvg className="size-full drop-shadow-[0_1px_1px_rgb(0_0_0/0.25)]" />
+                                </span>
+                            );
+                        }
+
                         const lights = turn && lit.has(name);
                         const arriving = drawAt !== null && fresh.has(name);
                         const lock =
@@ -186,6 +257,15 @@ export function DominoHand({
                                     tile={name}
                                     className="size-full drop-shadow-[0_1px_1px_rgb(0_0_0/0.25)]"
                                 />
+                                {flipping && (
+                                    <span
+                                        data-flip-back
+                                        aria-hidden
+                                        className="absolute inset-0 opacity-0"
+                                    >
+                                        <BackSvg className="size-full" />
+                                    </span>
+                                )}
                                 {lock && (
                                     <span
                                         aria-hidden

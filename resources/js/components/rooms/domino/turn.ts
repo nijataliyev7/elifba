@@ -58,18 +58,96 @@ export type TurnStep =
 export type TurnSteps = { steps: TurnStep[]; ends: number };
 
 /**
+ * A state as `since` reads it: its hand, its ply and its latest act — of
+ * either game.
+ */
+export type StepsSince = {
+    ply: number;
+    hand: { number: number } | null;
+    last: RoomDomino['last'] | RoomDomino365['last'];
+};
+
+/** The latest act's identity in its hand, without what followed it (`then`, which a draw changes). */
+export function actKey(last: NonNullable<StepsSince['last']>): string {
+    // The act itself, whichever game's shape: what follows it (`then`) is what a draw changes.
+    const { then: _then, ...act } = last;
+
+    return JSON.stringify(act);
+}
+
+/**
+ * Whether only draws came between two states of a game whose tiles are
+ * taken by hand (ADR 038 decisions 115, 128): the same hand, a later ply
+ * and the same latest act — so `then` grew and nothing was played. In a
+ * game dealt by the server every ply is a play or a give, so this never
+ * holds there.
+ */
+export function drewSince(
+    before: StepsSince | null,
+    now: Partial<StepsSince> & Pick<StepsSince, 'last'>,
+): boolean {
+    return (
+        before !== null &&
+        before.last !== null &&
+        now.last !== null &&
+        now.ply !== undefined &&
+        before.ply < now.ply &&
+        before.hand?.number === now.hand?.number &&
+        actKey(before.last) === actKey(now.last) &&
+        // A draw writes `then` (decision 132): a state that gained nothing there is no draw.
+        thenSince(before.last.then, now.last.then).length > 0
+    );
+}
+
+/**
+ * What `then` gained since `before`'s: the entries it did not have, and of
+ * an entry it had, the tiles drawn since and a pass that came since.
+ */
+function thenSince(before: readonly Then[], now: readonly Then[]): Then[] {
+    return now.flatMap((step, index): Then[] => {
+        const then = before[index];
+
+        if (then === undefined || then.seat !== step.seat) {
+            return [step];
+        }
+
+        const drew = step.drew - then.drew;
+        const passed = step.passed && !then.passed;
+
+        return drew > 0 || passed ? [{ seat: step.seat, drew, passed }] : [];
+    });
+}
+
+/**
  * The steps of the turn the state shows (ADR 038 decision 89): the latest
  * act of the hand at 0 — a play settles at `PLAY_LANDS_MS`, a «Sən aç» is
  * at once — then `last.then` a step at a time: a seat that drew a step of
  * `STEP_MS.draw`, a seat that passed one of `STEP_MS.pass`, a seat that
  * drew and still passed both. Nothing before the hand's first act: a hand
  * that just opened, or the countdown, has no step and ends at 0.
+ *
+ * In a game whose tiles are taken by hand a draw is a moment of its own
+ * (decision 128): after `since` — the state the page drew before, when
+ * only draws came between (`drewSince()`) — the steps are those `then`
+ * gained since, from 0: the draw, then the passes that followed it.
  */
-export function turnSteps(domino: Pick<RoomDomino, 'last'>): TurnSteps {
+export function turnSteps(
+    domino: Pick<RoomDomino, 'last'> &
+        Partial<Pick<RoomDomino, 'ply' | 'hand'>>,
+    since: StepsSince | null = null,
+): TurnSteps {
     const last = domino.last;
 
     if (last === null) {
         return { steps: [], ends: 0 };
+    }
+
+    if (since !== null && since.last !== null && drewSince(since, domino)) {
+        return thenSteps<TurnStep>(
+            [],
+            0,
+            thenSince(since.last.then, last.then),
+        );
     }
 
     if (last.kind === 'play') {
@@ -150,12 +228,22 @@ export type TurnSteps365 = { steps: TurnStep365[]; ends: number };
  * `PLAY_LANDS_MS`; a «Sən aç» at once — then `last.then` as in «101».
  */
 export function turnSteps365(
-    domino: Pick<RoomDomino365, 'last'>,
+    domino: Pick<RoomDomino365, 'last'> &
+        Partial<Pick<RoomDomino365, 'ply' | 'hand'>>,
+    since: StepsSince | null = null,
 ): TurnSteps365 {
     const last = domino.last;
 
     if (last === null) {
         return { steps: [], ends: 0 };
+    }
+
+    if (since !== null && since.last !== null && drewSince(since, domino)) {
+        return thenSteps<TurnStep365>(
+            [],
+            0,
+            thenSince(since.last.then, last.then),
+        );
     }
 
     if (last.kind === 'play') {
@@ -228,16 +316,28 @@ export type SteppedCount = { from: number; value: number }[];
  * is the state's own.
  */
 export function stepCounts(
-    domino: Pick<RoomDomino, 'last' | 'seats' | 'boneyard'>,
+    domino: Pick<RoomDomino, 'last' | 'seats' | 'boneyard'> &
+        Partial<Pick<RoomDomino, 'ply' | 'hand'>>,
+    since: StepsSince | null = null,
 ): { pile: SteppedCount; seats: SteppedCount[] } {
-    return countsOf(turnSteps(domino).steps, domino.seats, domino.boneyard);
+    return countsOf(
+        turnSteps(domino, since).steps,
+        domino.seats,
+        domino.boneyard,
+    );
 }
 
 /** The counts a turn of «Telefon 365» changes, as `stepCounts()` gives «101»'s. */
 export function stepCounts365(
-    domino: Pick<RoomDomino365, 'last' | 'seats' | 'boneyard'>,
+    domino: Pick<RoomDomino365, 'last' | 'seats' | 'boneyard'> &
+        Partial<Pick<RoomDomino365, 'ply' | 'hand'>>,
+    since: StepsSince | null = null,
 ): { pile: SteppedCount; seats: SteppedCount[] } {
-    return countsOf(turnSteps365(domino).steps, domino.seats, domino.boneyard);
+    return countsOf(
+        turnSteps365(domino, since).steps,
+        domino.seats,
+        domino.boneyard,
+    );
 }
 
 /** The pile's and each seat's counts over a turn's steps, from the state's counts less what the steps drew. */

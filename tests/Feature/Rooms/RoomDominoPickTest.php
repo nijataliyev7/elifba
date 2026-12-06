@@ -36,7 +36,7 @@ use Tests\Support\Rooms;
 
 beforeEach(function (): void {
     DominoRooms::on();
-    Config::set('elifba.rooms.domino.by_hand', true);
+    DominoRooms::$byHand = true;
     // The server's takes and plays wait on the test's clock, not the wall's.
     Sleep::fake(syncWithCarbon: true);
     $this->travelTo('2026-12-06 10:00:00');
@@ -183,7 +183,7 @@ function pickNamesATile(string $text): bool
     return preg_match('/(?<![0-9])[0-6]-[0-6](?![0-9])/', $text) === 1;
 }
 
-it('starts a game taken by hand with the switch on — deal_ms written, the pile laid face down at the start, its seal sent — and dealt with it off (ADR 038 decisions 113, 118, 120)', function (): void {
+it('starts every game taken by hand — deal_ms written, the pile laid face down at the start, its seal sent — and plays one started before Y14 dealt (ADR 038 decisions 113, 118, 120)', function (): void {
     $game = DominoRooms::start($this->resad, [$this->aygun, $this->tural, $this->leyla], RoomTable::Pairs);
     $state = DominoRooms::state($this->resad, $game->room);
 
@@ -206,8 +206,8 @@ it('starts a game taken by hand with the switch on — deal_ms written, the pile
         ->and([$domino['mine']['tiles'], $domino['mine']['legal'], $domino['mine']['draw']])->toBe([[], null, null])
         ->and(collect($domino['seats'])->pluck('tiles')->all())->toBe([0, 0, 0, 0]);
 
-    // With the switch off a game is dealt by the server, as before Y13.
-    Config::set('elifba.rooms.domino.by_hand', false);
+    // Every start is taken by hand (decision 120, from Y14); a game started before it, `deal_ms` null, is dealt by the server.
+    DominoRooms::$byHand = false;
     $dealt = DominoRooms::start($this->kamal, [], RoomTable::Two, plays: true);
 
     expect($dealt->deal_ms)->toBeNull();

@@ -560,8 +560,10 @@ describe('a domino game’s moments of time', () => {
         };
 
         expect(
-            Object.keys(fixtures).filter((key) =>
-                key.includes('state.domino.'),
+            Object.keys(fixtures).filter(
+                // A game taken by hand (`*.pick.*`) has its own case below.
+                (key) =>
+                    key.includes('state.domino.') && !key.includes('.pick.'),
             ),
         ).toHaveLength(14);
 
@@ -575,5 +577,29 @@ describe('a domino game’s moments of time', () => {
             );
             expect(waitsForSignal(fixture), name).toBe(true);
         }
+    });
+
+    it('ends a deal taken by hand at its flag, and a thrown deal at its pause (ADR 038 decision 123)', () => {
+        const ends: Record<string, number | null> = {
+            'pick.deal': 1795534822000,
+            'pick.deal.done': 1795534822000,
+            'pick.deal.watch': 1795534822000,
+            'pick.deal.screen': 1795534822000,
+            'pick.thrown': 1795534808400,
+        };
+
+        for (const [name, moment] of Object.entries(ends)) {
+            const fixture = state(`domino.${name}`);
+
+            expect(phaseEnds(fixture), name).toBe(moment);
+            expect(waitsForOthers(fixture), name).toBe(true);
+        }
+
+        // After the deal a turn ends at its flag, as in a dealt game.
+        const play = state('domino.pick.play');
+
+        expect(phaseEnds(play)).toBe(
+            play.domino?.phase === 'play' ? play.domino.flag_ms : -1,
+        );
     });
 });

@@ -796,3 +796,39 @@ it('sends a domino game\'s seat its own tiles, and a watcher and the screen none
         }
     }
 });
+
+it('sends no page of a game taken by hand a layout, a salt or a tile under a place, in the deal', function (): void {
+    // ADR 038 decisions 119, 127, 131 (Y14): the pile lies face down on every page — a seat's, a watcher's and the screen's.
+    DominoRooms::on();
+    DominoRooms::$byHand = true;
+    $this->leyla = User::factory()->player()->create(['name' => 'Leyla Həsənova', 'email' => 'leyla@example.com']);
+    $kamal = User::factory()->player()->create(['name' => 'Kamal Səfərov', 'email' => 'kamal@example.com']);
+    $game = DominoRooms::start($this->resad, [$this->aygun, $this->tural, $this->leyla], RoomTable::Pairs);
+    $room = $game->room;
+    Rooms::join($room, $kamal);
+    $this->travelTo(RoomClock::at((int) $game->started_ms + 1_000));
+
+    expect($game->deal_ms)->toBe(20_000);
+
+    $viewers = [
+        [$this->aygun, route('rooms.show', $room), 'rooms/show'],
+        [$kamal, route('rooms.show', $room), 'rooms/show'],
+        [$this->resad, route('rooms.screen', $room), 'rooms/screen'],
+    ];
+
+    foreach ($viewers as [$account, $url, $component]) {
+        $response = $this->actingAs($account)->get($url)->assertOk();
+        $response->assertInertia(fn (Assert $page) => $page->component($component));
+        $props = pagesProps($response);
+        $domino = $props['state']['domino'];
+        $json = json_encode($props, JSON_THROW_ON_ERROR);
+
+        expect($domino['phase'])->toBe('deal', $component)
+            ->and($domino['pile']['open'])->toBeNull()
+            ->and(array_unique(array_column($domino['pile']['places'], 'tile')))->toBe([null], $component)
+            ->and(preg_match('/"[0-6]-[0-6]"/', $json))->toBe(0, "{$component}: a tile's name")
+            ->and(str_contains($json, '"salt"'))->toBeFalse("{$component}: a salt")
+            ->and(preg_match('/"seed"|"layout"/', $json))->toBe(0, "{$component}: a seed or a layout")
+            ->and($domino['mine'] === null ? [] : $domino['mine']['tiles'])->toBe([], $component);
+    }
+});

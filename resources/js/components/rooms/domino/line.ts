@@ -1,3 +1,8 @@
+import {
+    dealing,
+    servedFor,
+    stillToTake,
+} from '@/components/rooms/domino/pile';
 import { PHONE_PX } from '@/components/rooms/domino/stage';
 import {
     turnSteps,
@@ -5,6 +10,7 @@ import {
     yourPlay,
 } from '@/components/rooms/domino/turn';
 import type { BarredWhy } from '@/components/rooms/domino/taps';
+import type { StepsSince } from '@/components/rooms/domino/turn';
 import type { RoomDomino, RoomDomino365 } from '@/rooms/contract';
 
 /*
@@ -35,6 +41,8 @@ export type LinePart = {
     band?: boolean;
     /** A play not taken: the wrong colour. */
     wrong?: boolean;
+    /** The deal's seconds, drawn after the words: the wrong colour with `Timer` in the last five. */
+    seconds?: number;
 };
 
 /** What the line reads beside the state: the page's taps and how it names a seat. */
@@ -53,6 +61,10 @@ export type LineInput = {
     reason?: { tile: string; why: BarredWhy } | null;
     /** «Telefon 365»: how many doubles are ticked while several are chosen; null outside the choice. */
     ticked?: number | null;
+    /** The server's seconds to the deal's flag (`pile.until_ms`), for the deal's band. */
+    dealSeconds?: number;
+    /** «Bazar»'s panel is open on the viewer's phone (ADR 038 decision 126). */
+    boneyardOpen?: boolean;
 };
 
 /**
@@ -161,11 +173,25 @@ export function lineParts(domino: LineDomino, input: LineInput): LinePart[] {
         return parts;
     }
 
+    if (domino.phase === 'deal') {
+        return [...parts, ...dealParts(domino, seat, input)];
+    }
+
     if (domino.phase !== 'play') {
         return parts;
     }
 
     const last = domino.last;
+
+    // The server finished the viewer's deal at its flag: said until the hand's first act (ADR 038 decision 125).
+    if (last === null && servedFor(domino, seat)) {
+        parts.push({
+            id: `for_you:${domino.hand.number}`,
+            key: 'rooms.domino.pick.for_you',
+            params: {},
+            icon: 'bot',
+        });
+    }
     const lastPlayer =
         last === null ? null : (domino.seats[last.seat]?.player_id ?? null);
 
@@ -195,6 +221,25 @@ export function lineParts(domino: LineDomino, input: LineInput): LinePart[] {
         const drew =
             last?.then.find((step) => step.seat === seat && step.drew > 0)
                 ?.drew ?? 0;
+        const take = domino.mine?.draw?.take ?? null;
+
+        // To draw (ADR 038 decision 126): «Bazar» lit, then its places; a seat sent back again says so.
+        if (take !== null) {
+            parts.push({
+                id: `draw:${domino.ply}`,
+                key:
+                    input.boneyardOpen !== true
+                        ? 'rooms.domino.draw.open'
+                        : drew > 0
+                          ? 'rooms.domino.draw.more'
+                          : 'rooms.domino.draw.pick',
+                params: { count: take },
+                icon: 'hand',
+                band: true,
+            });
+
+            return parts;
+        }
 
         if (drew > 0) {
             parts.push({
@@ -256,6 +301,21 @@ export function lineParts(domino: LineDomino, input: LineInput): LinePart[] {
 
     const mover = domino.seats[domino.turn];
 
+    // Another seat is to draw: every device says so while its hand reaches for «Bazar» (decisions 126, 132).
+    if (domino.pile?.draw?.seat === domino.turn) {
+        parts.push({
+            id: `their_draw:${domino.turn}`,
+            key: 'rooms.domino.draw.their',
+            params: { name: input.nameOf(domino.turn) },
+            icon:
+                mover === undefined || mover.standing === 'playing'
+                    ? 'hourglass'
+                    : 'bot',
+        });
+
+        return parts;
+    }
+
     parts.push({
         id: `their:${domino.turn}`,
         key: 'rooms.domino.their_turn',
@@ -264,6 +324,74 @@ export function lineParts(domino: LineDomino, input: LineInput): LinePart[] {
             mover === undefined || mover.standing === 'playing'
                 ? 'hourglass'
                 : 'bot',
+    });
+
+    return parts;
+}
+
+/**
+ * The line in a deal taken by hand (ADR 038 decision 125): for a seat
+ * still short the band «Daş seçin (:count/:total)» with the deal's
+ * seconds — both numbers the state's —; with its seven «Daşlarınız
+ * hazırdır — başqaları seçir»; a watcher and the screen «Oyunçular daş
+ * seçir»; after the flag «Vaxt bitdi — …» on the phone of a seat the
+ * server finished for. A thrown deal says its reasons on the table.
+ */
+function dealParts(
+    domino: Extract<LineDomino, { phase: 'deal' }>,
+    seat: number | null,
+    input: LineInput,
+): LinePart[] {
+    const pile = domino.pile;
+    const key = `${pile.hand}.${pile.try}`;
+
+    if (!dealing(domino)) {
+        return [];
+    }
+
+    if (seat === null) {
+        return [
+            {
+                id: `watching:${key}`,
+                key: 'rooms.domino.pick.watching',
+                params: {},
+                icon: 'hourglass',
+            },
+        ];
+    }
+
+    const parts: LinePart[] = servedFor(domino, seat)
+        ? [
+              {
+                  id: `for_you:${key}`,
+                  key: 'rooms.domino.pick.for_you',
+                  params: {},
+                  icon: 'bot',
+              },
+          ]
+        : [];
+
+    if (stillToTake(domino, seat) > 0) {
+        parts.push({
+            id: `take:${key}`,
+            key: 'rooms.domino.pick.take',
+            params: {
+                count: domino.seats[seat]?.tiles ?? 0,
+                total: pile.each,
+            },
+            icon: 'hand',
+            band: true,
+            seconds: input.dealSeconds ?? 0,
+        });
+
+        return parts;
+    }
+
+    parts.push({
+        id: `done:${key}`,
+        key: 'rooms.domino.pick.done',
+        params: {},
+        icon: 'hourglass',
     });
 
     return parts;
@@ -308,6 +436,10 @@ function yourTurnWords(
  * the steps that came before it (`turnSteps()`), so the band pops in, as
  * `turn` sounds, when the last step ends.
  */
-export function turnBeginsAt(domino: Pick<RoomDomino, 'last'>): number {
-    return turnSteps(domino).ends;
+export function turnBeginsAt(
+    domino: Pick<RoomDomino, 'last'> &
+        Partial<Pick<RoomDomino, 'ply' | 'hand'>>,
+    since: StepsSince | null = null,
+): number {
+    return turnSteps(domino, since).ends;
 }

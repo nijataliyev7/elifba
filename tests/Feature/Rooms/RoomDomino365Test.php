@@ -478,6 +478,10 @@ it('plays a player\'s game against three computers at «Çətin», each of their
     $this->actingAs($this->resad)->postJson(route('rooms.games.store', $room))->assertSuccessful();
     $game = $room->games()->sole();
     $game->forceFill(['seed' => DominoRooms::SEED])->save();
+    // A game as one started before Y14, dealt by the server (ADR 038 decision 120).
+    DominoRooms::dealtUnlessByHand($game);
+    // A game as one started before Y14, dealt by the server (ADR 038 decision 120).
+    DominoRooms::dealtUnlessByHand($game);
 
     expect([$game->seats, $game->computer])->toBe([[$room->rowOf($this->resad)->id, null, null, null], RoomComputerLevel::Hard]);
 

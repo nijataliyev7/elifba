@@ -14,6 +14,7 @@ import { computerOf } from '@/components/rooms/computer';
 import { useDominoArrival } from '@/components/rooms/domino/arrival';
 import { DominoTable } from '@/components/rooms/domino/domino-table';
 import { HandSheet } from '@/components/rooms/domino/hand-sheet';
+import { OpenedPart } from '@/components/rooms/domino/pile-parts';
 import { dominoSeatName, knockoutLine } from '@/components/rooms/domino/names';
 import { KNOCKOUT_MS, knockoutOf } from '@/components/rooms/domino/points';
 import { viewerSide } from '@/components/rooms/domino/sides';
@@ -212,18 +213,46 @@ export function DominoEnd({
         />
     );
 
-    const sheet = domino.sheet !== null && (
-        <HandSheet
-            drawn={drawn}
-            target={game.target}
-            players={state.players}
-            computer={level}
-            viewer={viewer}
-            now={null}
-            big={big}
-            still
-        />
-    );
+    // A game ended without a sheet — a knockout, a stop inside a hand — shows its last pile alone (ADR 038 decision 127).
+    const pile = domino.pile;
+    const sheet =
+        domino.sheet === null ? (
+            pile !== null &&
+            pile.open !== null && (
+                <div
+                    className={cn(
+                        'rounded-2xl border bg-card text-card-foreground',
+                        big ? 'p-[2.6vh]' : 'p-4',
+                    )}
+                >
+                    <OpenedPart
+                        key={`${pile.hand}.${pile.try}`}
+                        pile={pile}
+                        nameOf={(seat) =>
+                            dominoSeatName(
+                                t,
+                                state.players,
+                                domino,
+                                level,
+                                seat,
+                            )
+                        }
+                        big={big}
+                    />
+                </div>
+            )
+        ) : (
+            <HandSheet
+                drawn={drawn}
+                target={game.target}
+                players={state.players}
+                computer={level}
+                viewer={viewer}
+                now={null}
+                big={big}
+                still
+            />
+        );
 
     const table = (
         <DominoTable

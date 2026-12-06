@@ -515,6 +515,10 @@ it('plays a computer\'s seat after a response, at the game\'s level, a play of t
     $this->actingAs($this->resad)->postJson(route('rooms.games.store', $room))->assertSuccessful();
     $game = $room->games()->sole();
     $game->forceFill(['seed' => DominoRooms::SEED])->save();
+    // A game as one started before Y14, dealt by the server (ADR 038 decision 120).
+    DominoRooms::dealtUnlessByHand($game);
+    // A game as one started before Y14, dealt by the server (ADR 038 decision 120).
+    DominoRooms::dealtUnlessByHand($game);
     $resad = $room->rowOf($this->resad)->id;
 
     expect([$game->dominoTable(), $game->seats, $game->computer])->toBe([RoomTable::Two, [$resad, null], RoomComputerLevel::Medium]);
@@ -566,6 +570,10 @@ it('plays a whole game of one player against three computers at pairs, the compu
     $this->actingAs($this->resad)->postJson(route('rooms.games.store', $room))->assertSuccessful();
     $game = $room->games()->sole();
     $game->forceFill(['seed' => DominoRooms::SEED])->save();
+    // A game as one started before Y14, dealt by the server (ADR 038 decision 120).
+    DominoRooms::dealtUnlessByHand($game);
+    // A game as one started before Y14, dealt by the server (ADR 038 decision 120).
+    DominoRooms::dealtUnlessByHand($game);
 
     expect([$game->seats, $game->computer])->toBe([[$room->rowOf($this->resad)->id, null, null, null], RoomComputerLevel::Easy]);
 
@@ -772,6 +780,10 @@ function dominoAlone(User $host, callable $stop): array
     test()->actingAs($host)->postJson(route('rooms.games.store', $room))->assertSuccessful();
     $game = $room->games()->sole();
     $game->forceFill(['seed' => DominoRooms::SEED])->save();
+    // A game as one started before Y14, dealt by the server (ADR 038 decision 120).
+    DominoRooms::dealtUnlessByHand($game);
+    // A game as one started before Y14, dealt by the server (ADR 038 decision 120).
+    DominoRooms::dealtUnlessByHand($game);
     test()->travelTo(RoomClock::at($game->started_ms));
 
     for ($step = 0; $step < 100; $step++) {
@@ -851,6 +863,7 @@ it('stores nothing in either game when the host ends the game and starts another
         app(EndRoomGame::class)->handle($room->refresh());
         $second = app(StartRoomGame::class)->handle($room->refresh());
         $second->forceFill(['seed' => DominoRooms::SEED])->save();
+        DominoRooms::dealtUnlessByHand($second);
         // The new game's first turn is due by the time the server stores.
         $this->travelTo(RoomClock::at($second->started_ms + (int) $second->turn_ms));
     });
@@ -977,6 +990,10 @@ it('plays a computer\'s opening of a hand after a read that came just before it 
     // Seed 1 deals the lowest double to seat 2, a computer's.
     $game = $room->games()->sole();
     $game->forceFill(['seed' => 1])->save();
+    // A game as one started before Y14, dealt by the server (ADR 038 decision 120).
+    DominoRooms::dealtUnlessByHand($game);
+    // A game as one started before Y14, dealt by the server (ADR 038 decision 120).
+    DominoRooms::dealtUnlessByHand($game);
     $this->travelTo(RoomClock::at($game->started_ms));
 
     expect(DominoRooms::truth($game)->turn())->toBe(2);
@@ -1008,6 +1025,10 @@ it('stores the server\'s play think_ms after its search began, whatever the sear
     $this->actingAs($this->resad)->postJson(route('rooms.games.store', $room))->assertSuccessful();
     $game = $room->games()->sole();
     $game->forceFill(['seed' => DominoRooms::SEED])->save();
+    // A game as one started before Y14, dealt by the server (ADR 038 decision 120).
+    DominoRooms::dealtUnlessByHand($game);
+    // A game as one started before Y14, dealt by the server (ADR 038 decision 120).
+    DominoRooms::dealtUnlessByHand($game);
     $this->travelTo(RoomClock::at($game->started_ms));
     // A long think keeps every read from playing the computer's turn until the late one.
     Config::set('elifba.rooms.domino.think_ms', 60_000);

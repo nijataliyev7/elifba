@@ -1,6 +1,9 @@
 import { useRef } from 'react';
 import { computerOf } from '@/components/rooms/computer';
-import { useDominoArrival } from '@/components/rooms/domino/arrival';
+import {
+    useDominoArrival,
+    usePileArrival,
+} from '@/components/rooms/domino/arrival';
 import { DominoLine } from '@/components/rooms/domino/domino-line';
 import { DominoStrip } from '@/components/rooms/domino/domino-strip';
 import { DominoTable } from '@/components/rooms/domino/domino-table';
@@ -36,6 +39,13 @@ import type { RoomDominoGame, RoomState } from '@/rooms/contract';
  * itself; a taunt's reaction covers the whole screen. It writes nothing
  * and moves only what it saw arrive. In «Telefon 365» a play's points
  * rise over its tile and fly to the strip here too (`ScoredLabel`).
+ *
+ * A game taken by hand (ADR 038 decision 127): in the deal the pile is the
+ * table's middle — 28 backs, large, a taken place its taker's first
+ * letter —, the seats count up on their chips, and the places that leave
+ * fly to their takers' chips; after it the boneyard's backs lie at its
+ * corner in the order of their places, lit while a seat draws. No face of
+ * a tile before its pile is open.
  */
 export function ScreenDomino({
     state,
@@ -62,6 +72,7 @@ export function ScreenDomino({
     const root = useRef<HTMLElement>(null);
     const now = useServerNow(clock, true);
     const arrival = useDominoArrival(game.id, drawn);
+    const pileMoved = usePileArrival(game.id, drawn);
     const rivalry = useRivalry(state, null);
 
     return (
@@ -110,6 +121,7 @@ export function ScreenDomino({
                         now={now}
                         motion={motion.phase}
                         arrived={arrival !== null}
+                        since={arrival?.since ?? null}
                         big
                     />
                 </div>
@@ -124,6 +136,13 @@ export function ScreenDomino({
                     viewer={null}
                     now={now}
                     arrival={arrival}
+                    leaving={
+                        pileMoved === null ||
+                        !motion.phase ||
+                        pileMoved.leaving.length === 0
+                            ? null
+                            : { key: pileMoved.key, places: pileMoved.leaving }
+                    }
                     big
                     className="flex-1"
                 />
@@ -157,7 +176,7 @@ export function ScreenDomino({
                                     now={now}
                                     rises={
                                         arrival !== null
-                                            ? stepsOf(drawn).ends +
+                                            ? stepsOf(drawn, arrival).ends +
                                               AFTER_STEPS_MS
                                             : null
                                     }

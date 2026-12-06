@@ -26,6 +26,7 @@ import type {
     SheetWords,
 } from '@/components/rooms/domino/sheet';
 import { sideKey } from '@/components/rooms/domino/sides';
+import { OpenedPart } from '@/components/rooms/domino/pile-parts';
 import { sheetColumns } from '@/components/rooms/domino/stage';
 import { TileSvg } from '@/components/rooms/domino/tile';
 import type { DominoDrawn } from '@/components/rooms/domino/variant';
@@ -150,6 +151,16 @@ export function HandSheet({
     }
 
     const columns = sheetColumns(big, still);
+    // A hand taken by hand opens its pile (ADR 038 decision 127): under the tiles left, on the screen in the second column.
+    const opened =
+        domino.pile === null || domino.pile.open === null ? null : (
+            <OpenedPart
+                key={`${domino.pile.hand}.${domino.pile.try}`}
+                pile={domino.pile}
+                nameOf={nameOf}
+                big={big}
+            />
+        );
     // The two parts of the sheet: the hand's tiles and counts, then the account; side by side on the screen's panel.
     const part = cn('flex min-w-0 flex-col', big ? 'gap-[1.6vh]' : 'gap-3');
 
@@ -276,6 +287,8 @@ export function HandSheet({
                         ))}
                     </ul>
                 </div>
+
+                {columns === 1 && opened}
 
                 {view.counts !== null && (
                     <div className={cn('flex flex-col gap-1', text)}>
@@ -420,6 +433,8 @@ export function HandSheet({
                         </span>
                     </div>
                 )}
+
+                {columns === 2 && opened}
             </div>
         </section>
     );

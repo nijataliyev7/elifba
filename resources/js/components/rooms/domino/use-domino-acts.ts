@@ -1,5 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
 import {
+    drawTake,
+    freePlaces,
+    stillPending,
+    tapDraw,
+    tapTake,
+} from '@/components/rooms/domino/pile';
+import { actKey } from '@/components/rooms/domino/turn';
+import {
     barredWhy,
     litTiles,
     litTiles365,
@@ -83,7 +91,39 @@ export type DominoActs = {
     startTogether: () => void;
     /** «Göndər»: the doubles ticked, as one play. */
     sendTogether: () => void;
+    /** The places posted at the deal that the state still shows free (ADR 038 decision 125). */
+    taking: number[];
+    /** A tap on a place at the deal: posted at once while the seat may take more. */
+    tapPlace: (place: number) => void;
+    /** «Bazar»'s panel is open: the seat to draw tapped the lit «Bazar» (decision 126). */
+    boneyardOpen: boolean;
+    openBoneyard: () => void;
+    /** «Bazar»: the place lifted by a draw's first tap of two; null: none. */
+    lifted: number | null;
+    /** «Bazar»: the places posted as a draw, until the state answers. */
+    drawing: number[] | null;
+    /** A tap on a free place in «Bazar»'s panel. */
+    tapDrawPlace: (place: number) => void;
 };
+
+/** A place posted at the deal: its pile, and whether the server took the act. */
+type Take = {
+    pile: string;
+    place: number;
+    status: 'sending' | 'taken' | 'late';
+};
+
+/** The turn a seat draws in: its hand and the latest act, which a draw does not change. */
+function drawTurnKey(domino: AnyDomino): string {
+    return `${domino.hand?.number ?? 0}:${domino.last === null ? '' : actKey(domino.last)}`;
+}
+
+/** A pile's identity in its game: its hand and its try. */
+function pileKey(domino: AnyDomino): string | null {
+    return domino.pile === null
+        ? null
+        : `${domino.pile.hand}.${domino.pile.try}`;
+}
 
 const wait = (ms: number) =>
     new Promise<void>((resolve) => window.setTimeout(resolve, ms));
@@ -140,6 +180,15 @@ export function useDominoActs({
     } | null>(null);
     const [sent, setSent] = useState<Sent | null>(null);
     const [busy, setBusy] = useState(false);
+    const [takes, setTakes] = useState<Take[]>([]);
+    const [opened, setOpened] = useState<string | null>(null);
+    const [lift, setLift] = useState<{ ply: number; place: number } | null>(
+        null,
+    );
+    const [drew, setDrew] = useState<{
+        ply: number;
+        places: number[];
+    } | null>(null);
     // What a retry reads: the game and the state the page shows now — none once the game is gone from it.
     const shown = useRef<{ game: string; domino: AnyDomino } | null>({
         game: gameId,
@@ -171,6 +220,22 @@ export function useDominoActs({
     const reasonTile = said?.ply === domino.ply ? said.tile : null;
     const reasonWhy = reasonTile === null ? null : barredWhy(own, reasonTile);
     const send = ticked === null ? null : togetherPath(own, ticked);
+    const pile = pileKey(domino);
+    const ownSeat = domino.mine?.seat ?? null;
+    const taking = stillPending(
+        domino.pile,
+        takes
+            .filter((one) => one.pile === pile && one.status !== 'late')
+            .map((one) => one.place),
+    );
+    const take = drawTake(domino);
+    const drawing = drew?.ply === domino.ply ? drew.places : null;
+    // The panel stays open while the seat is to draw again in the same turn: a draw moves the ply, not the latest play.
+    const boneyardOpen = take !== null && opened === drawTurnKey(domino);
+    const lifted =
+        take !== null && lift?.ply === domino.ply && drawing === null
+            ? lift.place
+            : null;
 
     const post = (act: RoomAct, keepTrying: () => boolean) =>
         sendAct({
@@ -255,7 +320,135 @@ export function useDominoActs({
         }
     };
 
+    const takePlace = (place: number) => {
+        const ply = domino.ply;
+        const key = pile;
+
+        if (key === null) {
+            return;
+        }
+
+        setTakes((list) => [
+            ...list.filter((one) => one.pile === key),
+            { pile: key, place, status: 'sending' },
+        ]);
+        void post(
+            {
+                event_id: eventId(clock.now() ?? 0),
+                game_id: gameId,
+                kind: 'take',
+                ply,
+                path: [place],
+            },
+            () =>
+                showing(
+                    (shownDomino) =>
+                        shownDomino.phase === 'deal' &&
+                        pileKey(shownDomino) === key &&
+                        shownDomino.pile?.places[place - 1]?.by === null,
+                ),
+        ).then((outcome) => {
+            if (outcome.kind === 'gone') {
+                onGone();
+
+                return;
+            }
+
+            const taken =
+                outcome.kind === 'receipt' && outcome.receipt.status !== 'late';
+
+            // A place lost to a quicker hand is `late`, and says nothing: the state shows whose it is (decision 112).
+            setTakes((list) =>
+                list.map((one) =>
+                    one.pile === key && one.place === place
+                        ? { ...one, status: taken ? 'taken' : 'late' }
+                        : one,
+                ),
+            );
+            refresh();
+        });
+    };
+
+    const drawPlaces = (places: number[]) => {
+        const ply = domino.ply;
+
+        setDrew({ ply, places });
+        void post(
+            {
+                event_id: eventId(clock.now() ?? 0),
+                game_id: gameId,
+                kind: 'draw',
+                ply,
+                path:
+                    places.length === 1 ? [places[0]] : [places[0], places[1]],
+            },
+            () =>
+                showing(
+                    (shownDomino) =>
+                        shownDomino.ply === ply && shownDomino.phase === 'play',
+                ),
+        ).then((outcome) => {
+            if (outcome.kind === 'gone') {
+                onGone();
+
+                return;
+            }
+
+            if (
+                outcome.kind !== 'receipt' ||
+                outcome.receipt.status === 'late'
+            ) {
+                // Not taken: the places stand free again, and the seat taps again.
+                setDrew((last) => (last?.ply === ply ? null : last));
+            }
+
+            refresh();
+        });
+    };
+
     return {
+        taking,
+        tapPlace: (place) => {
+            const chosen = tapTake(domino, ownSeat, taking, place);
+
+            if (chosen !== null) {
+                takePlace(chosen);
+            }
+        },
+        boneyardOpen,
+        openBoneyard: () => {
+            if (take !== null) {
+                setOpened(drawTurnKey(domino));
+            }
+        },
+        lifted,
+        drawing,
+        tapDrawPlace: (place) => {
+            if (drawing !== null || domino.pile === null) {
+                return;
+            }
+
+            const result = tapDraw(
+                take,
+                freePlaces(domino.pile),
+                lifted,
+                place,
+            );
+
+            if (result.sound !== null) {
+                sound?.tap(result.sound);
+            }
+
+            setLift(
+                result.lifted === null
+                    ? null
+                    : { ply: domino.ply, place: result.lifted },
+            );
+
+            if (result.send !== null) {
+                drawPlaces(result.send);
+            }
+        },
         lit:
             phoned === null
                 ? litTiles(legal)

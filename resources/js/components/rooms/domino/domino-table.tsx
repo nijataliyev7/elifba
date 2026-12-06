@@ -30,6 +30,15 @@ import {
     stepKey,
     targetButton,
 } from '@/components/rooms/domino/stage';
+import { dealPlaces, freePlaces } from '@/components/rooms/domino/pile';
+import {
+    BoneyardPanel,
+    DealPile,
+    PHONE_PLACE,
+    PlaceFlights,
+    screenPlace,
+    ThrownPile,
+} from '@/components/rooms/domino/pile-parts';
 import { KNOCKOUT_MS } from '@/components/rooms/domino/points';
 import { Stepped, StepMark } from '@/components/rooms/domino/stepped';
 import type { PlayPath } from '@/components/rooms/domino/taps';
@@ -48,6 +57,7 @@ import {
     viewerSeat,
 } from '@/components/rooms/domino/turn';
 import type {
+    StepsSince,
     SteppedCount,
     TurnStep,
     TurnStep365,
@@ -78,6 +88,8 @@ export type DominoArrival = {
     tile: string | null;
     key: string;
     tiles?: string[];
+    /** A draw by a seat's own tap: the state drawn before it, whose steps since are drawn (`turnSteps()`). */
+    since?: StepsSince | null;
 };
 
 /** A placed tile as the table draws it, of either game's layout: «Telefon 365»'s telephone ringed («halqa»). */
@@ -303,6 +315,15 @@ export function DominoTable({
     arrival = null,
     still = false,
     stamp = null,
+    taking = [],
+    onTake,
+    boneyardOpen = false,
+    onBoneyard,
+    lifted = null,
+    drawing = null,
+    onDrawPlace,
+    leaving = null,
+    hand,
     className,
 }: {
     drawn: DominoDrawn;
@@ -323,6 +344,23 @@ export function DominoTable({
     still?: boolean;
     /** «Telefon 365»'s knockout, on a page that saw it: the felt dims and the stamp stands. */
     stamp?: DominoStamp | null;
+    /** The places the viewer posted at the deal, until the state answers. */
+    taking?: number[];
+    /** A tap on a place at the deal (a seat's phone). */
+    onTake?: (place: number) => void;
+    /** «Bazar»'s panel is open (the seat to draw). */
+    boneyardOpen?: boolean;
+    /** A tap on the lit «Bazar» (the seat to draw). */
+    onBoneyard?: () => void;
+    /** «Bazar»: the place a draw's first tap of two lifted. */
+    lifted?: number | null;
+    /** «Bazar»: the places posted as a draw, until the state answers. */
+    drawing?: number[] | null;
+    onDrawPlace?: (place: number) => void;
+    /** The places the pile lost in the moment the page saw, keyed by it: their backs fly. */
+    leaving?: { key: string; places: { place: number; by: number }[] } | null;
+    /** The viewer's hand, where its own backs fly. */
+    hand?: RefObject<HTMLElement | null>;
     className?: string;
 }) {
     const { t } = useTranslation();
@@ -343,31 +381,40 @@ export function DominoTable({
         chips,
     );
     const fits = area.width > 0 && area.height > 0;
+    const pile = domino.pile;
+    // A deal taken by hand (ADR 038 decision 125): the pile in the line's place — or, thrown, the pile opened.
+    const deal = domino.phase === 'deal' && pile !== null && !still;
+    const seatName = (seat: number) =>
+        dominoSeatName(t, players, domino, computer, seat);
     const armsLayout =
-        !fits || phoned === null
+        deal || !fits || phoned === null
             ? null
             : layoutArms(withPending365(phoned, pending), {
                   width: area.width,
                   height: area.height,
                   ...(big ? SCREEN_ARMS : PHONE_ARMS),
               });
-    const layout: DrawnLayout | null = !fits
-        ? null
-        : phoned !== null
-          ? armsLayout
-          : layoutChain(withPending(classic, classicPath(pending)), {
-                width: area.width,
-                height: area.height,
-                ...(big ? SCREEN_CHAIN : PHONE_CHAIN),
-            });
+    const layout: DrawnLayout | null =
+        deal || !fits
+            ? null
+            : phoned !== null
+              ? armsLayout
+              : layoutChain(withPending(classic, classicPath(pending)), {
+                    width: area.width,
+                    height: area.height,
+                    ...(big ? SCREEN_CHAIN : PHONE_CHAIN),
+                });
     const moving = arrival !== null && !still;
+    const since = moving ? (arrival.since ?? null) : null;
     const steps: (TurnStep | TurnStep365)[] = !moving
         ? []
         : phoned !== null
-          ? turnSteps365(phoned).steps
-          : turnSteps(classic).steps;
+          ? turnSteps365(phoned, since).steps
+          : turnSteps(classic, since).steps;
     const counts =
-        phoned !== null ? stepCounts365(phoned) : stepCounts(classic);
+        phoned !== null
+            ? stepCounts365(phoned, since)
+            : stepCounts(classic, since);
     const [landed, setLanded] = useState<string | null>(null);
     // Drawn while it flies, never once it landed: the line's own tile shows then (ADR 038 "As built (Y7)").
     const flying =
@@ -395,7 +442,19 @@ export function DominoTable({
     const pendingTiles =
         pending === null ? [] : pending.filter((_, index) => index % 2 === 0);
     const partner = own === null ? null : partnerOf(table, own);
-    const boneyard = count < 4;
+    // In a deal the pile is the table's middle and «Bazar» is not yet (decision 126).
+    const boneyard = count < 4 && !deal;
+    const drawer = still ? null : (pile?.draw?.seat ?? null);
+    const lit =
+        drawer === null
+            ? null
+            : (sideTone(domino, viewer, domino.seats[drawer]?.side ?? null) ??
+              'right');
+    const panel =
+        boneyardOpen &&
+        pile !== null &&
+        onDrawPlace !== undefined &&
+        domino.phase === 'play';
     const ends: DrawnEnd[] =
         phoned !== null && armsLayout !== null
             ? drawnEnds(phoned, armsLayout)
@@ -559,6 +618,36 @@ export function DominoTable({
                 </div>
             )}
 
+            {deal && fits && (
+                <div
+                    className="absolute flex items-center justify-center"
+                    style={{
+                        left: area.left,
+                        top: area.top,
+                        width: area.width,
+                        height: area.height,
+                    }}
+                >
+                    {pile.thrown !== null ? (
+                        <ThrownPile
+                            pile={pile}
+                            nameOf={seatName}
+                            now={now}
+                            big={big}
+                        />
+                    ) : (
+                        <DealPile
+                            pile={pile}
+                            places={dealPlaces(domino, own, taking)}
+                            nameOf={seatName}
+                            onTap={onTake}
+                            place={big ? screenPlace(area) : PHONE_PLACE}
+                            big={big}
+                        />
+                    )}
+                </div>
+            )}
+
             {!chips ? null : big ? (
                 places.map((place, seat) => (
                     <div
@@ -594,6 +683,14 @@ export function DominoTable({
                                 counts={counts.pile}
                                 moving={moving}
                                 moment={moment}
+                                lit={lit}
+                                onOpen={
+                                    drawer !== null &&
+                                    drawer === own &&
+                                    !boneyardOpen
+                                        ? onBoneyard
+                                        : undefined
+                                }
                             />
                         )}
                     </div>
@@ -606,9 +703,34 @@ export function DominoTable({
                         counts={counts.pile}
                         moving={moving}
                         moment={moment}
+                        lit={lit}
                         big
                     />
                 </div>
+            )}
+
+            {panel && (
+                <div className="absolute inset-x-0 bottom-0 z-[15] flex justify-center px-1 pb-1">
+                    <BoneyardPanel
+                        pile={pile}
+                        free={freePlaces(pile)}
+                        lifted={lifted}
+                        drawing={drawing}
+                        onTap={onDrawPlace}
+                    />
+                </div>
+            )}
+
+            {leaving !== null && leaving.places.length > 0 && (
+                <PlaceFlights
+                    key={leaving.key}
+                    leaving={leaving.places}
+                    viewerSeat={own}
+                    box={box}
+                    chips={chipRefs}
+                    hand={hand}
+                    big={big}
+                />
             )}
 
             {flying !== null &&
@@ -1287,12 +1409,18 @@ function Boneyard({
     counts,
     moving,
     moment,
+    lit = null,
+    onOpen,
     big = false,
 }: {
-    domino: Pick<RoomDomino | RoomDomino365, 'boneyard' | 'hand'>;
+    domino: Pick<RoomDomino | RoomDomino365, 'boneyard' | 'hand' | 'pile'>;
     counts: SteppedCount;
     moving: boolean;
     moment: string;
+    /** A seat is to draw (ADR 038 decision 126): the ring its chip has in its turn. */
+    lit?: 'left' | 'right' | null;
+    /** The seat to draw's own phone: «Bazar» is a button that opens its places. */
+    onOpen?: () => void;
     big?: boolean;
 }) {
     const { t } = useTranslation();
@@ -1302,25 +1430,56 @@ function Boneyard({
         : left <= domino.boneyard.reserve && domino.hand !== null
           ? t('rooms.domino.reserve', { count: domino.boneyard.reserve })
           : null;
+    // On the screen a game taken by hand lays the boneyard's backs out, in the order of their places (decision 127).
+    const laid = big && domino.pile !== null;
+    const ring =
+        lit === null
+            ? null
+            : lit === 'left'
+              ? 'ring-[3px] ring-rival-left'
+              : 'ring-[3px] ring-rival-right';
+    const Box = onOpen !== undefined ? 'button' : 'span';
 
     return (
-        <span
+        <Box
             data-boneyard={left}
+            data-lit={lit === null ? undefined : ''}
+            {...(onOpen !== undefined
+                ? {
+                      type: 'button' as const,
+                      onClick: onOpen,
+                      'aria-label': `${t('rooms.domino.boneyard', { count: left })} — ${t('rooms.domino.draw.open')}`,
+                  }
+                : {})}
             className={cn(
                 'flex max-w-[11rem] flex-col items-end rounded-xl bg-black/25 text-domino-ink',
                 big
                     ? 'max-w-[22vw] gap-[0.4vh] px-[1.4vh] py-[0.8vh] text-[max(0.9375rem,2.4vh)]'
                     : 'gap-0.5 px-2 py-1 text-xs',
+                ring,
+                onOpen !== undefined &&
+                    'min-h-11 min-w-11 justify-center outline-none focus-visible:ring-white/80 motion-safe:animate-room-pop',
             )}
         >
             <span className="flex items-center gap-1.5">
-                <span aria-hidden className="flex gap-px">
-                    {Array.from({ length: Math.min(left, 4) }, (_, index) => (
-                        <BackSvg
-                            key={index}
-                            className={big ? 'h-[3vh] w-[1.5vh]' : 'h-4 w-2'}
-                        />
-                    ))}
+                <span
+                    aria-hidden
+                    className={cn(
+                        'flex gap-px',
+                        laid && 'grid grid-cols-7 gap-[0.3vh]',
+                    )}
+                >
+                    {Array.from(
+                        { length: laid ? left : Math.min(left, 4) },
+                        (_, index) => (
+                            <BackSvg
+                                key={index}
+                                className={
+                                    big ? 'h-[3vh] w-[1.5vh]' : 'h-4 w-2'
+                                }
+                            />
+                        ),
+                    )}
                 </span>
                 <span className="font-semibold tabular-nums">
                     <Stepped
@@ -1343,6 +1502,6 @@ function Boneyard({
                     {why}
                 </span>
             )}
-        </span>
+        </Box>
     );
 }

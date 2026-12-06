@@ -156,7 +156,7 @@ it('has the section for rooms in both languages when the switch is on', function
     'en' => ['en', 'Games for adults', 'the section “Games for adults” below', 'when its agreement was given', 'seen only by the hosts and the players', "asks no one's age", 'write to each other', 'Settings → Profile'],
 ]);
 
-it('names a domino play of several doubles among what is stored (ADR 039 decision 26)', function (?string $locale, string $plays, string $several): void {
+it('names a domino play of several doubles, and the face-down tiles each player took, among what is stored (ADR 039 decision 26, ADR 038 decision 129)', function (?string $locale, string $plays, string $several, string $taken, string $layout): void {
     Rooms::on();
     $request = $locale === null ? $this : $this->withSession(['locale' => $locale]);
 
@@ -165,11 +165,15 @@ it('names a domino play of several doubles among what is stored (ADR 039 decisio
         ->assertInertia(fn (Assert $page) => $page
             ->component('privacy')
             // «Telefon 365» lays two to four doubles in one play: each is a tile played, at its end (ADR 039 decision 9).
+            // From Y14 a seat takes its tiles by its own tap: which place, and when, is kept; the layout is worked out again.
             ->where('translations', fn ($translations): bool => str_contains($translations['privacy.rooms.stored'], $plays)
-                && str_contains($translations['privacy.rooms.stored'], $several)));
+                && str_contains($translations['privacy.rooms.stored'], $several)
+                && str_contains($translations['privacy.rooms.stored'], $taken)
+                && str_contains($translations['privacy.rooms.stored'], $layout)
+                && ! str_contains($translations['privacy.rooms.stored'], $locale === null ? 'paylanan daşlar saxlanmır' : 'the deal is not stored')));
 })->with([
-    'az' => [null, 'Dominoda: hər qoyulan daş', 'bir gedişdə bir neçə qoşa'],
-    'en' => ['en', 'In dominoes: each tile played', 'several doubles laid in one play'],
+    'az' => [null, 'hər qoyulan daş', 'bir gedişdə bir neçə qoşa', 'Dominoda: hər oyunçunun bağlı daşlardan hansını — yerinin nömrəsi ilə — və nə vaxt götürdüyü', 'daşların düzülüşü saxlanmır'],
+    'en' => ['en', 'each tile played', 'several doubles laid in one play', 'In dominoes: which face-down tile each player took — by the number of its place — and when', 'how the tiles lay is not stored'],
 ]);
 
 it('says what a taunt is, what it costs, who sees it and how it is hidden', function (?string $locale, array $contact, string $stored): void {

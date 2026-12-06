@@ -68,8 +68,17 @@ final class DominoRooms
      * instance's `app.key` (ADR 038 decision 5), so the tests fix one: the
      * same seed deals the same hands on every machine.
      */
+    /**
+     * Whether `start()` leaves the game taken by hand, as every start is
+     * from Y14 (ADR 038 decision 120); off, a test's game is one started
+     * before Y14 — dealt by the server, `deal_ms` null —, which is how the
+     * tests written before Y13 play.
+     */
+    public static bool $byHand = false;
+
     public static function on(): void
     {
+        self::$byHand = false;
         Rooms::on();
         Config::set('app.key', 'base64:'.base64_encode(str_repeat('d', 32)));
     }
@@ -78,7 +87,8 @@ final class DominoRooms
      * A room hosted by `$host` — who sits when `$plays` — that `$players`
      * join in order, its choice of the domino game — «101» unless another
      * is named — made with the given table, seats and computer, and the
-     * game started and dealt from `$seed`.
+     * game started from `$seed`: dealt by the server, as a game started
+     * before Y14, unless `$byHand` is on.
      *
      * @param  list<User>  $players
      * @param  list<string|null>|null  $seats
@@ -96,7 +106,20 @@ final class DominoRooms
         $game = app(StartRoomGame::class)->handle($room->refresh());
         $game->forceFill(['seed' => $seed])->save();
 
-        return $game->refresh();
+        return self::dealtUnlessByHand($game)->refresh();
+    }
+
+    /**
+     * The game as one started before Y14 — dealt by the server, `deal_ms`
+     * null (ADR 038 decision 120) — unless `$byHand` is on.
+     */
+    public static function dealtUnlessByHand(RoomGame $game): RoomGame
+    {
+        if (! self::$byHand) {
+            $game->forceFill(['deal_ms' => null])->save();
+        }
+
+        return $game;
     }
 
     /**
