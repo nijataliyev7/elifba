@@ -3405,7 +3405,7 @@ RoomDomino, RoomDomino365 {
   phase: countdown | deal | play | sheet | over,                // deal: only in a game taken by hand
   hand: { number, opens_ms, opener: seat | null, why } | null,  // opener null in the phase deal while the deal decides it
   ply,                                                          // every act that moved the game
-  pile: RoomDominoPile | null,                                  // null in a dealt game, and in the countdown
+  pile: RoomDominoPile | null,                                  // null in a dealt game, in the countdown, and in a game over before its first pile (decision 142)
   mine: { …, draw: { take: 1 | 2 } | null } | null,             // in the viewer's own turn while it is to draw; legal is then empty
   …                                                             // every other key as in v 12
 }
@@ -3414,7 +3414,8 @@ RoomDominoPile {
   until_ms: moment | null,                                      // the deal's flag while seats take
   places: [{ place, by: seat | null, stood_in: bool, tile: Tile | null }],   // all 28; tile only in an open pile
   thrown: { why: [{ seat, doubles } | { seat, number, tiles }], until_ms } | null,
-  open: { salt } | null
+  open: { salt } | null,
+  draw: { seat, take: 1 | 2 } | null                            // the seat to move while it is to draw, the same for every viewer (decision 132)
 }
 ```
 
@@ -3427,7 +3428,7 @@ In the phase `deal`: `turn`, `since_ms`, `flag_ms` and `last` null, the line emp
 | the tile under a place, the salt                             | from the moment the pile is open | the same                           | the same   |
 | the layout of a pile that is not open, the salt of any other | never                            | never                              | never      |
 
-Fixtures: every `state.*.json` is `v: 13`; today's `state.domino.*` and `state.domino365.*` stay dealt games and change in `v`, `game.deal_ms`, `pile` and `mine.draw` alone; new `state.domino.pick.{deal,deal.done,deal.watch,deal.screen,thrown,play,draw,drew,drawing,sheet,over}.json`, `state.domino365.pick.{draw,sheet}.json`, `act.take.json`, `act.draw.json`.
+Fixtures: every `state.*.json` is `v: 13`; today's `state.domino.*` and `state.domino365.*` stay dealt games and change in `v`, `game.deal_ms`, `pile` and `mine.draw` alone; new `state.domino.pick.{deal,deal.watch,deal.screen,deal.done,thrown,play,drawing,drawing.watch,drew,sheet,stopped}.json`, `state.domino365.pick.{drawing,sheet}.json`, `act.take.json`, `act.draw.json` — built from rows by `RoomDominoPickFixturesTest` (as built, Y13: a game stopped inside a deal stands for `over`, the seat to draw and its watcher for `draw`).
 
 **The pages** (Y14; docs/frontend.md rule 15 "Domino" → "Tiles taken face down"). In the deal the table holds the pile — 28 places of 44px on a phone, each a tile's back; a taken place an empty slot with its taker's first letter — and the seat's band says «Daş seçin (3/7)» with the deal's seconds; its hand fills with backs that turn when the deal stands. «Bazar» is lit, and a button, only while the seat to move is to draw; a tap opens its free places and the seat taps what `mine.draw.take` says. The pile's seal stands small with it; a sheet gains «Daşların düzülüşü», the opened pile, and the device's own check that the SHA-256 of the opened text is the seal — «Kodlar eynidir» — the one thing a domino page computes besides «101-ə qədər». The look and the sounds are the owner's of Y3S in new moments — `draw` for places taken, `hand` at a thrown deal, `clock` before the deal's flag, the phone's `turn` when its pile is laid — and no file, token or `RoomSound` case is new. No text says that the game is fair, proven or guaranteed.
 
