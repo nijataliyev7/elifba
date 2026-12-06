@@ -1,5 +1,5 @@
 {
-    "v": 12,
+    "v": 13,
     "revision": 7,
     "server_ms": 1795534813500,
     "room": {
@@ -46,6 +46,7 @@
         "mechanic": "domino_365",
         "difficulty": 2,
         "turn_ms": 30000,
+        "deal_ms": null,
         "table": "two",
         "target": 365,
         "computer": null,
@@ -206,6 +207,7 @@
             "reserve": 1,
             "closed": false
         },
+        "pile": null,
         "last": {
             "seat": 0,
             "kind": "play",

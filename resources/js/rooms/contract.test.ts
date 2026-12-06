@@ -589,8 +589,8 @@ describe('the live voice (C3)', () => {
         players: state.players.map((player) => ({ ...player, voice: null })),
     });
 
-    it("reads every state at v 12, with the voice and each player's standing", () => {
-        expect(ROOM_STATE_VERSION).toBe(12);
+    it("reads every state at v 13, with the voice and each player's standing", () => {
+        expect(ROOM_STATE_VERSION).toBe(13);
 
         for (const [path, value] of payloads) {
             if (!path.includes('/state.')) {
@@ -599,7 +599,7 @@ describe('the live voice (C3)', () => {
 
             const state = value as State;
 
-            expect(state.v, path).toBe(12);
+            expect(state.v, path).toBe(13);
             // v 12 (ADR 025 as amended 2026-12-04): a race that is over has its own ranking, nothing else one.
             expect(state.final !== null, path).toBe(
                 state.game?.kind === 'race' && state.game.phase === 'over',
@@ -1181,6 +1181,7 @@ describe('a domino game (Y5, ADR 038)', () => {
             'mechanic',
             'difficulty',
             'turn_ms',
+            'deal_ms',
             'table',
             'target',
             'computer',
@@ -1815,6 +1816,7 @@ describe('a game of «Telefon 365» (Y10, ADR 039 decisions 18, 45, 46)', () => 
                     'sum',
                     'scored',
                     'boneyard',
+                    'pile',
                     'last',
                     'mine',
                     'sheet',
@@ -1824,7 +1826,7 @@ describe('a game of «Telefon 365» (Y10, ADR 039 decisions 18, 45, 46)', () => 
         }
     });
 
-    it('keeps «101»’s shape exactly as v 10 had it, and a key of either shape fails in the other', () => {
+    it('keeps «101»’s shape as v 10 had it with v 13’s pile, and a key of either shape fails in the other', () => {
         const hundred = fixture('state.domino.play') as State;
         const play = state('play');
 
@@ -1843,6 +1845,7 @@ describe('a game of «Telefon 365» (Y10, ADR 039 decisions 18, 45, 46)', () => 
             'first',
             'ends',
             'boneyard',
+            'pile',
             'last',
             'mine',
             'sheet',

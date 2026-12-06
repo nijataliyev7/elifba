@@ -20,9 +20,18 @@ use InvalidArgumentException;
  * (`sheet.left`). Everything is replayed from the acts and the seed
  * (`DominoGame`), and the seed is never in it.
  *
+ * From Y13 (`v: 13`, ADR 038 decisions 119, 122 and 132) a game taken by
+ * hand has its `pile` — public, the same for every viewer, a tile under a
+ * place only once the pile is open — and its seat to move, while it is to
+ * draw, `mine.draw`; a game dealt by the server has `pile` null.
+ *
  * The constructor holds the shape of each phase, as the zod union does:
  *
  * - `countdown` (before the first hand opens at `starts_ms`): no hand, no
+ *   turn, an empty line, no act, no sheet, no result;
+ * - `deal` (Y13, ADR 038 decisions 110–114 and 133, a game taken by hand
+ *   alone): the hand being dealt and its pile, every seat's count the
+ *   places it took, the viewer's tiles face down — none in `mine` —; no
  *   turn, an empty line, no act, no sheet, no result;
  * - `play`: the hand that is open, the seat to move, since when and its
  *   flag; no sheet, no result;
@@ -34,6 +43,7 @@ use InvalidArgumentException;
  * @phpstan-import-type RoomDominoSeatArray from RoomDominoSeatData
  * @phpstan-import-type RoomDominoSideArray from RoomDominoSideData
  * @phpstan-import-type RoomDominoHandArray from RoomDominoHandData
+ * @phpstan-import-type RoomDominoPileArray from RoomDominoPileData
  * @phpstan-import-type RoomDominoLastArray from RoomDominoLastData
  * @phpstan-import-type RoomDominoMineArray from RoomDominoMineData
  * @phpstan-import-type RoomDominoSheetArray from RoomDominoSheetData
@@ -42,7 +52,7 @@ use InvalidArgumentException;
  * @phpstan-type RoomDominoPlacedArray array{tile: string, left: int, right: int}
  * @phpstan-type RoomDominoEndArray array{end: string, number: int}
  * @phpstan-type RoomDominoBoneyardArray array{tiles: int, reserve: int, closed: bool}
- * @phpstan-type RoomDominoArray array{phase: string, starts_ms: int, seats: list<RoomDominoSeatArray>, sides: list<RoomDominoSideArray>, bank: int, hand: RoomDominoHandArray|null, ply: int, turn: int|null, since_ms: int|null, flag_ms: int|null, line: list<RoomDominoPlacedArray>, first: int|null, ends: list<RoomDominoEndArray>, boneyard: RoomDominoBoneyardArray, last: RoomDominoLastArray|null, mine: RoomDominoMineArray|null, sheet: RoomDominoSheetArray|null, result: RoomDominoResultArray|null}
+ * @phpstan-type RoomDominoArray array{phase: string, starts_ms: int, seats: list<RoomDominoSeatArray>, sides: list<RoomDominoSideArray>, bank: int, hand: RoomDominoHandArray|null, ply: int, turn: int|null, since_ms: int|null, flag_ms: int|null, line: list<RoomDominoPlacedArray>, first: int|null, ends: list<RoomDominoEndArray>, boneyard: RoomDominoBoneyardArray, pile: RoomDominoPileArray|null, last: RoomDominoLastArray|null, mine: RoomDominoMineArray|null, sheet: RoomDominoSheetArray|null, result: RoomDominoResultArray|null}
  */
 final readonly class RoomDominoData
 {
@@ -68,6 +78,7 @@ final readonly class RoomDominoData
         public ?int $first,
         public array $ends,
         public array $boneyard,
+        public ?RoomDominoPileData $pile,
         public ?RoomDominoLastData $last,
         public ?RoomDominoMineData $mine,
         public ?RoomDominoSheetData $sheet,
@@ -75,6 +86,7 @@ final readonly class RoomDominoData
     ) {
         $playing = $phase === RoomDominoPhase::Play;
         $over = $phase === RoomDominoPhase::Over;
+        $deal = $phase === RoomDominoPhase::Deal;
 
         $wrong = match (true) {
             array_map(static fn (RoomDominoSeatData $seat): int => $seat->seat, $seats) !== range(0, max(0, count($seats) - 1)) || count($seats) < 2 => 'A table has two to four seats, in the order of the turns.',
@@ -90,6 +102,13 @@ final readonly class RoomDominoData
             $over !== ($result !== null) => 'A domino game has its result once it is over, and only then.',
             $mine?->legal !== null && ! ($playing && $mine->seat === $turn) => 'Plays are offered to the seat to move alone, in its turn.',
             $mine !== null && $mine->may_yield && ! ($playing && $mine->seat === $turn) => 'Only the seat to move may give the opening.',
+            $deal && ($hand === null || $hand->number !== $pile?->hand || $line !== [] || $last !== null || $sheet !== null || $result !== null) => 'A deal is of the hand it lays, before anything of it is played.',
+            $deal && $mine !== null && ($mine->tiles !== [] || $mine->drawn !== [] || $mine->legal !== null || $mine->may_yield) => 'A tile taken at the deal stays face down until the deal stands.',
+            $pile?->until_ms !== null && ! $deal => 'Only a deal being taken has its flag.',
+            $pile?->thrown !== null && ! $deal && ! $over => 'A deal R4 threw is taken again before anything is played.',
+            $pile?->draw !== null && ! ($playing && $pile->draw['seat'] === $turn) => 'Only the seat to move is to draw, in its turn.',
+            $mine?->draw !== null && ($pile?->draw === null || $pile->draw['seat'] !== $mine->seat) => 'A seat is told its draw only while it is to draw.',
+            $hand !== null && $hand->opener === null && ! $deal && ! $over => 'A hand has its opener once its deal stands.',
             default => null,
         };
 
@@ -104,11 +123,14 @@ final readonly class RoomDominoData
      * `$withinMs` of `$nowMs`, or a hand that opens within it, whose opener
      * may be one the server plays for: what a controller asks before it
      * hands `PlayComputerMove` to `defer()`, which decides (ADR 038
-     * decisions 25, 76 and 83).
+     * decisions 25, 76 and 83). In a deal (decision 123): a seat the server
+     * plays is short while every player's seat holds its seven, the deal's
+     * flag is within `$withinMs`, or a thrown deal's next pile is laid
+     * within it.
      */
     public function serverToPlay(int $nowMs, int $withinMs): bool
     {
-        return self::serverPlays($this->phase, $this->starts_ms, $this->sheet?->until_ms, $this->turn, $this->flag_ms, $this->seats, $nowMs, $withinMs);
+        return self::serverPlays($this->phase, $this->starts_ms, $this->sheet?->until_ms, $this->turn, $this->flag_ms, $this->seats, $nowMs, $withinMs, $this->pile);
     }
 
     /**
@@ -117,8 +139,21 @@ final readonly class RoomDominoData
      *
      * @param  list<RoomDominoSeatData>  $seats
      */
-    public static function serverPlays(RoomDominoPhase $phase, int $startsMs, ?int $untilMs, ?int $turn, ?int $flagMs, array $seats, int $nowMs, int $withinMs): bool
+    public static function serverPlays(RoomDominoPhase $phase, int $startsMs, ?int $untilMs, ?int $turn, ?int $flagMs, array $seats, int $nowMs, int $withinMs, ?RoomDominoPileData $pile = null): bool
     {
+        if ($phase === RoomDominoPhase::Deal && $pile !== null) {
+            $at = $pile->thrown['until_ms'] ?? $pile->until_ms;
+
+            if ($at !== null && $at - $nowMs <= $withinMs) {
+                return true;
+            }
+
+            $short = array_filter($seats, static fn (RoomDominoSeatData $seat): bool => $seat->tiles < $pile->each);
+            $players = array_filter($short, static fn (RoomDominoSeatData $seat): bool => $seat->standing === RoomSeatStanding::Playing);
+
+            return $pile->until_ms !== null && $short !== [] && $players === [];
+        }
+
         $opens = match ($phase) {
             RoomDominoPhase::Countdown => $startsMs,
             RoomDominoPhase::Sheet => $untilMs,
@@ -159,6 +194,7 @@ final readonly class RoomDominoData
             first: $data['first'],
             ends: $data['ends'],
             boneyard: $data['boneyard'],
+            pile: $data['pile'] === null ? null : RoomDominoPileData::fromArray($data['pile']),
             last: $data['last'] === null ? null : RoomDominoLastData::fromArray($data['last']),
             mine: $data['mine'] === null ? null : RoomDominoMineData::fromArray($data['mine']),
             sheet: $data['sheet'] === null ? null : RoomDominoSheetData::fromArray($data['sheet']),
@@ -186,6 +222,7 @@ final readonly class RoomDominoData
             'first' => $this->first,
             'ends' => array_map(static fn (array $end): array => ['end' => $end['end'], 'number' => $end['number']], $this->ends),
             'boneyard' => ['tiles' => $this->boneyard['tiles'], 'reserve' => $this->boneyard['reserve'], 'closed' => $this->boneyard['closed']],
+            'pile' => $this->pile?->toArray(),
             'last' => $this->last?->toArray(),
             'mine' => $this->mine?->toArray(),
             'sheet' => $this->sheet?->toArray(),

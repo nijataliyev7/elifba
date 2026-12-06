@@ -1,5 +1,5 @@
 {
-    "v": 12,
+    "v": 13,
     "revision": 3,
     "server_ms": 1795534921500,
     "room": {
@@ -62,6 +62,7 @@
         "mechanic": "domino_101",
         "difficulty": 2,
         "turn_ms": 30000,
+        "deal_ms": null,
         "table": "pairs",
         "target": 101,
         "computer": null,
@@ -276,6 +277,7 @@
             "reserve": 2,
             "closed": false
         },
+        "pile": null,
         "last": {
             "seat": 1,
             "kind": "play",
@@ -290,7 +292,8 @@
             "drawn": [],
             "legal": null,
             "may_yield": false,
-            "away": false
+            "away": false,
+            "draw": null
         },
         "sheet": {
             "hand": 4,

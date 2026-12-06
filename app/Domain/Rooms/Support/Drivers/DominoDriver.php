@@ -17,6 +17,7 @@ use App\Domain\Rooms\Data\RoomDominoData;
 use App\Domain\Rooms\Data\RoomDominoHandData;
 use App\Domain\Rooms\Data\RoomDominoLastData;
 use App\Domain\Rooms\Data\RoomDominoMineData;
+use App\Domain\Rooms\Data\RoomDominoPileData;
 use App\Domain\Rooms\Data\RoomDominoResultData;
 use App\Domain\Rooms\Data\RoomDominoSeatData;
 use App\Domain\Rooms\Data\RoomDominoSheetData;
@@ -42,6 +43,8 @@ use App\Domain\Rooms\Support\Domino\DominoEngine;
 use App\Domain\Rooms\Support\Domino\DominoGame;
 use App\Domain\Rooms\Support\Domino\DominoHand;
 use App\Domain\Rooms\Support\Domino\DominoLedger;
+use App\Domain\Rooms\Support\Domino\DominoPile;
+use App\Domain\Rooms\Support\Domino\DominoPlaces;
 use App\Domain\Rooms\Support\Domino\DominoTally;
 use App\Domain\Rooms\Support\Domino\DominoTile;
 use App\Domain\Rooms\Support\Domino\DominoVariant;
@@ -106,6 +109,17 @@ use WeakMap;
  *   any other seat at its flag: a play `DominoEngine` chooses from that
  *   seat's `DominoView` alone, at the game's level for a computer's seat
  *   and at «Orta» for a player's.
+ * - From Y13 (§12 "Tiles taken face down", ADR 038 decisions 108–140) a
+ *   game started while `elifba.rooms.domino.by_hand` is on is taken by
+ *   hand: its `deal_ms` is copied at the start, each hand's tiles lie face
+ *   down in a pile (`DominoPile`) — its layout and salt derived, read here
+ *   and in `DominoGame` alone, and never sent before the pile is open —,
+ *   a seat takes its seven by `take` acts and draws by a `draw` act; the
+ *   server takes for a seat it plays once the players are done and for
+ *   every seat short at the deal's flag, places chosen from their numbers
+ *   and a source alone (`DominoPlaces`), and draws for a seat as it plays
+ *   for it. A game dealt by the server (`deal_ms` null) takes no take and
+ *   no draw — both `late` — and replays as it always did.
  */
 final class DominoDriver extends RoomGameDriver
 {
@@ -192,6 +206,8 @@ final class DominoDriver extends RoomGameDriver
         $game->seats = $seats;
         $game->computer = in_array(null, $seats, true) ? ($setup->computer ?? RoomSeats::ALONE) : null;
         $game->turn_ms = (int) app(ContentRepository::class)->roomLevel($setup->mechanic, $setup->difficulty)->turnMs;
+        // ADR 038 decision 120: taken by hand only while the switch is on, until the pages draw a pile (Y14).
+        $game->deal_ms = Config::boolean('elifba.rooms.domino.by_hand') ? Config::integer('elifba.rooms.domino.deal_ms') : null;
         $game->save();
     }
 
@@ -283,7 +299,7 @@ final class DominoDriver extends RoomGameDriver
     {
         $ledger = $domino->ledger instanceof DominoLedger ? $domino->ledger : throw new LogicException('A game of «101» keeps a ledger.');
         $table = $domino->table;
-        $hand = $domino->hand();
+        $hand = self::shown($domino);
 
         return new RoomDominoData(
             phase: $domino->phase,
@@ -295,7 +311,7 @@ final class DominoDriver extends RoomGameDriver
                 return new RoomDominoSideData($place['side'], $table->seatsOf($place['side']), $side['balance'], $side['open'], $side['waiting'], $side['tries'], $place['place']);
             }, $ledger->standing()),
             bank: $ledger->bank,
-            hand: self::handOf($hand),
+            hand: self::handOf($domino, $hand),
             ply: $domino->ply,
             turn: $domino->turn(),
             since_ms: $domino->sinceMs(),
@@ -303,7 +319,8 @@ final class DominoDriver extends RoomGameDriver
             line: self::lineOf($hand),
             first: $hand?->first,
             ends: $hand === null ? [] : array_map(static fn (string $end, int $number): array => ['end' => $end, 'number' => $number], array_keys($hand->ends()), array_values($hand->ends())),
-            boneyard: self::boneyardOf($domino),
+            boneyard: self::boneyardOf($domino, $hand),
+            pile: self::pileOf($domino),
             last: $hand?->last === null ? null : new RoomDominoLastData(
                 $hand->last['seat'],
                 $hand->last['kind'],
@@ -333,7 +350,7 @@ final class DominoDriver extends RoomGameDriver
     {
         $tally = $domino->ledger instanceof DominoTally ? $domino->ledger : throw new LogicException('A game of «Telefon 365» keeps a tally.');
         $table = $domino->table;
-        $hand = $domino->hand();
+        $hand = self::shown($domino);
         $counts = $hand?->counts() ?? [];
         $armed = static fn (string $arm): array => array_map(static fn (array $armed): array => ['tile' => $armed['tile']->name(), 'near' => $armed['near'], 'far' => $armed['far']], $hand?->arms[$arm] ?? []);
 
@@ -347,7 +364,7 @@ final class DominoDriver extends RoomGameDriver
                 return new RoomDomino365SideData($place['side'], $table->seatsOf($place['side']), $side['balance'], $side['lined'], $place['place']);
             }, $tally->standing()),
             bank: $tally->bank,
-            hand: self::handOf($hand),
+            hand: self::handOf($domino, $hand),
             ply: $domino->ply,
             turn: $domino->turn(),
             since_ms: $domino->sinceMs(),
@@ -359,7 +376,8 @@ final class DominoDriver extends RoomGameDriver
             ends: $hand === null ? [] : array_map(static fn (string $end, int $number): array => ['end' => $end, 'number' => $number, 'counts' => $counts[$end] ?? 0], array_keys($hand->ends()), array_values($hand->ends())),
             sum: $hand?->sum() ?? 0,
             scored: self::scoredOf($table, $hand),
-            boneyard: self::boneyardOf($domino),
+            boneyard: self::boneyardOf($domino, $hand),
+            pile: self::pileOf($domino),
             last: $hand?->last === null ? null : new RoomDomino365LastData(
                 $hand->last['seat'],
                 $hand->last['kind'],
@@ -390,20 +408,85 @@ final class DominoDriver extends RoomGameDriver
     private static function seatsOf(RoomGame $game, DominoGame $domino): array
     {
         $seats = self::seats($game);
-        $hand = $domino->hand();
 
         return array_map(static fn (int $seat): RoomDominoSeatData => new RoomDominoSeatData(
             $seat,
             $seats[$seat],
             $domino->table->sideOf($seat),
-            $hand === null ? 0 : count($hand->tiles[$seat]),
+            $domino->held($seat),
             $domino->standing($seat),
         ), array_keys($seats));
     }
 
-    private static function handOf(?DominoHand $hand): ?RoomDominoHandData
+    /**
+     * The hand the state shows: the one open or last — none while a hand's
+     * tiles are being taken, or the game stopped in a deal, whose hand is
+     * the one being dealt (ADR 038 decisions 133, 134).
+     *
+     * @param  DominoGame<DominoAccount>  $domino
+     */
+    private static function shown(DominoGame $domino): ?DominoHand
     {
+        return $domino->dealing() === null ? $domino->hand() : null;
+    }
+
+    /**
+     * The hand's number, when it opened, who opens it and why — of the hand
+     * being dealt in a deal: when its first pile was laid, and its opener as
+     * far as the rules know before the deal stands (decision 133).
+     *
+     * @param  DominoGame<DominoAccount>  $domino
+     */
+    private static function handOf(DominoGame $domino, ?DominoHand $hand): ?RoomDominoHandData
+    {
+        $dealing = $domino->dealing();
+
+        if ($dealing !== null) {
+            [$opener, $why] = $domino->dealOpener();
+
+            return new RoomDominoHandData($dealing->hand, $domino->dealOpensMs(), $opener, $why);
+        }
+
         return $hand === null ? null : new RoomDominoHandData($hand->number, $hand->opensMs, $hand->opener, $hand->why);
+    }
+
+    /**
+     * The pile of a game taken by hand as every viewer sees it (ADR 038
+     * decisions 110, 118–119, 122, 132): its seal, who took each place and
+     * whether the server took it, the deal's flag while seats take, R4's
+     * reasons and the next try's moment for a thrown deal, the seat to move
+     * while it is to draw — and a place's tile and the salt only once the
+     * pile is open. Null for a game dealt by the server, and before its
+     * first pile.
+     *
+     * @param  DominoGame<DominoAccount>  $domino
+     */
+    private static function pileOf(DominoGame $domino): ?RoomDominoPileData
+    {
+        $pile = $domino->pile;
+
+        if ($pile === null) {
+            return null;
+        }
+
+        $open = $domino->pileOpen();
+
+        return new RoomDominoPileData(
+            hand: $pile->hand,
+            try: $pile->try,
+            seal: $pile->seal(),
+            each: RoomTable::HAND,
+            until_ms: $domino->dealUntilMs(),
+            places: array_map(static fn (int $place): array => [
+                'place' => $place,
+                'by' => $pile->by[$place] ?? null,
+                'stood_in' => isset($pile->stoodIn[$place]),
+                'tile' => $open ? $pile->tileAt($place)->name() : null,
+            ], range(1, DominoPile::PLACES)),
+            thrown: $pile->thrown === null ? null : ['why' => $pile->thrown, 'until_ms' => (int) $domino->thrownUntilMs()],
+            open: $open ? ['salt' => $pile->saltHex()] : null,
+            draw: $domino->drawing(),
+        );
     }
 
     /**
@@ -420,10 +503,8 @@ final class DominoDriver extends RoomGameDriver
      * @param  DominoGame<DominoAccount>  $domino
      * @return array{tiles: int, reserve: int, closed: bool}
      */
-    private static function boneyardOf(DominoGame $domino): array
+    private static function boneyardOf(DominoGame $domino, ?DominoHand $hand): array
     {
-        $hand = $domino->hand();
-
         return [
             'tiles' => $hand === null ? 0 : count($hand->boneyard),
             'reserve' => $domino->reserve(),
@@ -449,6 +530,16 @@ final class DominoDriver extends RoomGameDriver
      * takes (422 otherwise, one answer for every refusal); a `yield` the
      * seat may make; a `back` from a seat that is away, at the ply the game
      * stands at.
+     *
+     * In a game taken by hand (ADR 038 decisions 112, 121, 135) a `take` in
+     * the phase `deal`, before its flag, by a seat holding fewer than seven,
+     * of a free place, naming a ply from the pile's laying to the game's —
+     * `late` otherwise, a lost race included —; a `draw` of the seat to
+     * move in its turn at the game's ply before its flag — `late`
+     * otherwise — while it is to draw, of as many free places as it takes,
+     * none twice — the one 422 otherwise. A take or a draw sent to a game
+     * dealt by the server is `late`. Every accepted act is stored at the
+     * game's ply.
      */
     public function act(RoomGame $game, RoomPlayer $row, RoomActData $act, int $nowMs): array
     {
@@ -464,14 +555,63 @@ final class DominoDriver extends RoomGameDriver
             return $domino->away($seat) ? [RoomActStatus::Accepted, $domino->ply] : $late;
         }
 
+        if ($act->kind === RoomActKind::Take) {
+            return self::mayTake($domino, $seat, $act, $nowMs) ? [RoomActStatus::Accepted, $domino->ply] : $late;
+        }
+
         $flag = $domino->flagMs();
         $mine = $domino->turn() === $seat && $act->ply === $domino->ply && $flag !== null && $nowMs < $flag;
 
         return match ($act->kind) {
-            RoomActKind::Play => $mine ? (self::takes($domino, $act->path ?? [], $nowMs) ? [RoomActStatus::Accepted, $domino->ply] : throw ValidationException::withMessages(['path' => __('rooms.domino.illegal')])) : $late,
+            RoomActKind::Play => $mine ? (self::takes($domino, $act->names() ?? [], $nowMs) ? [RoomActStatus::Accepted, $domino->ply] : throw ValidationException::withMessages(['path' => __('rooms.domino.illegal')])) : $late,
             RoomActKind::Yield => $mine && $domino->mayGive() ? [RoomActStatus::Accepted, $domino->ply] : $late,
+            RoomActKind::Draw => $mine && $domino->byHand() ? (self::mayDraw($domino, $act->path ?? []) ? [RoomActStatus::Accepted, $domino->ply] : throw ValidationException::withMessages(['path' => __('rooms.domino.illegal')])) : $late,
             default => $late,
         };
+    }
+
+    /**
+     * A seat's take (decisions 110–112, 121): the pile being dealt, before
+     * its flag; a ply from the pile's laying to the game's; a seat holding
+     * fewer than seven; a free place.
+     *
+     * @param  DominoGame<DominoAccount>  $domino
+     */
+    private static function mayTake(DominoGame $domino, int $seat, RoomActData $act, int $nowMs): bool
+    {
+        $pile = $domino->phase === RoomDominoPhase::Deal ? $domino->dealing() : null;
+        $flag = $domino->dealUntilMs();
+        $place = $act->path[0] ?? null;
+
+        return $pile !== null && $flag !== null && $nowMs < $flag
+            && $act->ply !== null && $act->ply >= $pile->laidPly && $act->ply <= $domino->ply
+            && $pile->held($seat) < RoomTable::HAND
+            && is_int($place) && $pile->isFree($place);
+    }
+
+    /**
+     * Whether the seat to move, to draw, may draw these places (decisions
+     * 115, 121): as many as its draw takes, free, none twice.
+     *
+     * @param  DominoGame<DominoAccount>  $domino
+     * @param  list<int|string>  $path
+     */
+    private static function mayDraw(DominoGame $domino, array $path): bool
+    {
+        $drawing = $domino->drawing();
+        $pile = $domino->pile;
+
+        if ($drawing === null || $pile === null || count($path) !== $drawing['take'] || count(array_unique($path)) !== count($path)) {
+            return false;
+        }
+
+        foreach ($path as $place) {
+            if (! is_int($place) || ! $pile->isFree($place)) {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     /**
@@ -519,6 +659,14 @@ final class DominoDriver extends RoomGameDriver
     {
         $domino = $this->replay($game, $this->turnMoment($game, $nowMs));
         $thinkMs = Config::integer('elifba.rooms.domino.think_ms');
+
+        if ($domino->phase === RoomDominoPhase::Deal) {
+            // Decisions 113, 136: the places it owes, chosen under the lock and with no least time — nothing hidden is read.
+            $due = $domino->serverTakesFrom($thinkMs);
+
+            return $due === null ? null : ['ply' => $domino->ply, 'due_ms' => $due, 'least_ms' => 0, 'locked' => true];
+        }
+
         $due = $domino->serverPlaysFrom($thinkMs);
 
         // Stored no sooner than think_ms after the search began, so its time never tells what the seat held (ADR 038 decision 7).
@@ -530,20 +678,56 @@ final class DominoDriver extends RoomGameDriver
      * at the game's level for a computer's seat, at «Orta» for a player's —
      * with the game's random source for that ply, so a play chosen twice is
      * the same play. It never gives the opening and never comes back.
+     *
+     * In a game taken by hand (decisions 113, 117, 136): in a deal, a
+     * `take` of each place the server owes — for the seats it plays once
+     * the players are done, and at the flag for every seat short —, seat by
+     * seat in the order of the seats, `[place, seat]`; for a seat that is to
+     * draw, its `draw`. Either way the places are drawn among the free ones
+     * by the game's random source for that ply from their numbers alone
+     * (`DominoPlaces`): no layout, no hand, no view.
      */
     public function computerChoice(RoomGame $game, int $nowMs): ?array
     {
         $domino = $this->replay($game, $this->turnMoment($game, $nowMs));
+        $random = RoomSeed::computer($game->id, $domino->ply);
+
+        if ($domino->phase === RoomDominoPhase::Deal) {
+            $pile = $domino->dealing();
+            $takes = $domino->serverTakes($nowMs, Config::integer('elifba.rooms.domino.think_ms'));
+
+            if ($pile === null || $takes === []) {
+                return null;
+            }
+
+            $places = DominoPlaces::chosen($pile->free(), array_sum($takes), $random);
+            $acts = [];
+
+            foreach ($takes as $seat => $count) {
+                foreach (array_splice($places, 0, $count) as $place) {
+                    $acts[] = ['kind' => RoomActKind::Take, 'path' => [$place, $seat]];
+                }
+            }
+
+            return $acts === [] ? null : $acts;
+        }
+
         $seat = $domino->turn();
 
         if ($seat === null) {
             return null;
         }
 
-        $level = $domino->standing($seat) === RoomSeatStanding::Computer ? ($game->computer ?? RoomSeats::ALONE) : self::STAND_IN;
-        $choice = DominoEngine::choose($domino->view($seat), $level, RoomSeed::computer($game->id, $domino->ply));
+        $drawing = $domino->drawing();
 
-        return ['kind' => RoomActKind::Play, 'path' => DominoEngine::path($choice)];
+        if ($drawing !== null && $domino->pile !== null) {
+            return [['kind' => RoomActKind::Draw, 'path' => DominoPlaces::chosen($domino->pile->free(), $drawing['take'], $random)]];
+        }
+
+        $level = $domino->standing($seat) === RoomSeatStanding::Computer ? ($game->computer ?? RoomSeats::ALONE) : self::STAND_IN;
+        $choice = DominoEngine::choose($domino->view($seat), $level, $random);
+
+        return [['kind' => RoomActKind::Play, 'path' => DominoEngine::path($choice)]];
     }
 
     /** The turn's time, the table, the computer's level and the balances the game ended with, by side. */
@@ -598,17 +782,41 @@ final class DominoDriver extends RoomGameDriver
             $game->reveal_ms,
             max(1, Config::integer('elifba.rooms.domino.away_after')),
             $endedMs,
-            array_values(array_filter($acts->map(static fn (RoomAct $act): ?DominoAct => match ($act->kind) {
-                RoomActKind::Play => DominoAct::play($act->ply, $act->path ?? [], $act->acted_ms, $act->room_player_id === null),
-                RoomActKind::Yield => DominoAct::yield($act->ply, $act->acted_ms),
-                RoomActKind::Back => ($seat = self::seatOf($game, $act->room_player_id)) === null ? null : DominoAct::back($seat, $act->ply, $act->acted_ms),
-                default => null,
-            })->all())),
+            self::actsOf($game),
             $nowMs,
+            $game->deal_ms,
+            $game->deal_ms === null ? null : DominoPile::salts($game->seed),
         );
         $this->replays[$game] = ['key' => $key, 'game' => $domino];
 
         return $domino;
+    }
+
+    /**
+     * A domino game's acts as the replay reads them, in the order received
+     * (decisions 121, 135): a play's tile names, a take's place and the
+     * seat — the sender's, or the one a row the server wrote names —, a
+     * draw's places; a kind the game does not know is not read.
+     *
+     * @return list<DominoAct>
+     */
+    public static function actsOf(RoomGame $game): array
+    {
+        return array_values(array_filter($game->acts->map(static function (RoomAct $act) use ($game): ?DominoAct {
+            $places = $act->places();
+            $stoodIn = $act->room_player_id === null;
+
+            return match ($act->kind) {
+                RoomActKind::Play => DominoAct::play($act->ply, $act->names() ?? [], $act->acted_ms, $stoodIn),
+                RoomActKind::Yield => DominoAct::yield($act->ply, $act->acted_ms),
+                RoomActKind::Back => ($seat = self::seatOf($game, $act->room_player_id)) === null ? null : DominoAct::back($seat, $act->ply, $act->acted_ms),
+                RoomActKind::Take => ($seat = $stoodIn ? ($places[1] ?? null) : self::seatOf($game, $act->room_player_id)) === null || ! isset($places[0])
+                    ? null
+                    : DominoAct::take($act->ply, $places[0], $seat, $act->acted_ms, $stoodIn),
+                RoomActKind::Draw => DominoAct::draw($act->ply, $places, $act->acted_ms, $stoodIn),
+                default => null,
+            };
+        })->all()));
     }
 
     /**
@@ -654,7 +862,7 @@ final class DominoDriver extends RoomGameDriver
      */
     private static function mine(DominoGame $domino, int $seat): RoomDominoMineData
     {
-        $hand = $domino->hand();
+        $hand = self::shown($domino);
         $turn = $domino->turn() === $seat;
         $legal = $turn ? $domino->legal() : [];
 
@@ -665,7 +873,22 @@ final class DominoDriver extends RoomGameDriver
             legal: $legal === [] ? null : array_map(static fn (array $play): array => ['tile' => $play['tile']->name(), 'ends' => $play['ends']], $legal),
             may_yield: $turn && $domino->mayGive(),
             away: $domino->away($seat),
+            draw: self::drawOf($domino, $seat),
         );
+    }
+
+    /**
+     * How many places a seat's draw takes, in its own turn while it is to
+     * draw (decision 115); null otherwise.
+     *
+     * @param  DominoGame<DominoAccount>  $domino
+     * @return array{take: int}|null
+     */
+    private static function drawOf(DominoGame $domino, int $seat): ?array
+    {
+        $drawing = $domino->drawing();
+
+        return $drawing === null || $drawing['seat'] !== $seat ? null : ['take' => $drawing['take']];
     }
 
     /**
@@ -678,7 +901,7 @@ final class DominoDriver extends RoomGameDriver
      */
     private static function telefonMine(DominoGame $domino, int $seat): RoomDomino365MineData
     {
-        $hand = $domino->hand();
+        $hand = self::shown($domino);
         $turn = $domino->turn() === $seat;
         $legal = $turn ? $domino->legal() : [];
         $together = $turn ? $domino->together() : [];
@@ -693,6 +916,7 @@ final class DominoDriver extends RoomGameDriver
             barred: $barred === [] ? null : array_map(static fn (array $bar): array => ['tile' => $bar['tile']->name(), 'end' => $bar['end'], 'why' => $bar['why']], $barred),
             may_yield: $turn && $domino->mayGive(),
             away: $domino->away($seat),
+            draw: self::drawOf($domino, $seat),
         );
     }
 

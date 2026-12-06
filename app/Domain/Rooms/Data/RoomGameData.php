@@ -27,7 +27,7 @@ use InvalidArgumentException;
  *
  * @phpstan-import-type RoomClockLevelArray from RoomClockLevelData
  *
- * @phpstan-type RoomGameArray array{kind: string, id: string, mechanic: string, difficulty: int, rounds?: int, clock?: RoomClockLevelArray, turn_ms?: int, table?: string, target?: int, computer?: int|null, phase: string}
+ * @phpstan-type RoomGameArray array{kind: string, id: string, mechanic: string, difficulty: int, rounds?: int, clock?: RoomClockLevelArray, turn_ms?: int, deal_ms?: int|null, table?: string, target?: int, computer?: int|null, phase: string}
  */
 final readonly class RoomGameData
 {
@@ -38,6 +38,7 @@ final readonly class RoomGameData
      * @param  int|null  $turn_ms  a domino game's turn
      * @param  RoomTable|null  $table  a domino game's table
      * @param  int|null  $target  a domino game's: the balance that ends it
+     * @param  int|null  $deal_ms  a domino game's taken by hand: a deal's time (Y13, ADR 038 decisions 120, 122); null: dealt by the server, and for every other kind
      */
     public function __construct(
         public string $id,
@@ -50,6 +51,7 @@ final readonly class RoomGameData
         public ?int $turn_ms = null,
         public ?RoomTable $table = null,
         public ?int $target = null,
+        public ?int $deal_ms = null,
     ) {
         $kind = $this->kind();
         $race = $kind === RoomGameKind::Race;
@@ -59,7 +61,7 @@ final readonly class RoomGameData
             throw new InvalidArgumentException('A race has its rounds; a board game its clock.');
         }
 
-        if ($domino !== ($turn_ms !== null) || $domino !== ($table !== null) || $domino !== ($target !== null)) {
+        if ($domino !== ($turn_ms !== null) || $domino !== ($table !== null) || $domino !== ($target !== null) || (! $domino && $deal_ms !== null)) {
             throw new InvalidArgumentException('A domino game has its turn, its table and its target, and nothing else has them.');
         }
     }
@@ -69,7 +71,7 @@ final readonly class RoomGameData
         return match ($game->mechanic->kind()) {
             RoomGameKind::Race => new self($game->id, $game->mechanic, $game->difficulty, $game->rounds->count(), $phase),
             RoomGameKind::Board => new self($game->id, $game->mechanic, $game->difficulty, null, $phase, self::clockOf($game), $game->computer),
-            RoomGameKind::Domino => new self($game->id, $game->mechanic, $game->difficulty, null, $phase, null, $game->computer, $game->turn_ms, $game->dominoTable(), DominoDriver::variantOf($game)->target()),
+            RoomGameKind::Domino => new self($game->id, $game->mechanic, $game->difficulty, null, $phase, null, $game->computer, $game->turn_ms, $game->dominoTable(), DominoDriver::variantOf($game)->target(), $game->deal_ms),
         };
     }
 
@@ -110,6 +112,7 @@ final readonly class RoomGameData
             $data['turn_ms'] ?? null,
             isset($data['table']) ? RoomTable::from($data['table']) : null,
             $data['target'] ?? null,
+            $data['deal_ms'] ?? null,
         );
     }
 
@@ -121,7 +124,7 @@ final readonly class RoomGameData
         $head = ['kind' => $this->kind()->value, 'id' => $this->id, 'mechanic' => $this->mechanic->value, 'difficulty' => $this->difficulty];
 
         return match (true) {
-            $this->table !== null => [...$head, 'turn_ms' => (int) $this->turn_ms, 'table' => $this->table->value, 'target' => (int) $this->target, 'computer' => $this->computer?->value, 'phase' => $this->phase->value],
+            $this->table !== null => [...$head, 'turn_ms' => (int) $this->turn_ms, 'deal_ms' => $this->deal_ms, 'table' => $this->table->value, 'target' => (int) $this->target, 'computer' => $this->computer?->value, 'phase' => $this->phase->value],
             $this->clock !== null => [...$head, 'clock' => $this->clock->toArray(), 'computer' => $this->computer?->value, 'phase' => $this->phase->value],
             default => [...$head, 'rounds' => (int) $this->rounds, 'phase' => $this->phase->value],
         };

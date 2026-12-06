@@ -481,6 +481,8 @@ const dominoGameBase = {
     difficulty,
     /** A turn's time: the game's level (ADR 038 decision 22). */
     turn_ms: z.number().int().positive(),
+    /** A deal's time in a game whose tiles are taken by hand (v 13, ADR 038 decision 120); null: dealt by the server. */
+    deal_ms: z.number().int().positive().nullable(),
     table: RoomTable,
     /** The balance that ends the game (R25). */
     target: z.number().int().positive(),
@@ -829,12 +831,24 @@ export const RoomOpenerWhy = z.enum([
     'given',
 ]);
 
-/** The hand that is open, or was last: its number from 1, when it opened, who opens it and why. */
-export const RoomDominoHand = z.strictObject({
+const handShape = {
     number: z.number().int().positive(),
     opens_ms: moment,
     opener: seatNumber,
     why: RoomOpenerWhy,
+};
+
+/** The hand that is open, or was last: its number from 1, when it opened, who opens it and why. */
+export const RoomDominoHand = z.strictObject(handShape);
+
+/**
+ * The hand being dealt (v 13, ADR 038 decision 133): when its first pile
+ * was laid, and its opener null while the deal decides it — `why` the rule
+ * asked first. Also the hand of a game stopped in a deal.
+ */
+export const RoomDominoHandDealt = z.strictObject({
+    ...handShape,
+    opener: seatNumber.nullable(),
 });
 
 /** A tile in the line, as it lies: the number at its left and at its right. */
@@ -856,6 +870,92 @@ export const RoomDominoBoneyard = z.strictObject({
     reserve: count,
     closed: z.boolean(),
 });
+
+/** A place of a face-down pile: its number, `1`–`28` (ADR 038 decision 108). */
+export const RoomDominoPlaceNumber = z.number().int().min(1).max(28);
+
+const sha256 = z.string().regex(/^[0-9a-f]{64}$/);
+
+/**
+ * A place of the pile (decisions 110, 119): who took it — at the deal or as
+ * a draw —, whether the server took it for that seat, and its tile only
+ * once the pile is open.
+ */
+export const RoomDominoPlace = z.strictObject({
+    place: RoomDominoPlaceNumber,
+    by: seatNumber.nullable(),
+    stood_in: z.boolean(),
+    tile: tile.nullable(),
+});
+
+/** Why R4 (T2) threw a deal: a seat's five or more doubles, or its five or more tiles of one number. */
+export const RoomDominoThrownWhy = z.union([
+    z.strictObject({ seat: seatNumber, doubles: count }),
+    z.strictObject({ seat: seatNumber, number: pips, tiles: count }),
+]);
+
+/**
+ * The face-down pile of a game taken by hand (v 13, ADR 038 decisions
+ * 108–122, 132), the same for every viewer: whose pile it is, its seal,
+ * how many tiles a seat takes, the deal's flag while seats take, every
+ * place, R4's reasons for a thrown deal and when the next pile is laid,
+ * the salt once the pile is open, and the seat to move while it is to
+ * draw. A tile under a place only in an open pile.
+ */
+export const RoomDominoPile = z
+    .strictObject({
+        hand: z.number().int().positive(),
+        try: count,
+        seal: sha256,
+        each: z.literal(7),
+        until_ms: moment.nullable(),
+        places: z.array(RoomDominoPlace).length(28),
+        thrown: z
+            .strictObject({
+                why: z.array(RoomDominoThrownWhy).min(1),
+                until_ms: moment,
+            })
+            .nullable(),
+        open: z.strictObject({ salt: sha256 }).nullable(),
+        draw: z
+            .strictObject({
+                seat: seatNumber,
+                take: z.number().int().min(1).max(2),
+            })
+            .nullable(),
+    })
+    .superRefine((pile, context) => {
+        const tiles = pile.places.flatMap((place) =>
+            place.tile === null ? [] : [place.tile],
+        );
+        const wrong = [
+            pile.places.some((place, index) => place.place !== index + 1) &&
+                'A pile has its 28 places, in their order.',
+            pile.places.some((place) => place.by === null && place.stood_in) &&
+                'Only a taken place was taken by the server.',
+            (pile.open === null
+                ? tiles.length > 0
+                : tiles.length !== 28 || new Set(tiles).size !== 28) &&
+                'A pile shows every tile once it is open, and none before.',
+            pile.thrown !== null &&
+                (pile.open === null || pile.until_ms !== null) &&
+                'A thrown deal is open, and is taken from no more.',
+            pile.until_ms !== null &&
+                pile.open !== null &&
+                'An open pile is taken from no more.',
+            pile.draw !== null &&
+                (pile.until_ms !== null || pile.thrown !== null) &&
+                'A seat draws after the deal.',
+        ].find((message) => message !== false);
+
+        if (wrong) {
+            context.addIssue({
+                code: 'custom',
+                message: wrong,
+                path: ['places'],
+            });
+        }
+    });
 
 /** A seat that drew — how many, never which — or passed after the latest act, by itself (decisions 18, 68). */
 const RoomDominoThen = z.strictObject({
@@ -908,6 +1008,8 @@ const mineShape = {
     /** Whether the seat may give the opening to its partner («Sən aç», R9). */
     may_yield: z.boolean(),
     away: z.boolean(),
+    /** In its own turn while it is to draw (v 13, ADR 038 decision 115): how many places its draw takes; `legal` is then null. */
+    draw: z.strictObject({ take: z.number().int().min(1).max(2) }).nullable(),
 };
 
 function heldOnly(
@@ -915,6 +1017,7 @@ function heldOnly(
         tiles: string[];
         drawn: string[];
         legal: { tile: string }[] | null;
+        draw: { take: number } | null;
     },
     context: z.RefinementCtx,
 ): void {
@@ -931,6 +1034,14 @@ function heldOnly(
             path: ['tiles'],
         });
     }
+
+    if (mine.draw !== null && mine.legal !== null) {
+        context.addIssue({
+            code: 'custom',
+            message: 'A seat that is to draw has no play.',
+            path: ['draw'],
+        });
+    }
 }
 
 /**
@@ -941,14 +1052,25 @@ function heldOnly(
  */
 export const RoomDominoMine = z.strictObject(mineShape).superRefine(heldOnly);
 
-/** A seat's own part outside the phase `play`: nothing to play and no opening to give. */
+/** A seat's own part outside the phase `play`: nothing to play, no opening to give, nothing to draw. */
 const RoomDominoMineIdle = z
     .strictObject({
         ...mineShape,
         legal: z.null(),
         may_yield: z.literal(false),
+        draw: z.null(),
     })
     .superRefine(heldOnly);
+
+/** A seat's own part in a deal (decision 111): its tiles lie face down, so none is named. */
+const RoomDominoMineDealt = z.strictObject({
+    ...mineShape,
+    tiles: z.array(tile).length(0),
+    drawn: z.array(tile).length(0),
+    legal: z.null(),
+    may_yield: z.literal(false),
+    draw: z.null(),
+});
 
 /** How a hand ended (R14–R19, decision 65). */
 export const RoomHandEnding = z.enum(['finished', 'blocked', 'tied', 'void']);
@@ -1105,7 +1227,7 @@ const dominoBase = {
     /** In the server's order, by balance and then by side: a page never sorts them. */
     sides: z.array(RoomDominoSide).min(2).max(4),
     bank: count,
-    /** The turn acts stored — plays and gives — over the whole game. */
+    /** The acts stored that moved the game — plays and gives; from v 13 in a game taken by hand takes and draws too (decision 121). */
     ply: count,
     /** From the left end to the right, each tile as it lies. */
     line: z.array(RoomDominoPlaced).max(28),
@@ -1114,6 +1236,8 @@ const dominoBase = {
     /** Empty before the first tile. */
     ends: z.array(RoomDominoLineEnd).max(2),
     boneyard: RoomDominoBoneyard,
+    /** The face-down pile of a game taken by hand (v 13); null in a dealt game, and in the countdown. */
+    pile: RoomDominoPile.nullable(),
     last: RoomDominoLast.nullable(),
 };
 
@@ -1124,14 +1248,32 @@ function dominoHolds(
         first: number | null;
         ends: unknown[];
         turn: number | null;
+        pile: { draw: { seat: number } | null } | null;
         mine: {
             seat: number;
             legal: unknown[] | null;
             may_yield: boolean;
+            draw: unknown;
         } | null;
     },
     context: z.RefinementCtx,
 ): void {
+    const drawing = domino.pile?.draw ?? null;
+
+    if (
+        (drawing !== null && drawing.seat !== domino.turn) ||
+        (domino.mine !== null &&
+            domino.mine.draw !== null &&
+            drawing?.seat !== domino.mine.seat)
+    ) {
+        context.addIssue({
+            code: 'custom',
+            message:
+                'Only the seat to move is to draw, and only it is told so.',
+            path: ['pile'],
+        });
+    }
+
     if (domino.seats.some((seat, index) => seat.seat !== index)) {
         context.addIssue({
             code: 'custom',
@@ -1171,12 +1313,34 @@ function dominoHolds(
     }
 }
 
+/** A deal is of the hand its pile is for, taken from until its flag or thrown. */
+function dealtPile(
+    domino: {
+        hand: { number: number };
+        pile: { hand: number; until_ms: number | null; thrown: unknown };
+    },
+    context: z.RefinementCtx,
+): void {
+    if (
+        domino.hand.number !== domino.pile.hand ||
+        (domino.pile.until_ms === null && domino.pile.thrown === null)
+    ) {
+        context.addIssue({
+            code: 'custom',
+            message:
+                'A deal is of the hand it lays, taken from until its flag or thrown.',
+            path: ['pile'],
+        });
+    }
+}
+
 /** Before the first hand opens at `starts_ms`: nothing dealt or played, no sheet, no result. */
 const RoomDominoCountdown = z
     .strictObject({
         phase: z.literal('countdown'),
         ...dominoBase,
         hand: z.null(),
+        pile: z.null(),
         turn: z.null(),
         since_ms: z.null(),
         flag_ms: z.null(),
@@ -1189,6 +1353,32 @@ const RoomDominoCountdown = z
         result: z.null(),
     })
     .superRefine(dominoHolds);
+
+/**
+ * A hand's tiles being taken by hand (v 13, ADR 038 decisions 110–114):
+ * the hand being dealt and its pile, every seat's count the places it
+ * took, the viewer's own tiles face down; nothing played, nobody to move.
+ * Also the pause after a deal R4 threw, its pile open.
+ */
+const RoomDominoDeal = z
+    .strictObject({
+        phase: z.literal('deal'),
+        ...dominoBase,
+        hand: RoomDominoHandDealt,
+        turn: z.null(),
+        since_ms: z.null(),
+        flag_ms: z.null(),
+        line: z.array(RoomDominoPlaced).length(0),
+        first: z.null(),
+        ends: z.array(RoomDominoLineEnd).length(0),
+        pile: RoomDominoPile,
+        last: z.null(),
+        mine: RoomDominoMineDealt.nullable(),
+        sheet: z.null(),
+        result: z.null(),
+    })
+    .superRefine(dominoHolds)
+    .superRefine(dealtPile);
 
 /** A hand being played: the hand, the seat to move, since when and its flag; the seat to move's own plays. */
 const RoomDominoPlay = z
@@ -1225,7 +1415,7 @@ const RoomDominoOver = z
     .strictObject({
         phase: z.literal('over'),
         ...dominoBase,
-        hand: RoomDominoHand.nullable(),
+        hand: RoomDominoHandDealt.nullable(),
         turn: z.null(),
         since_ms: z.null(),
         flag_ms: z.null(),
@@ -1244,6 +1434,7 @@ const RoomDominoOver = z
  */
 export const RoomDomino = z.discriminatedUnion('phase', [
     RoomDominoCountdown,
+    RoomDominoDeal,
     RoomDominoPlay,
     RoomDominoPause,
     RoomDominoOver,
@@ -1277,11 +1468,19 @@ export const RoomDomino365OpenerWhy = z.enum([
     'given',
 ]);
 
-const RoomDomino365Hand = z.strictObject({
+const hand365Shape = {
     number: z.number().int().positive(),
     opens_ms: moment,
     opener: seatNumber,
     why: RoomDomino365OpenerWhy,
+};
+
+const RoomDomino365Hand = z.strictObject(hand365Shape);
+
+/** The hand being dealt (v 13, decision 133): its opener null while the deal decides it. */
+const RoomDomino365HandDealt = z.strictObject({
+    ...hand365Shape,
+    opener: seatNumber.nullable(),
 });
 
 /** A tile on an arm of the telephone: `near` the number toward it, `far` the one open beyond. */
@@ -1382,6 +1581,8 @@ const mine365Shape = {
     barred: z.array(RoomDomino365Barred).min(1).nullable(),
     may_yield: z.boolean(),
     away: z.boolean(),
+    /** In its own turn while it is to draw (v 13, decision 115): one place a draw (T16). */
+    draw: z.strictObject({ take: z.literal(1) }).nullable(),
 };
 
 function heldOnly365(
@@ -1391,9 +1592,18 @@ function heldOnly365(
         legal: { tile: string }[] | null;
         together: { tile: string }[][] | null;
         barred: { tile: string }[] | null;
+        draw: { take: number } | null;
     },
     context: z.RefinementCtx,
 ): void {
+    if (mine.draw !== null && mine.legal !== null) {
+        context.addIssue({
+            code: 'custom',
+            message: 'A seat that is to draw has no play.',
+            path: ['draw'],
+        });
+    }
+
     const held = new Set(mine.tiles);
     const named = [
         ...mine.drawn,
@@ -1435,8 +1645,21 @@ const RoomDomino365MineIdle = z
         together: z.null(),
         barred: z.null(),
         may_yield: z.literal(false),
+        draw: z.null(),
     })
     .superRefine(heldOnly365);
+
+/** A seat's own part in a deal (decision 111): its tiles lie face down. */
+const RoomDomino365MineDealt = z.strictObject({
+    ...mine365Shape,
+    tiles: z.array(tile).length(0),
+    drawn: z.array(tile).length(0),
+    legal: z.null(),
+    together: z.null(),
+    barred: z.null(),
+    may_yield: z.literal(false),
+    draw: z.null(),
+});
 
 /** A change of the account of «Telefon 365» (decisions 18, 35): no «13», no «gözləmə». */
 export const RoomDomino365LedgerLine = z.enum([
@@ -1566,6 +1789,8 @@ const domino365Base = {
     sum: count,
     scored: z.array(RoomDomino365Scored).min(2).max(4),
     boneyard: RoomDomino365Boneyard,
+    /** The face-down pile of a game taken by hand (v 13); null in a dealt game, and in the countdown. */
+    pile: RoomDominoPile.nullable(),
     last: RoomDomino365Last.nullable(),
 };
 
@@ -1581,12 +1806,14 @@ function domino365Holds(
         sum: number;
         scored: { side: number }[];
         turn: number | null;
+        pile: { draw: { seat: number } | null } | null;
         mine: {
             seat: number;
             legal: unknown[] | null;
             together: unknown[] | null;
             barred: unknown[] | null;
             may_yield: boolean;
+            draw: unknown;
         } | null;
     },
     context: z.RefinementCtx,
@@ -1645,6 +1872,7 @@ const RoomDomino365Countdown = z
         phase: z.literal('countdown'),
         ...domino365Base,
         hand: z.null(),
+        pile: z.null(),
         turn: z.null(),
         since_ms: z.null(),
         flag_ms: z.null(),
@@ -1658,6 +1886,28 @@ const RoomDomino365Countdown = z
         result: z.null(),
     })
     .superRefine(domino365Holds);
+
+/** A hand's tiles being taken by hand (v 13): «101»'s deal, with the telephone's parts empty. */
+const RoomDomino365Deal = z
+    .strictObject({
+        phase: z.literal('deal'),
+        ...domino365Base,
+        hand: RoomDomino365HandDealt,
+        turn: z.null(),
+        since_ms: z.null(),
+        flag_ms: z.null(),
+        line: z.array(RoomDominoPlaced).length(0),
+        first: z.null(),
+        phone: z.null(),
+        ends: z.array(RoomDomino365LineEnd).length(0),
+        pile: RoomDominoPile,
+        last: z.null(),
+        mine: RoomDomino365MineDealt.nullable(),
+        sheet: z.null(),
+        result: z.null(),
+    })
+    .superRefine(domino365Holds)
+    .superRefine(dealtPile);
 
 const RoomDomino365Play = z
     .strictObject({
@@ -1692,7 +1942,7 @@ const RoomDomino365Over = z
     .strictObject({
         phase: z.literal('over'),
         ...domino365Base,
-        hand: RoomDomino365Hand.nullable(),
+        hand: RoomDomino365HandDealt.nullable(),
         turn: z.null(),
         since_ms: z.null(),
         flag_ms: z.null(),
@@ -1720,6 +1970,7 @@ const RoomDomino365Over = z
 /** A game of «Telefon 365» in the state, one shape per phase, as its viewer may see it. */
 export const RoomDomino365 = z.discriminatedUnion('phase', [
     RoomDomino365Countdown,
+    RoomDomino365Deal,
     RoomDomino365Play,
     RoomDomino365Pause,
     RoomDomino365Over,
@@ -1762,7 +2013,7 @@ export const RoomTaunts = z.strictObject({
 });
 
 /** The state's version: a page that meets another reloads itself (`fetchState`). */
-export const ROOM_STATE_VERSION = 12;
+export const ROOM_STATE_VERSION = 13;
 
 const stateBase = {
     v: z.literal(ROOM_STATE_VERSION),
@@ -1857,6 +2108,7 @@ export const RoomState = z
             match: z.null(),
             domino: z.discriminatedUnion('phase', [
                 RoomDominoCountdown,
+                RoomDominoDeal,
                 RoomDominoPlay,
                 RoomDominoPause,
             ]),
@@ -1883,6 +2135,7 @@ export const RoomState = z
             match: z.null(),
             domino: z.discriminatedUnion('phase', [
                 RoomDomino365Countdown,
+                RoomDomino365Deal,
                 RoomDomino365Play,
                 RoomDomino365Pause,
             ]),
@@ -1901,6 +2154,23 @@ export const RoomState = z
         }),
     ])
     .superRefine((state, context) => {
+        // v 13 (ADR 038 decisions 120, 122): a dealt game has no pile; a game taken by hand has one from its first laying.
+        if (
+            state.game?.kind === 'domino' &&
+            state.domino !== null &&
+            (state.game.deal_ms === null
+                ? state.domino.pile !== null
+                : state.domino.phase !== 'countdown' &&
+                  state.domino.pile === null)
+        ) {
+            context.addIssue({
+                code: 'custom',
+                message:
+                    'A game taken by hand has its pile, and a dealt game none.',
+                path: ['domino', 'pile'],
+            });
+        }
+
         if (state.room.status === 'closed' && state.voice !== null) {
             context.addIssue({
                 code: 'custom',
@@ -2035,8 +2305,10 @@ const playPath = z.union([
  * move with its path, a draw offer or its answer at the ply the device saw,
  * or resigning. From Y5 (ADR 038 decision 16) a domino seat's: a play with
  * its tile and end, «Sən aç» (`yield`) at the ply the device saw, and
- * «Oyuna qayıt» (`back`) at none. Never a player, never `leave`, which the
- * server writes.
+ * «Oyuna qayıt» (`back`) at none. From Y13 (ADR 038 decisions 121, 135),
+ * in a game taken by hand, a place taken at the deal (`take`) and the
+ * places of a draw (`draw`), each an integer 1–28. Never a player, never
+ * `leave`, which the server writes.
  */
 export const RoomAct = z.discriminatedUnion('kind', [
     z.strictObject({
@@ -2079,6 +2351,23 @@ export const RoomAct = z.discriminatedUnion('kind', [
         ply: count,
     }),
     z.strictObject({ event_id: id, game_id: id, kind: z.literal('back') }),
+    z.strictObject({
+        event_id: id,
+        game_id: id,
+        kind: z.literal('take'),
+        ply: count,
+        path: z.tuple([RoomDominoPlaceNumber]),
+    }),
+    z.strictObject({
+        event_id: id,
+        game_id: id,
+        kind: z.literal('draw'),
+        ply: count,
+        path: z.union([
+            z.tuple([RoomDominoPlaceNumber]),
+            z.tuple([RoomDominoPlaceNumber, RoomDominoPlaceNumber]),
+        ]),
+    }),
 ]);
 
 /** The receipt of an act: what was done with it; the match comes with the next state. */
@@ -2120,6 +2409,10 @@ export type RoomDominoSeat = z.infer<typeof RoomDominoSeat>;
 export type RoomDominoSide = z.infer<typeof RoomDominoSide>;
 export type RoomOpenerWhy = z.infer<typeof RoomOpenerWhy>;
 export type RoomDominoHand = z.infer<typeof RoomDominoHand>;
+export type RoomDominoHandDealt = z.infer<typeof RoomDominoHandDealt>;
+export type RoomDominoPlace = z.infer<typeof RoomDominoPlace>;
+export type RoomDominoThrownWhy = z.infer<typeof RoomDominoThrownWhy>;
+export type RoomDominoPile = z.infer<typeof RoomDominoPile>;
 export type RoomDominoPlaced = z.infer<typeof RoomDominoPlaced>;
 export type RoomDominoBoneyard = z.infer<typeof RoomDominoBoneyard>;
 export type RoomDominoLast = z.infer<typeof RoomDominoLast>;

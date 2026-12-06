@@ -23,6 +23,7 @@ use LogicException;
  * @phpstan-import-type Play from DominoRules
  * @phpstan-import-type Pair from DominoRules
  * @phpstan-import-type Then from DominoRules
+ * @phpstan-import-type Draw from DominoRules
  * @phpstan-import-type Count from DominoVariant
  * @phpstan-import-type Laid from DominoVariant
  *
@@ -85,6 +86,13 @@ final class DominoHand
     /** @var array<int, list<DominoTile>> the tiles each seat drew after the latest turn act */
     public private(set) array $drawn = [];
 
+    /**
+     * @var Draw|null in a hand taken by hand, while the seat to move holds no play and may draw: how
+     *                many places its draw takes, and where what follows the latest play stands
+     *                (ADR 038 decision 115); null at every other moment, and always in a dealt hand
+     */
+    public private(set) ?array $draw = null;
+
     public private(set) ?RoomHandEnding $ending = null;
 
     /** Who finished; who made the last play of a blocked or tied hand; a void hand's opener. */
@@ -100,6 +108,7 @@ final class DominoHand
      * @param  DominoVariant<DominoAccount>  $variant
      * @param  int  $number  the hand's number in the game, from 1
      * @param  int  $entitled  the seat that had the right to open, before any «Sən aç»
+     * @param  bool  $taken  the tiles are taken by hand: a seat that holds no play draws by its own act (ADR 038 decision 115)
      */
     private function __construct(
         private readonly DominoVariant $variant,
@@ -109,13 +118,15 @@ final class DominoHand
         public readonly int $entitled,
         public readonly int $opensMs,
         RoomOpenerWhy $why,
+        int $sinceMs,
+        public readonly bool $taken,
     ) {
         $this->tiles = $deal->hands;
         $this->boneyard = $deal->boneyard;
         $this->opener = $entitled;
         $this->why = $why;
         $this->turn = $entitled;
-        $this->sinceMs = $opensMs;
+        $this->sinceMs = $sinceMs;
         $this->scored = array_fill(0, $table->sides(), 0);
     }
 
@@ -124,14 +135,19 @@ final class DominoHand
      * variant (R6–R8): the seat with the right the hand before gave, or
      * the deal's.
      *
+     * In a hand taken by hand (`$taken`, ADR 038 decisions 111, 133) the
+     * deal is the one the taps made, and the opener's turn begins when it
+     * stood (`$sinceMs`), after the hand opened with its first pile.
+     *
      * @param  DominoVariant<DominoAccount>  $variant
      * @param  array{0: int|null, 1: RoomOpenerWhy}|null  $right  the hand before's `next()`; null for a game's first hand
+     * @param  int|null  $sinceMs  when the opener's turn begins: the opening, unless the deal stood later
      */
-    public static function open(DominoVariant $variant, DominoDeal $deal, int $number, ?array $right, int $opensMs): self
+    public static function open(DominoVariant $variant, DominoDeal $deal, int $number, ?array $right, int $opensMs, ?int $sinceMs = null, bool $taken = false): self
     {
         [$seat, $why] = $variant->opener($deal, $right);
 
-        return new self($variant, $deal->table, $number, $deal, $seat, $opensMs, $why);
+        return new self($variant, $deal->table, $number, $deal, $seat, $opensMs, $why, $sinceMs ?? $opensMs, $taken);
     }
 
     /**
@@ -335,10 +351,12 @@ final class DominoHand
                 $this->variant->drawSize(),
                 $this->variant->reserve(),
                 static fn (array $held): bool => $next->playsFor($held) !== [],
+                $this->taken,
             );
             $next->tiles = $follow['tiles'];
             $next->boneyard = $follow['boneyard'];
             $next->drawn = $follow['drawn'];
+            $next->draw = $follow['draw'];
             $then = $follow['then'];
 
             foreach ($then as $step) {
@@ -361,6 +379,80 @@ final class DominoHand
         $next->scored[$this->table->sideOf($seat)] += $score['points'];
         $next->laid = ['pairs' => $pairs, 'points' => $score['points'], 'lined' => $score['lined']];
         $next->last = ['seat' => $seat, 'kind' => 'play', 'tile' => $pairs[0]['tile'], 'end' => $pairs[0]['end'], 'stoodIn' => $stoodIn, 'then' => $then];
+
+        return $next;
+    }
+
+    /**
+     * The seat to move, to draw, takes the tiles under the places it tapped
+     * (ADR 038 decisions 115–116): they go to the front of the boneyard in
+     * the order named, the judge takes its own step — exactly them —, and
+     * what follows the latest play goes on from that seat: it plays, is to
+     * draw again, or passes, and so round the table to a seat that can
+     * play, one that is to draw, or the end of a blocked hand (decision
+     * 137). Null when the judge does not take it: the seat is not to draw,
+     * or the tiles are not as many as its draw takes, distinct and of the
+     * boneyard. A turn's draws are one `draw` event, as a dealt hand's
+     * (decision 139).
+     *
+     * @param  list<DominoTile>  $tiles  in the order their places were named
+     */
+    public function drew(array $tiles, int $atMs): ?self
+    {
+        $seat = $this->turn;
+        $draw = $this->draw;
+        $last = $this->last;
+
+        if ($seat === null || $draw === null || $last === null || count($tiles) !== $draw['take'] || count(array_unique(DominoTile::names($tiles))) !== count($tiles)) {
+            return null;
+        }
+
+        foreach ($tiles as $tile) {
+            if (! in_array($tile, $this->boneyard, true)) {
+                return null;
+            }
+        }
+
+        $next = clone $this;
+        $follow = DominoRules::drew(
+            $this->tiles,
+            [...$tiles, ...array_values(array_filter($this->boneyard, static fn (DominoTile $tile): bool => ! in_array($tile, $tiles, true)))],
+            $this->ends(),
+            $this->closed(),
+            $seat,
+            $draw,
+            $this->variant->drawSize(),
+            $this->variant->reserve(),
+            static fn (array $held): bool => $next->playsFor($held) !== [],
+        );
+        $next->tiles = $follow['tiles'];
+        $next->boneyard = $follow['boneyard'];
+        $next->drawn = $follow['drawn'];
+        $next->draw = $follow['draw'];
+        $next->turn = $follow['turn'];
+        $next->sinceMs = $atMs;
+
+        $events = $next->events;
+        $latest = $events[count($events) - 1] ?? null;
+
+        if ($latest !== null && $latest['kind'] === 'draw' && $latest['seat'] === $seat) {
+            $events[count($events) - 1] = [...$latest, 'count' => $latest['count'] + count($tiles)];
+        } else {
+            $events[] = ['seat' => $seat, 'kind' => 'draw', 'tile' => null, 'end' => null, 'count' => count($tiles)];
+        }
+
+        foreach (array_slice($follow['then'], count($draw['then'])) as $step) {
+            if ($step['passed']) {
+                $events[] = ['seat' => $step['seat'], 'kind' => 'pass', 'tile' => null, 'end' => null, 'count' => 0];
+            }
+        }
+
+        $next->events = $events;
+        $next->last = [...$last, 'then' => $follow['then']];
+
+        if ($follow['turn'] === null) {
+            $next->finish(RoomHandEnding::Blocked, $last['seat'], $atMs);
+        }
 
         return $next;
     }

@@ -20,7 +20,7 @@ use InvalidArgumentException;
  *
  * @phpstan-type RoomDomino365PairArray array{tile: string, end: string}
  * @phpstan-type RoomDomino365BarredArray array{tile: string, end: string, why: string}
- * @phpstan-type RoomDomino365MineArray array{seat: int, tiles: list<string>, drawn: list<string>, legal: list<RoomDominoLegalArray>|null, together: list<list<RoomDomino365PairArray>>|null, barred: list<RoomDomino365BarredArray>|null, may_yield: bool, away: bool}
+ * @phpstan-type RoomDomino365MineArray array{seat: int, tiles: list<string>, drawn: list<string>, legal: list<RoomDominoLegalArray>|null, together: list<list<RoomDomino365PairArray>>|null, barred: list<RoomDomino365BarredArray>|null, may_yield: bool, away: bool, draw: array{take: int}|null}
  */
 final readonly class RoomDomino365MineData
 {
@@ -28,6 +28,7 @@ final readonly class RoomDomino365MineData
     private const array WHY = ['five', 'closing'];
 
     /**
+     * @param  array{take: int}|null  $draw  in its own turn while it is to draw (ADR 038 decision 115): how many places its draw takes; null otherwise
      * @param  list<string>  $tiles
      * @param  list<string>  $drawn
      * @param  list<RoomDominoLegalArray>|null  $legal
@@ -43,6 +44,7 @@ final readonly class RoomDomino365MineData
         public ?array $barred,
         public bool $may_yield,
         public bool $away,
+        public ?array $draw = null,
     ) {
         $played = [
             ...array_map(static fn (array $play): string => $play['tile'], $legal ?? []),
@@ -60,6 +62,7 @@ final readonly class RoomDomino365MineData
             array_filter($ends, static fn (string $end): bool => ! DominoTile::isAnyEnd($end)) !== [] => 'An end is one of the four.',
             array_diff($drawn, $tiles) !== [] || array_diff($played, $tiles) !== [] => 'A seat draws and plays only tiles it holds.',
             $legal === [] || $together === [] || $barred === [] => 'A list with nothing in it is null.',
+            $draw !== null && ($legal !== null || $draw['take'] !== 1) => 'A seat that is to draw has no play, and draws one place (T16).',
             $together !== null && $legal === null => 'Doubles go together only when each is a play.',
             array_filter($together ?? [], static fn (array $play): bool => count($play) < 2 || array_filter($play, static fn (array $pair): bool => DominoTile::tryOf($pair['tile'])?->isDouble() !== true) !== []) !== [] => 'A play of several tiles is two to four doubles.',
             array_filter($barred ?? [], static fn (array $bar): bool => ! in_array($bar['why'], self::WHY, true)) !== [] => 'A tile is barred for covering an open 5-5 or closing without points.',
@@ -76,7 +79,7 @@ final readonly class RoomDomino365MineData
      */
     public static function fromArray(array $data): self
     {
-        return new self($data['seat'], $data['tiles'], $data['drawn'], $data['legal'], $data['together'], $data['barred'], $data['may_yield'], $data['away']);
+        return new self($data['seat'], $data['tiles'], $data['drawn'], $data['legal'], $data['together'], $data['barred'], $data['may_yield'], $data['away'], $data['draw']);
     }
 
     /**
@@ -93,6 +96,7 @@ final readonly class RoomDomino365MineData
             'barred' => $this->barred === null ? null : array_map(static fn (array $bar): array => ['tile' => $bar['tile'], 'end' => $bar['end'], 'why' => $bar['why']], $this->barred),
             'may_yield' => $this->may_yield,
             'away' => $this->away,
+            'draw' => $this->draw === null ? null : ['take' => $this->draw['take']],
         ];
     }
 }

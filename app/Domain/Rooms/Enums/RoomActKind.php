@@ -13,7 +13,12 @@ namespace App\Domain\Rooms\Enums;
  * server for a seat (`PlayComputerMove`) —, `yield` — «Sən aç», the seat
  * with the right gives the opening to its partner — and `back` — «Oyuna
  * qayıt», a seat's player who was away plays its own turns again, from its
- * device or from `JoinRoom` at a return. Drawing and passing are no acts.
+ * device or from `JoinRoom` at a return. Passing is no act.
+ *
+ * From Y13 (§12 "Tiles taken face down", ADR 038 decision 121), in a
+ * domino game taken by hand: `take` — a place of the face-down pile, at
+ * the deal — and `draw` — the places of «Bazar» the seat to move taps —,
+ * from the seat's device or, without a player, from the server for it.
  * Which kinds a game takes is its driver's (`RoomGameDriver::act()`).
  */
 enum RoomActKind: string
@@ -27,4 +32,6 @@ enum RoomActKind: string
     case Play = 'play';
     case Yield = 'yield';
     case Back = 'back';
+    case Take = 'take';
+    case Draw = 'draw';
 }

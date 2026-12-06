@@ -168,17 +168,23 @@ abstract class RoomGameDriver
      * players, a game that is over. `least_ms`, when given, is the least
      * time from the start of the search to the store, so the moment a play
      * is stored never tells how long its search took (ADR 038 decision 7).
+     * `locked`, when true, asks for the choice to be made under the room
+     * row's lock, at the store — a choice that reads nothing hidden and
+     * costs nothing: a domino deal's takes (ADR 038 decisions 113, 136).
      *
-     * @return array{ply: int, due_ms: int, least_ms?: int}|null
+     * @return array{ply: int, due_ms: int, least_ms?: int, locked?: bool}|null
      */
     abstract public function computerTurn(RoomGame $game, int $nowMs): ?array;
 
     /**
-     * A turn the server plays: the act to store for it in the game as it
-     * stands at `$nowMs` — its kind and its `path`, in the game's own
-     * notation —, or null when it has none to make.
+     * A turn the server plays: the acts to store for it in the game as it
+     * stands at `$nowMs` — each its kind and its `path`, in the game's own
+     * notation, stored one after another at the plies that follow the
+     * turn's —, or null when it has none to make. One act but in a domino
+     * deal, where the server takes every place it owes at once (ADR 038
+     * decision 136).
      *
-     * @return array{kind: RoomActKind, path: list<string>|null}|null
+     * @return non-empty-list<array{kind: RoomActKind, path: list<int|string>|null}>|null
      */
     abstract public function computerChoice(RoomGame $game, int $nowMs): ?array;
 

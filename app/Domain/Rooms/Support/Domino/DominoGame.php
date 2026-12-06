@@ -46,6 +46,18 @@ use LogicException;
  * The turns are counted over the whole game, across hands, as `ply` is,
  * and a `back` is taken in any phase of a live game (ADR 038 decision 72).
  *
+ * Taken by hand (Y13, ADR 038 decisions 108–140; `$dealMs` set): a hand
+ * opens with its pile laid face down (`DominoPile`) and the phase `deal`,
+ * in which the seats take their seven by `take` acts until the deal's flag
+ * (`$dealMs` after the laying; the server's takes whenever they came); a
+ * deal R4 throws is open for half the pause between hands, and the next
+ * try's pile is laid; a deal that stands opens the hand at the last take,
+ * its opener found from the hands as taken. In the play a seat that holds
+ * no play and may draw is to draw (`DominoHand::$draw`) and draws by a
+ * `draw` act naming free places. `ply` counts every act that moved the game
+ * — takes, draws, plays and gives (decision 121). A dealt game (`$dealMs`
+ * null) takes no take and no draw, and replays as it always did.
+ *
  * @template TAccount of DominoAccount = DominoLedger
  *
  * @phpstan-import-type Play from DominoRules
@@ -67,8 +79,14 @@ final class DominoGame
     /** @var TAccount */
     public private(set) DominoAccount $ledger;
 
-    /** The turn acts — plays and gives — taken over the whole game. */
+    /** The acts that moved the game over its whole length: plays and gives, and in a game taken by hand takes and draws. */
     public private(set) int $ply = 0;
+
+    /** The latest pile laid, in a game taken by hand: the one being taken from, or the last hand's (decision 108); null before the first and in a dealt game. */
+    public private(set) ?DominoPile $pile = null;
+
+    /** When the hand being dealt laid its first pile: its `opens_ms` (decision 133). */
+    private int $dealOpensMs = 0;
 
     public private(set) RoomDominoPhase $phase = RoomDominoPhase::Countdown;
 
@@ -91,6 +109,7 @@ final class DominoGame
      * @param  DominoVariant<TAccount>  $variant
      * @param  Closure(int, int): DominoDeal  $deals
      * @param  list<RoomSeatStanding>  $presence
+     * @param  (Closure(int, int): string)|null  $salts
      */
     private function __construct(
         private readonly DominoVariant $variant,
@@ -102,6 +121,9 @@ final class DominoGame
         public readonly int $turnMs,
         public readonly int $revealMs,
         private readonly int $awayAfter,
+        /** A deal's time in a game taken by hand; null: the game is dealt by the server (ADR 038 decision 120). */
+        public readonly ?int $dealMs,
+        private readonly ?Closure $salts,
     ) {
         $this->ledger = $variant->ledger($table->sides());
         $this->streaks = array_fill(0, $table->seats(), 0);
@@ -119,6 +141,8 @@ final class DominoGame
      * @param  int  $awayAfter  the turns played for a seat in a row that make it away
      * @param  int|null  $endedMs  the host ended the game, or the room closed under it
      * @param  list<DominoAct>  $acts  in the order they were received
+     * @param  int|null  $dealMs  a deal's time: the game's tiles are taken by hand (ADR 038 decision 120); null: dealt by the server
+     * @param  (Closure(int, int): string)|null  $salts  each pile's salt, by hand and try (`DominoPile::salts()`), for a game taken by hand
      * @return self<T>
      */
     public static function replay(
@@ -133,12 +157,18 @@ final class DominoGame
         ?int $endedMs,
         array $acts,
         int $nowMs,
+        ?int $dealMs = null,
+        ?Closure $salts = null,
     ): self {
         if (count($presence) !== $table->seats() || in_array(RoomSeatStanding::Away, $presence, true)) {
             throw new InvalidArgumentException('A presence for each seat: playing, left or computer.');
         }
 
-        $game = new self($variant, $table, $deals, $presence, $startedMs, $turnMs, $revealMs, $awayAfter);
+        if ($dealMs !== null && $salts === null) {
+            throw new InvalidArgumentException('A game taken by hand salts its piles.');
+        }
+
+        $game = new self($variant, $table, $deals, $presence, $startedMs, $turnMs, $revealMs, $awayAfter, $dealMs, $salts);
 
         foreach ($acts as $act) {
             if ($act->actedMs > $nowMs || ($endedMs !== null && $endedMs < $act->actedMs)) {
@@ -166,6 +196,7 @@ final class DominoGame
         $hand = $game->hand();
         $game->phase = match (true) {
             $game->overMs !== null => RoomDominoPhase::Over,
+            $game->dealing() !== null => RoomDominoPhase::Deal,
             $hand === null => RoomDominoPhase::Countdown,
             $hand->over() => RoomDominoPhase::Sheet,
             default => RoomDominoPhase::Play,
@@ -174,10 +205,182 @@ final class DominoGame
         return $game;
     }
 
-    /** The hand that is open, or was last; null before the first opens. */
+    /** The hand that is open, or was last; null before the first opens. In the phase `deal`, the hand before the one being dealt. */
     public function hand(): ?DominoHand
     {
         return $this->hands === [] ? null : $this->hands[count($this->hands) - 1];
+    }
+
+    /** Whether the game's tiles are taken by hand (ADR 038 decision 120). */
+    public function byHand(): bool
+    {
+        return $this->dealMs !== null;
+    }
+
+    /**
+     * The pile of the hand being dealt — while its seats take, and in the
+     * pause after a deal R4 threw —; null once its deal stood, and in a
+     * dealt game. Also at the end of a game stopped in a deal (decision 134).
+     */
+    public function dealing(): ?DominoPile
+    {
+        return $this->pile !== null && $this->pile->hand > count($this->hands) ? $this->pile : null;
+    }
+
+    /**
+     * Whether the latest pile is open — every place's tile and the salt
+     * sent to every viewer (decision 119): its hand is over, R4 threw its
+     * deal, or the game is over.
+     */
+    public function pileOpen(): bool
+    {
+        $pile = $this->pile;
+
+        if ($pile === null) {
+            return false;
+        }
+
+        return $pile->thrown !== null || $this->overMs !== null || ($this->dealing() === null && $this->hand()?->over() === true);
+    }
+
+    /** The deal's flag while its seats take (decision 113): when the pile was laid, and the deal's time; null otherwise. */
+    public function dealUntilMs(): ?int
+    {
+        $pile = $this->phase === RoomDominoPhase::Deal ? $this->dealing() : null;
+
+        return $pile === null || $pile->complete() ? null : $pile->laidMs + (int) $this->dealMs;
+    }
+
+    /** When the next try's pile is laid after a deal R4 threw (decision 140) — or would have been, in a game stopped in that pause; null otherwise. */
+    public function thrownUntilMs(): ?int
+    {
+        $pile = $this->dealing();
+
+        return $pile?->thrown === null ? null : (int) $pile->completeMs + intdiv($this->revealMs, 2);
+    }
+
+    /**
+     * Who opens the hand being dealt, as far as the rules know before its
+     * deal stands (decision 133): the seat the hand before gave the right
+     * to, and why — or null and the rule the deal is asked first.
+     *
+     * @return array{0: int|null, 1: RoomOpenerWhy}
+     */
+    public function dealOpener(): array
+    {
+        $before = $this->hand();
+        $right = $before === null ? null : $this->variant->next($before, $this->ledger->anyOpen());
+
+        return $right ?? [null, $this->variant->askedFirst()];
+    }
+
+    /** When the hand being dealt laid its first pile (decision 133). */
+    public function dealOpensMs(): int
+    {
+        return $this->dealOpensMs;
+    }
+
+    /** How many tiles a seat holds: in a deal, the places it took. */
+    public function held(int $seat): int
+    {
+        $dealing = $this->dealing();
+
+        return $dealing !== null ? $dealing->held($seat) : count($this->hand()->tiles[$seat] ?? []);
+    }
+
+    /**
+     * The seat to move and how many places its draw takes, while it is to
+     * draw (decisions 115, 132); null otherwise.
+     *
+     * @return array{seat: int, take: int}|null
+     */
+    public function drawing(): ?array
+    {
+        $seat = $this->turn();
+        $draw = $seat === null ? null : $this->hand()?->draw;
+
+        return $seat === null || $draw === null ? null : ['seat' => $seat, 'take' => $draw['take']];
+    }
+
+    /**
+     * When the server is to take places at the deal (decisions 113, 136):
+     * `$thinkMs` after the last present seat that is not away took its
+     * seventh — after the laying, when no seat is one — while a seat it
+     * plays is short, and the deal's flag while any seat is; null outside
+     * the phase `deal`, after a deal is complete and in a dealt game.
+     */
+    public function serverTakesFrom(int $thinkMs): ?int
+    {
+        $pile = $this->phase === RoomDominoPhase::Deal ? $this->dealing() : null;
+        $flag = $this->dealUntilMs();
+
+        if ($pile === null || $flag === null) {
+            return null;
+        }
+
+        $players = $this->playersFirst($pile);
+
+        return $players === null ? $flag : min($flag, $players + $thinkMs);
+    }
+
+    /**
+     * How many places the server takes for each seat at `$atMs` in the
+     * phase `deal` (decision 136): for the seats it plays once the players
+     * are done, and at the flag for every seat short; by seat, in the order
+     * of the seats.
+     *
+     * @return array<int, int>
+     */
+    public function serverTakes(int $atMs, int $thinkMs): array
+    {
+        $pile = $this->phase === RoomDominoPhase::Deal ? $this->dealing() : null;
+        $flag = $this->dealUntilMs();
+
+        if ($pile === null || $flag === null) {
+            return [];
+        }
+
+        $players = $this->playersFirst($pile);
+        $takes = [];
+
+        foreach (array_keys($this->presence) as $seat) {
+            $short = RoomTable::HAND - $pile->held($seat);
+            $served = $this->standing($seat) !== RoomSeatStanding::Playing && $players !== null && $atMs >= $players + $thinkMs;
+
+            if ($short > 0 && ($atMs >= $flag || $served)) {
+                $takes[$seat] = $short;
+            }
+        }
+
+        return $takes;
+    }
+
+    /**
+     * When the players of a deal were done, while a seat the server plays is
+     * still short: the moment the last present seat that is not away took
+     * its seventh — the laying, when no seat is one —; null while such a
+     * seat is short, or no seat the server plays is.
+     */
+    private function playersFirst(DominoPile $pile): ?int
+    {
+        $done = $pile->laidMs;
+        $waiting = false;
+
+        foreach (array_keys($this->presence) as $seat) {
+            $short = $pile->held($seat) < RoomTable::HAND;
+
+            if ($this->standing($seat) === RoomSeatStanding::Playing) {
+                if ($short) {
+                    return null;
+                }
+
+                $done = max($done, $pile->doneMs[$seat] ?? $done);
+            } elseif ($short) {
+                $waiting = true;
+            }
+        }
+
+        return $waiting ? $done : null;
     }
 
     /** The seat to move while a hand is played; null otherwise. */
@@ -278,7 +481,7 @@ final class DominoGame
     {
         $hand = $this->hand();
 
-        return ! $this->knockout && $this->phase !== RoomDominoPhase::Play && $hand !== null && $hand->over() ? $hand : null;
+        return ! $this->knockout && $this->phase !== RoomDominoPhase::Play && $this->dealing() === null && $hand !== null && $hand->over() ? $hand : null;
     }
 
     /** When the next hand opens, in the phase `sheet`; null otherwise. */
@@ -334,6 +537,20 @@ final class DominoGame
             throw new InvalidArgumentException("No seat {$seat}.");
         }
 
+        $dealing = $this->dealing();
+
+        if ($dealing !== null) {
+            // Decision 139: the hand being dealt — its own tiles lie face down.
+            [$opener, $why] = $this->dealOpener();
+
+            return new DominoView(
+                seat: $seat, table: $this->table, hand: $dealing->hand, opener: $opener, why: $why, turn: null,
+                tiles: [], line: [], ends: [], held: array_map($dealing->held(...), array_keys($this->presence)),
+                boneyard: 0, drawable: 0, closed: false, events: [], legal: [], sides: $this->ledger->sides,
+                bank: $this->ledger->bank, phone: null, arms: [], sum: 0, together: [], rules: $this->variant,
+            );
+        }
+
         $hand = $this->hand();
         $turn = $this->turn();
 
@@ -367,6 +584,12 @@ final class DominoGame
     private function advance(int $atMs): void
     {
         if ($this->overMs !== null) {
+            return;
+        }
+
+        if ($this->dealMs !== null) {
+            $this->advanceByHand($atMs);
+
             return;
         }
 
@@ -415,6 +638,145 @@ final class DominoGame
         throw new LogicException("Hand {$number} has no deal R4 keeps.");
     }
 
+    /**
+     * In a game taken by hand, lay every pile whose moment has come by
+     * `$atMs`: a game's first at its start, a hand's first at the end of
+     * the sheet's pause, and the next try's at the end of a thrown deal's
+     * (decisions 108, 114, 140). A pile's seats take by acts, so nothing
+     * else is derived from time — not even at the deal's flag.
+     */
+    private function advanceByHand(int $atMs): void
+    {
+        $dealing = $this->dealing();
+
+        if ($dealing !== null) {
+            $at = $dealing->thrown === null ? null : (int) $dealing->completeMs + intdiv($this->revealMs, 2);
+
+            if ($at !== null && $atMs >= $at) {
+                $this->lay($dealing->hand, $dealing->try + 1, $at);
+            }
+
+            return;
+        }
+
+        $hand = $this->hand();
+
+        if ($hand === null) {
+            if ($atMs >= $this->startsMs) {
+                $this->lay(1, 0, $this->startsMs);
+            }
+
+            return;
+        }
+
+        if ($hand->endedMs !== null && $atMs >= $hand->endedMs + $this->revealMs) {
+            $this->lay($hand->number + 1, 0, $hand->endedMs + $this->revealMs);
+        }
+    }
+
+    /** Lay the `$try`-th pile of hand `$number` at `$atMs`, at the game's ply (decisions 109, 118). */
+    private function lay(int $number, int $try, int $atMs): void
+    {
+        if ($try >= self::TRIES) {
+            throw new LogicException("Hand {$number} has no deal R4 keeps.");
+        }
+
+        $deal = ($this->deals)($number, $try);
+        $salts = $this->salts ?? throw new LogicException('A game taken by hand salts its piles.');
+
+        if ($deal->table !== $this->table) {
+            throw new LogicException('A deal for another table.');
+        }
+
+        if ($try === 0) {
+            $this->dealOpensMs = $atMs;
+        }
+
+        $this->pile = DominoPile::laid($deal, $salts($number, $try), $number, $try, $atMs, $this->ply);
+    }
+
+    /**
+     * A place taken at the deal (decisions 110–114): the pile being dealt,
+     * its deal not complete, at the game's ply; a free place, for a seat
+     * that holds fewer than seven; a device's before the deal's flag, the
+     * server's whenever it came. The take that completes the deal judges
+     * it: R4 (T2) throws it — the pile is open with its reasons — or the
+     * hand opens at that moment with the deal the taps made.
+     */
+    private function takePlace(DominoAct $act): void
+    {
+        $pile = $this->dealing();
+        $place = $act->places[0] ?? null;
+        $seat = $act->seat;
+
+        if ($pile === null || $pile->complete() || $act->ply !== $this->ply || $place === null || $seat === null || ! isset($this->presence[$seat])) {
+            return;
+        }
+
+        if (! $pile->isFree($place) || $pile->held($seat) >= RoomTable::HAND || (! $act->stoodIn && $act->actedMs >= $pile->laidMs + (int) $this->dealMs)) {
+            return;
+        }
+
+        $next = $pile->took($place, $seat, $act->stoodIn, $act->actedMs, true);
+        $this->ply++;
+
+        // Decision 138: a seat's own take ends its row; a deal the server finished for it is one turn played for it.
+        if (! $act->stoodIn) {
+            $this->streaks[$seat] = 0;
+        } elseif ($next->held($seat) === RoomTable::HAND) {
+            $this->streaks[$seat]++;
+        }
+
+        if ($next->complete()) {
+            $deal = $next->deal();
+
+            if ($deal->thrown()) {
+                $next = $next->threw($deal->reasons());
+            } else {
+                $before = $this->hand();
+                $right = $before === null ? null : $this->variant->next($before, $this->ledger->anyOpen());
+                $this->hands[] = DominoHand::open($this->variant, $deal, $next->hand, $right, $this->dealOpensMs, $act->actedMs, true);
+            }
+        }
+
+        $this->pile = $next;
+    }
+
+    /**
+     * The seat to move's draw (decisions 115–116): free places of the pile,
+     * as many as its draw takes, each once — their tiles to the hand, the
+     * places to the seat. Null when the judge does not take it.
+     */
+    private function drawn(DominoHand $hand, DominoAct $act): ?DominoHand
+    {
+        $pile = $this->pile;
+        $seat = $hand->turn;
+
+        if ($pile === null || $seat === null || $hand->draw === null || $act->places === [] || count(array_unique($act->places)) !== count($act->places)) {
+            return null;
+        }
+
+        foreach ($act->places as $place) {
+            if (! $pile->isFree($place)) {
+                return null;
+            }
+        }
+
+        $next = $hand->drew(array_map($pile->tileAt(...), $act->places), $act->actedMs);
+
+        if ($next === null) {
+            return null;
+        }
+
+        foreach ($act->places as $place) {
+            $pile = $pile->took($place, $seat, $act->stoodIn, $act->actedMs, false);
+        }
+
+        $this->pile = $pile;
+
+        return $next;
+    }
+
     private function take(DominoAct $act): void
     {
         if ($act->kind === DominoAct::BACK) {
@@ -425,10 +787,18 @@ final class DominoGame
             return;
         }
 
+        if ($act->kind === DominoAct::TAKE) {
+            if ($this->dealMs !== null) {
+                $this->takePlace($act);
+            }
+
+            return;
+        }
+
         $hand = $this->hand();
         $seat = $hand?->turn;
 
-        if ($hand === null || $seat === null || $act->ply !== $this->ply) {
+        if ($hand === null || $seat === null || $act->ply !== $this->ply || $this->dealing() !== null) {
             return;
         }
 
@@ -439,6 +809,7 @@ final class DominoGame
         $next = match ($act->kind) {
             DominoAct::PLAY => self::played($hand, $act),
             DominoAct::YIELD => $act->stoodIn ? null : $hand->give($act->actedMs),
+            DominoAct::DRAW => $this->dealMs === null ? null : $this->drawn($hand, $act),
         };
 
         if ($next === null) {

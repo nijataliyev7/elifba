@@ -62,6 +62,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property int|null $increment_ms a board game's: what a side gains with each move
  * @property list<string|null>|null $seats a domino game's: each seat's `room_players.id`, null for the computer's, in the order of the turns
  * @property int|null $turn_ms a domino game's: a turn's time
+ * @property int|null $deal_ms a domino game's taken by hand: a deal's time (Y13, ADR 038 decision 120); null: dealt by the server
  * @property CarbonImmutable $created_at
  * @property-read Room $room
  * @property-read Collection<int, RoomRound> $rounds by position
@@ -154,6 +155,7 @@ class RoomGame extends Model
             'table' => RoomTable::class,
             'seats' => 'array',
             'turn_ms' => 'integer',
+            'deal_ms' => 'integer',
         ];
     }
 }

@@ -222,7 +222,7 @@ final class BoardDriver extends RoomGameDriver
         $playing = $match->phase === RoomMatchPhase::Play && $act->ply === $match->ply();
         $mine = $playing && $match->turn() === $side;
 
-        if ($act->kind === RoomActKind::Move && $mine && DraughtsRules::among($match->legal(), $act->path ?? []) === null) {
+        if ($act->kind === RoomActKind::Move && $mine && DraughtsRules::among($match->legal(), $act->names() ?? []) === null) {
             throw ValidationException::withMessages(['path' => __('rooms.match.illegal')]);
         }
 
@@ -231,7 +231,7 @@ final class BoardDriver extends RoomGameDriver
             RoomActKind::Offer => $playing && $match->canOffer($side),
             RoomActKind::Accept, RoomActKind::Decline => $playing && $match->offer === $side->other(),
             RoomActKind::Resign => true,
-            RoomActKind::Leave, RoomActKind::Play, RoomActKind::Yield, RoomActKind::Back => false,
+            RoomActKind::Leave, RoomActKind::Play, RoomActKind::Yield, RoomActKind::Back, RoomActKind::Take, RoomActKind::Draw => false,
         };
 
         return $taken ? [RoomActStatus::Accepted, $match->ply()] : $late;
@@ -305,7 +305,7 @@ final class BoardDriver extends RoomGameDriver
             Config::integer('elifba.rooms.computer.max_ms'),
         )?->path;
 
-        return $path === null ? null : ['kind' => RoomActKind::Move, 'path' => $path];
+        return $path === null ? null : [['kind' => RoomActKind::Move, 'path' => $path]];
     }
 
     /** The clock the game was played on, and the computer's level. */
@@ -342,7 +342,7 @@ final class BoardDriver extends RoomGameDriver
                 $act->kind,
                 self::sideOf($game, $act->room_player_id) ?? RoomMatchColor::Black,
                 $act->ply,
-                $act->path,
+                $act->names(),
                 $act->acted_ms,
             ))->all()),
             $nowMs,

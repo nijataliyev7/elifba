@@ -29,6 +29,7 @@ use InvalidArgumentException;
  * @phpstan-import-type RoomDominoSeatArray from RoomDominoSeatData
  * @phpstan-import-type RoomDomino365SideArray from RoomDomino365SideData
  * @phpstan-import-type RoomDominoHandArray from RoomDominoHandData
+ * @phpstan-import-type RoomDominoPileArray from RoomDominoPileData
  * @phpstan-import-type RoomDominoPlacedArray from RoomDominoData
  * @phpstan-import-type RoomDominoBoneyardArray from RoomDominoData
  * @phpstan-import-type RoomDomino365LastArray from RoomDomino365LastData
@@ -40,7 +41,7 @@ use InvalidArgumentException;
  * @phpstan-type RoomDomino365ArmedArray array{tile: string, near: int, far: int}
  * @phpstan-type RoomDomino365ArmsArray array{up: list<RoomDomino365ArmedArray>, down: list<RoomDomino365ArmedArray>}
  * @phpstan-type RoomDomino365EndArray array{end: string, number: int, counts: int}
- * @phpstan-type RoomDomino365Array array{phase: string, starts_ms: int, seats: list<RoomDominoSeatArray>, sides: list<RoomDomino365SideArray>, bank: int, hand: RoomDominoHandArray|null, ply: int, turn: int|null, since_ms: int|null, flag_ms: int|null, line: list<RoomDominoPlacedArray>, first: int|null, phone: int|null, arms: RoomDomino365ArmsArray, ends: list<RoomDomino365EndArray>, sum: int, scored: list<RoomDomino365ScoredArray>, boneyard: RoomDominoBoneyardArray, last: RoomDomino365LastArray|null, mine: RoomDomino365MineArray|null, sheet: RoomDomino365SheetArray|null, result: RoomDomino365ResultArray|null}
+ * @phpstan-type RoomDomino365Array array{phase: string, starts_ms: int, seats: list<RoomDominoSeatArray>, sides: list<RoomDomino365SideArray>, bank: int, hand: RoomDominoHandArray|null, ply: int, turn: int|null, since_ms: int|null, flag_ms: int|null, line: list<RoomDominoPlacedArray>, first: int|null, phone: int|null, arms: RoomDomino365ArmsArray, ends: list<RoomDomino365EndArray>, sum: int, scored: list<RoomDomino365ScoredArray>, boneyard: RoomDominoBoneyardArray, pile: RoomDominoPileArray|null, last: RoomDomino365LastArray|null, mine: RoomDomino365MineArray|null, sheet: RoomDomino365SheetArray|null, result: RoomDomino365ResultArray|null}
  */
 final readonly class RoomDomino365Data
 {
@@ -72,6 +73,7 @@ final readonly class RoomDomino365Data
         public int $sum,
         public array $scored,
         public array $boneyard,
+        public ?RoomDominoPileData $pile,
         public ?RoomDomino365LastData $last,
         public ?RoomDomino365MineData $mine,
         public ?RoomDomino365SheetData $sheet,
@@ -79,6 +81,7 @@ final readonly class RoomDomino365Data
     ) {
         $playing = $phase === RoomDominoPhase::Play;
         $over = $phase === RoomDominoPhase::Over;
+        $deal = $phase === RoomDominoPhase::Deal;
         $armed = [...$arms['up'], ...$arms['down']];
         $names = [...array_column($line, 'tile'), ...array_column($armed, 'tile')];
         $sideCount = count($sides);
@@ -104,6 +107,13 @@ final readonly class RoomDomino365Data
             $result?->ending === RoomDomino365ResultData::KNOCKOUT && ($sheet !== null || $hand === null || $last?->kind !== RoomDominoLastData::PLAY) => 'A knockout ends the game at its play: the hand it stopped, no sheet.',
             $mine !== null && ($mine->legal !== null || $mine->together !== null || $mine->barred !== null) && ! ($playing && $mine->seat === $turn) => 'Plays are offered to the seat to move alone, in its turn.',
             $mine !== null && $mine->may_yield && ! ($playing && $mine->seat === $turn) => 'Only the seat to move may give the opening.',
+            $deal && ($hand === null || $hand->number !== $pile?->hand || $line !== [] || $last !== null || $sheet !== null || $result !== null) => 'A deal is of the hand it lays, before anything of it is played.',
+            $deal && $mine !== null && ($mine->tiles !== [] || $mine->drawn !== [] || $mine->legal !== null || $mine->may_yield) => 'A tile taken at the deal stays face down until the deal stands.',
+            $pile?->until_ms !== null && ! $deal => 'Only a deal being taken has its flag.',
+            $pile?->thrown !== null && ! $deal && ! $over => 'A deal R4 threw is taken again before anything is played.',
+            $pile?->draw !== null && ! ($playing && $pile->draw['seat'] === $turn) => 'Only the seat to move is to draw, in its turn.',
+            $mine?->draw !== null && ($pile?->draw === null || $pile->draw['seat'] !== $mine->seat) => 'A seat is told its draw only while it is to draw.',
+            $hand !== null && $hand->opener === null && ! $deal && ! $over => 'A hand has its opener once its deal stands.',
             default => null,
         };
 
@@ -118,7 +128,7 @@ final readonly class RoomDomino365Data
      */
     public function serverToPlay(int $nowMs, int $withinMs): bool
     {
-        return RoomDominoData::serverPlays($this->phase, $this->starts_ms, $this->sheet?->until_ms, $this->turn, $this->flag_ms, $this->seats, $nowMs, $withinMs);
+        return RoomDominoData::serverPlays($this->phase, $this->starts_ms, $this->sheet?->until_ms, $this->turn, $this->flag_ms, $this->seats, $nowMs, $withinMs, $this->pile);
     }
 
     /**
@@ -146,6 +156,7 @@ final readonly class RoomDomino365Data
             sum: $data['sum'],
             scored: $data['scored'],
             boneyard: $data['boneyard'],
+            pile: $data['pile'] === null ? null : RoomDominoPileData::fromArray($data['pile']),
             last: $data['last'] === null ? null : RoomDomino365LastData::fromArray($data['last']),
             mine: $data['mine'] === null ? null : RoomDomino365MineData::fromArray($data['mine']),
             sheet: $data['sheet'] === null ? null : RoomDomino365SheetData::fromArray($data['sheet']),
@@ -177,6 +188,7 @@ final readonly class RoomDomino365Data
             'sum' => $this->sum,
             'scored' => array_map(static fn (array $row): array => ['side' => $row['side'], 'points' => $row['points']], $this->scored),
             'boneyard' => ['tiles' => $this->boneyard['tiles'], 'reserve' => $this->boneyard['reserve'], 'closed' => $this->boneyard['closed']],
+            'pile' => $this->pile?->toArray(),
             'last' => $this->last?->toArray(),
             'mine' => $this->mine?->toArray(),
             'sheet' => $this->sheet?->toArray(),

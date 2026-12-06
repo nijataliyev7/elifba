@@ -4,9 +4,7 @@
         {
             "kind": "play",
             "ply": 0,
-            "path": [
-                "5-5"
-            ],
+            "path": ["5-5"],
             "acted_ms": 1795534803000,
             "player": "01kaqrx2ab3c4d5e6f7g8h9jkm",
             "event_id": "01kb0000000000000000000000"
@@ -14,10 +12,7 @@
         {
             "kind": "play",
             "ply": 1,
-            "path": [
-                "6-5",
-                "left"
-            ],
+            "path": ["6-5", "left"],
             "acted_ms": 1795534804000,
             "player": null,
             "event_id": null
@@ -25,10 +20,7 @@
         {
             "kind": "play",
             "ply": 2,
-            "path": [
-                "6-3",
-                "left"
-            ],
+            "path": ["6-3", "left"],
             "acted_ms": 1795534805000,
             "player": "01kaqrx2ab3c4d5e6f7g8h9jkm",
             "event_id": "01kb0000000000000000000002"
@@ -36,10 +28,7 @@
         {
             "kind": "play",
             "ply": 3,
-            "path": [
-                "3-0",
-                "left"
-            ],
+            "path": ["3-0", "left"],
             "acted_ms": 1795534806000,
             "player": null,
             "event_id": null
@@ -47,10 +36,7 @@
         {
             "kind": "play",
             "ply": 4,
-            "path": [
-                "5-0",
-                "left"
-            ],
+            "path": ["5-0", "left"],
             "acted_ms": 1795534807000,
             "player": "01kaqrx2ab3c4d5e6f7g8h9jkm",
             "event_id": "01kb0000000000000000000004"
@@ -58,10 +44,7 @@
         {
             "kind": "play",
             "ply": 5,
-            "path": [
-                "5-3",
-                "left"
-            ],
+            "path": ["5-3", "left"],
             "acted_ms": 1795534808000,
             "player": null,
             "event_id": null
@@ -69,10 +52,7 @@
         {
             "kind": "play",
             "ply": 6,
-            "path": [
-                "5-2",
-                "right"
-            ],
+            "path": ["5-2", "right"],
             "acted_ms": 1795534809000,
             "player": "01kaqrx2ab3c4d5e6f7g8h9jkm",
             "event_id": "01kb0000000000000000000006"
@@ -80,10 +60,7 @@
         {
             "kind": "play",
             "ply": 7,
-            "path": [
-                "4-3",
-                "left"
-            ],
+            "path": ["4-3", "left"],
             "acted_ms": 1795534810000,
             "player": null,
             "event_id": null
@@ -91,10 +68,7 @@
         {
             "kind": "play",
             "ply": 8,
-            "path": [
-                "4-2",
-                "left"
-            ],
+            "path": ["4-2", "left"],
             "acted_ms": 1795534811000,
             "player": "01kaqrx2ab3c4d5e6f7g8h9jkm",
             "event_id": "01kb0000000000000000000008"
@@ -102,10 +76,7 @@
         {
             "kind": "play",
             "ply": 9,
-            "path": [
-                "2-2",
-                "left"
-            ],
+            "path": ["2-2", "left"],
             "acted_ms": 1795534812000,
             "player": null,
             "event_id": null
@@ -113,10 +84,7 @@
         {
             "kind": "play",
             "ply": 10,
-            "path": [
-                "2-1",
-                "left"
-            ],
+            "path": ["2-1", "left"],
             "acted_ms": 1795534813000,
             "player": "01kaqrx2ab3c4d5e6f7g8h9jkm",
             "event_id": "01kb0000000000000000000010"
@@ -124,10 +92,7 @@
         {
             "kind": "play",
             "ply": 11,
-            "path": [
-                "4-1",
-                "left"
-            ],
+            "path": ["4-1", "left"],
             "acted_ms": 1795534814000,
             "player": null,
             "event_id": null
@@ -135,10 +100,7 @@
         {
             "kind": "play",
             "ply": 12,
-            "path": [
-                "5-4",
-                "left"
-            ],
+            "path": ["5-4", "left"],
             "acted_ms": 1795534815000,
             "player": "01kaqrx2ab3c4d5e6f7g8h9jkm",
             "event_id": "01kb0000000000000000000012"
@@ -146,10 +108,7 @@
         {
             "kind": "play",
             "ply": 13,
-            "path": [
-                "2-0",
-                "right"
-            ],
+            "path": ["2-0", "right"],
             "acted_ms": 1795534816000,
             "player": null,
             "event_id": null
@@ -157,10 +116,7 @@
         {
             "kind": "play",
             "ply": 14,
-            "path": [
-                "1-0",
-                "right"
-            ],
+            "path": ["1-0", "right"],
             "acted_ms": 1795534817000,
             "player": "01kaqrx2ab3c4d5e6f7g8h9jkm",
             "event_id": "01kb0000000000000000000014"
@@ -168,10 +124,7 @@
         {
             "kind": "play",
             "ply": 15,
-            "path": [
-                "6-1",
-                "right"
-            ],
+            "path": ["6-1", "right"],
             "acted_ms": 1795534818000,
             "player": null,
             "event_id": null
@@ -179,10 +132,7 @@
         {
             "kind": "play",
             "ply": 16,
-            "path": [
-                "6-4",
-                "right"
-            ],
+            "path": ["6-4", "right"],
             "acted_ms": 1795534819000,
             "player": "01kaqrx2ab3c4d5e6f7g8h9jkm",
             "event_id": "01kb0000000000000000000016"
@@ -190,9 +140,7 @@
         {
             "kind": "play",
             "ply": 17,
-            "path": [
-                "1-1"
-            ],
+            "path": ["1-1"],
             "acted_ms": 1795534830000,
             "player": "01kaqrx2ab3c4d5e6f7g8h9jkm",
             "event_id": "01kb0000000000000000000017"
@@ -200,10 +148,7 @@
         {
             "kind": "play",
             "ply": 18,
-            "path": [
-                "3-1",
-                "left"
-            ],
+            "path": ["3-1", "left"],
             "acted_ms": 1795534831000,
             "player": null,
             "event_id": null
@@ -211,10 +156,7 @@
         {
             "kind": "play",
             "ply": 19,
-            "path": [
-                "6-1",
-                "right"
-            ],
+            "path": ["6-1", "right"],
             "acted_ms": 1795534832000,
             "player": "01kaqrx2ab3c4d5e6f7g8h9jkm",
             "event_id": "01kb0000000000000000000019"
@@ -222,10 +164,7 @@
         {
             "kind": "play",
             "ply": 20,
-            "path": [
-                "3-2",
-                "left"
-            ],
+            "path": ["3-2", "left"],
             "acted_ms": 1795534833000,
             "player": null,
             "event_id": null
@@ -233,10 +172,7 @@
         {
             "kind": "play",
             "ply": 21,
-            "path": [
-                "2-0",
-                "left"
-            ],
+            "path": ["2-0", "left"],
             "acted_ms": 1795534834000,
             "player": "01kaqrx2ab3c4d5e6f7g8h9jkm",
             "event_id": "01kb0000000000000000000021"
@@ -244,10 +180,7 @@
         {
             "kind": "play",
             "ply": 22,
-            "path": [
-                "5-0",
-                "left"
-            ],
+            "path": ["5-0", "left"],
             "acted_ms": 1795534835000,
             "player": null,
             "event_id": null
@@ -255,10 +188,7 @@
         {
             "kind": "play",
             "ply": 23,
-            "path": [
-                "5-1",
-                "left"
-            ],
+            "path": ["5-1", "left"],
             "acted_ms": 1795534836000,
             "player": "01kaqrx2ab3c4d5e6f7g8h9jkm",
             "event_id": "01kb0000000000000000000023"
@@ -266,10 +196,7 @@
         {
             "kind": "play",
             "ply": 24,
-            "path": [
-                "6-4",
-                "right"
-            ],
+            "path": ["6-4", "right"],
             "acted_ms": 1795534837000,
             "player": null,
             "event_id": null
@@ -277,10 +204,7 @@
         {
             "kind": "play",
             "ply": 25,
-            "path": [
-                "4-4",
-                "right"
-            ],
+            "path": ["4-4", "right"],
             "acted_ms": 1795534838000,
             "player": "01kaqrx2ab3c4d5e6f7g8h9jkm",
             "event_id": "01kb0000000000000000000025"
@@ -288,10 +212,7 @@
         {
             "kind": "play",
             "ply": 26,
-            "path": [
-                "2-1",
-                "left"
-            ],
+            "path": ["2-1", "left"],
             "acted_ms": 1795534839000,
             "player": null,
             "event_id": null
@@ -299,10 +220,7 @@
         {
             "kind": "play",
             "ply": 27,
-            "path": [
-                "4-0",
-                "right"
-            ],
+            "path": ["4-0", "right"],
             "acted_ms": 1795534840000,
             "player": "01kaqrx2ab3c4d5e6f7g8h9jkm",
             "event_id": "01kb0000000000000000000027"
@@ -310,10 +228,7 @@
         {
             "kind": "play",
             "ply": 28,
-            "path": [
-                "2-2",
-                "left"
-            ],
+            "path": ["2-2", "left"],
             "acted_ms": 1795534841000,
             "player": null,
             "event_id": null
@@ -321,10 +236,7 @@
         {
             "kind": "play",
             "ply": 29,
-            "path": [
-                "0-0",
-                "right"
-            ],
+            "path": ["0-0", "right"],
             "acted_ms": 1795534842000,
             "player": "01kaqrx2ab3c4d5e6f7g8h9jkm",
             "event_id": "01kb0000000000000000000029"
@@ -1155,9 +1067,7 @@
                 "sides": [
                     {
                         "side": 0,
-                        "seats": [
-                            0
-                        ],
+                        "seats": [0],
                         "balance": 0,
                         "open": false,
                         "waiting": 12,
@@ -1166,9 +1076,7 @@
                     },
                     {
                         "side": 1,
-                        "seats": [
-                            1
-                        ],
+                        "seats": [1],
                         "balance": 0,
                         "open": false,
                         "waiting": 0,
@@ -1280,12 +1188,7 @@
                 },
                 "mine": {
                     "seat": 0,
-                    "tiles": [
-                        "5-3",
-                        "4-3",
-                        "1-0",
-                        "5-4"
-                    ],
+                    "tiles": ["5-3", "4-3", "1-0", "5-4"],
                     "drawn": [],
                     "legal": null,
                     "may_yield": false,
@@ -1411,9 +1314,7 @@
                 "sides": [
                     {
                         "side": 0,
-                        "seats": [
-                            0
-                        ],
+                        "seats": [0],
                         "balance": 0,
                         "open": false,
                         "waiting": 12,
@@ -1422,9 +1323,7 @@
                     },
                     {
                         "side": 1,
-                        "seats": [
-                            1
-                        ],
+                        "seats": [1],
                         "balance": 0,
                         "open": false,
                         "waiting": 0,
@@ -1536,32 +1435,20 @@
                 },
                 "mine": {
                     "seat": 1,
-                    "tiles": [
-                        "6-3",
-                        "3-0",
-                        "6-5",
-                        "6-0",
-                        "4-2"
-                    ],
+                    "tiles": ["6-3", "3-0", "6-5", "6-0", "4-2"],
                     "drawn": [],
                     "legal": [
                         {
                             "tile": "3-0",
-                            "ends": [
-                                "right"
-                            ]
+                            "ends": ["right"]
                         },
                         {
                             "tile": "6-0",
-                            "ends": [
-                                "right"
-                            ]
+                            "ends": ["right"]
                         },
                         {
                             "tile": "4-2",
-                            "ends": [
-                                "left"
-                            ]
+                            "ends": ["left"]
                         }
                     ],
                     "may_yield": false,
@@ -1687,9 +1574,7 @@
                 "sides": [
                     {
                         "side": 0,
-                        "seats": [
-                            0
-                        ],
+                        "seats": [0],
                         "balance": 0,
                         "open": false,
                         "waiting": 12,
@@ -1698,9 +1583,7 @@
                     },
                     {
                         "side": 1,
-                        "seats": [
-                            1
-                        ],
+                        "seats": [1],
                         "balance": 0,
                         "open": false,
                         "waiting": 0,
@@ -1931,9 +1814,7 @@
                 "sides": [
                     {
                         "side": 0,
-                        "seats": [
-                            0
-                        ],
+                        "seats": [0],
                         "balance": 0,
                         "open": false,
                         "waiting": 12,
@@ -1942,9 +1823,7 @@
                     },
                     {
                         "side": 1,
-                        "seats": [
-                            1
-                        ],
+                        "seats": [1],
                         "balance": 0,
                         "open": false,
                         "waiting": 0,
@@ -2107,10 +1986,7 @@
             "turn_ms": 30000,
             "table": "two",
             "computer": null,
-            "balances": [
-                0,
-                0
-            ],
+            "balances": [0, 0],
             "ranking": [
                 {
                     "player_id": "01kaqrx3mn4p5q6r7s8t9vwxyz",
@@ -2144,10 +2020,7 @@
                         "turn_ms": 30000,
                         "table": "two",
                         "computer": null,
-                        "balances": [
-                            0,
-                            0
-                        ]
+                        "balances": [0, 0]
                     }
                 ],
                 "mine": {
@@ -2169,10 +2042,7 @@
                         "turn_ms": 30000,
                         "table": "two",
                         "computer": null,
-                        "balances": [
-                            0,
-                            0
-                        ]
+                        "balances": [0, 0]
                     }
                 ],
                 "mine": {
@@ -2196,10 +2066,7 @@
                         "turn_ms": 30000,
                         "table": "two",
                         "computer": null,
-                        "balances": [
-                            0,
-                            0
-                        ]
+                        "balances": [0, 0]
                     }
                 ],
                 "mine": {

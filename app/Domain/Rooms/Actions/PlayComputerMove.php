@@ -38,13 +38,17 @@ use Illuminate\Support\Sleep;
  *    computer's turn began — so a page draws the player's own move first;
  *    and, when the driver asks it (`least_ms`, a domino game's), no
  *    sooner than that long after the search began, so the moment it stores
- *    never tells how long the search took (ADR 038 decision 7).
+ *    never tells how long the search took (ADR 038 decision 7). A turn
+ *    the driver marks `locked` — a domino deal's takes (Y13, ADR 038
+ *    decision 136) — is chosen at step 4 instead, under the lock.
  * 4. In one transaction under the room row's lock (`RoomLock`) it asks
- *    again, and stores the move only if the running game is the same and
- *    still stands at that ply with the computer to move and its move due:
- *    timed by the server's moment under the lock, as every act is; the
- *    room is active, its revision rises and `room.changed` goes out after
- *    the commit. Anything else writes nothing.
+ *    again, and stores the acts only if the running game is the same and
+ *    still stands at that ply with the computer to move and its move due —
+ *    the first at that ply and each after it at the next, a domino deal's
+ *    takes several at once —: timed by the server's moment under the lock,
+ *    as every act is; the room is active, its revision rises once and
+ *    `room.changed` goes out after the commit. Anything else writes
+ *    nothing.
  */
 final readonly class PlayComputerMove
 {
@@ -78,11 +82,13 @@ final readonly class PlayComputerMove
         }
 
         try {
-            $choice = $driver->computerChoice($game, $nowMs);
+            // A choice made under the lock is made at the store (ADR 038 decision 136).
+            $locked = $turn['locked'] ?? false;
+            $choice = $locked ? null : $driver->computerChoice($game, $nowMs);
             // Never sooner than `least_ms` after the search began: its time is not the store's (ADR 038 decision 7).
             $waitMs = max($turn['due_ms'], $nowMs + ($turn['least_ms'] ?? 0)) - RoomClock::nowMs();
 
-            if ($choice === null) {
+            if (! $locked && $choice === null) {
                 return;
             }
 
@@ -90,18 +96,18 @@ final readonly class PlayComputerMove
                 Sleep::for($waitMs)->milliseconds();
             }
 
-            self::store($room, $game->id, $turn['ply'], $choice['kind'], $choice['path']);
+            self::store($room, $game->id, $turn['ply'], $choice);
         } finally {
             $held->release();
         }
     }
 
     /**
-     * @param  list<string>|null  $path
+     * @param  non-empty-list<array{kind: RoomActKind, path: list<int|string>|null}>|null  $choice  null: chosen here, under the lock
      */
-    private static function store(Room $room, string $gameId, int $ply, RoomActKind $kind, ?array $path): void
+    private static function store(Room $room, string $gameId, int $ply, ?array $choice): void
     {
-        DB::transaction(static function () use ($room, $gameId, $ply, $kind, $path): void {
+        DB::transaction(static function () use ($room, $gameId, $ply, $choice): void {
             $locked = RoomLock::room($room);
             $nowMs = RoomClock::nowMs();
             $game = $locked !== null && $locked->isOpen() ? $locked->runningGame($nowMs) : null;
@@ -110,20 +116,29 @@ final readonly class PlayComputerMove
                 return;
             }
 
-            $turn = RoomGameDriver::of($game->mechanic)->computerTurn($game, $nowMs);
+            $driver = RoomGameDriver::of($game->mechanic);
+            $turn = $driver->computerTurn($game, $nowMs);
 
             if ($turn === null || $turn['ply'] !== $ply || $nowMs < $turn['due_ms']) {
                 return;
             }
 
-            $stored = new RoomAct;
-            $stored->room_game_id = $game->id;
-            $stored->room_player_id = null;
-            $stored->kind = $kind;
-            $stored->ply = $ply;
-            $stored->path = $path;
-            $stored->acted_ms = $nowMs;
-            $stored->save();
+            $acts = $choice ?? $driver->computerChoice($game, $nowMs);
+
+            if ($acts === null) {
+                return;
+            }
+
+            foreach ($acts as $index => $act) {
+                $stored = new RoomAct;
+                $stored->room_game_id = $game->id;
+                $stored->room_player_id = null;
+                $stored->kind = $act['kind'];
+                $stored->ply = $ply + $index;
+                $stored->path = $act['path'];
+                $stored->acted_ms = $nowMs;
+                $stored->save();
+            }
 
             $locked->last_activity_at = now();
             RoomSignal::raise($locked);

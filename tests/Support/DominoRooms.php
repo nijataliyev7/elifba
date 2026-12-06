@@ -7,13 +7,11 @@ use App\Domain\Rooms\Actions\ChooseRoomGame;
 use App\Domain\Rooms\Actions\StartRoomGame;
 use App\Domain\Rooms\Data\RoomGameSetupData;
 use App\Domain\Rooms\Data\RoomStateData;
-use App\Domain\Rooms\Enums\RoomActKind;
 use App\Domain\Rooms\Enums\RoomComputerLevel;
 use App\Domain\Rooms\Enums\RoomDominoPhase;
 use App\Domain\Rooms\Enums\RoomSeatStanding;
 use App\Domain\Rooms\Enums\RoomTable;
 use App\Domain\Rooms\Models\Room;
-use App\Domain\Rooms\Models\RoomAct;
 use App\Domain\Rooms\Models\RoomGame;
 use App\Domain\Rooms\Models\RoomPlayer;
 use App\Domain\Rooms\Support\Domino\DominoAccount;
@@ -22,6 +20,7 @@ use App\Domain\Rooms\Support\Domino\DominoDeal;
 use App\Domain\Rooms\Support\Domino\DominoEngine;
 use App\Domain\Rooms\Support\Domino\DominoGame;
 use App\Domain\Rooms\Support\Domino\DominoHand;
+use App\Domain\Rooms\Support\Domino\DominoPile;
 use App\Domain\Rooms\Support\Domino\DominoVariant;
 use App\Domain\Rooms\Support\Domino\DominoView;
 use App\Domain\Rooms\Support\Drivers\DominoDriver;
@@ -128,13 +127,10 @@ final class DominoRooms
             $game->reveal_ms,
             Config::integer('elifba.rooms.domino.away_after'),
             $game->ended_ms,
-            array_values(array_filter($game->acts->map(static fn (RoomAct $act): ?DominoAct => match ($act->kind) {
-                RoomActKind::Play => DominoAct::play($act->ply, $act->path ?? [], $act->acted_ms, $act->room_player_id === null),
-                RoomActKind::Yield => DominoAct::yield($act->ply, $act->acted_ms),
-                RoomActKind::Back => DominoAct::back((int) array_search($act->room_player_id, $seats, true), $act->ply, $act->acted_ms),
-                default => null,
-            })->all())),
+            DominoDriver::actsOf($game),
             RoomClock::nowMs(),
+            $game->deal_ms,
+            $game->deal_ms === null ? null : DominoPile::salts($game->seed),
         );
     }
 

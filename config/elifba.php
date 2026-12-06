@@ -172,11 +172,18 @@ return [
         // began, the same time whatever the seat holds; a seat is away
         // after `away_after` turns in a row were played for it; a game
         // copies `sheet_ms`, the pause on a hand's sheet before the next
-        // hand opens, as `room_games.reveal_ms` at its start.
+        // hand opens, as `room_games.reveal_ms` at its start. From Y13 (§12
+        // "Tiles taken face down", ADR 038 decisions 113, 120): a game taken
+        // by hand copies `deal_ms`, the time its seats have to take a hand's
+        // seven from the face-down pile, as `room_games.deal_ms`; a start
+        // takes the tiles by hand only while `by_hand` is on — off in every
+        // instance until the pages draw the pile (Y14, which removes it).
         'domino' => [
             'think_ms' => 1_200,
             'away_after' => 2,
             'sheet_ms' => 10_000,
+            'deal_ms' => 20_000,
+            'by_hand' => false,
         ],
 
         // Live voice (§12 "Live voice", ADR 031 decision 28): the switch,

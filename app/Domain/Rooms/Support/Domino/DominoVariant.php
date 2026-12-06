@@ -62,6 +62,13 @@ interface DominoVariant
     public function opener(DominoDeal $deal, ?array $right): array;
 
     /**
+     * Why the deal is asked who opens a hand nobody has the right to open,
+     * before it is dealt: the rule asked first (ADR 038 decision 133) —
+     * what the state names while a hand's tiles are being taken.
+     */
+    public function askedFirst(): RoomOpenerWhy;
+
+    /**
      * Who opens the hand after this one, as far as this hand tells: a seat,
      * or null while the next deal decides it.
      *

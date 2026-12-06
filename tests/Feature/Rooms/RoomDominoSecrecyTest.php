@@ -130,8 +130,10 @@ function secrecyAllowed(DominoGame $truth, ?int $seat): array
  */
 function secrecyMine(DominoGame $truth, int $seat, bool $telefon = false): array
 {
-    $hand = $truth->hand();
+    // A hand being dealt shows its seat nothing: its tiles lie face down (ADR 038 decision 111).
+    $hand = $truth->dealing() === null ? $truth->hand() : null;
     $turn = $truth->turn() === $seat;
+    $drawing = $truth->drawing();
     $legal = $turn ? $truth->legal() : [];
     $together = $turn ? $truth->together() : [];
     $barred = $turn ? $truth->barred() : [];
@@ -147,6 +149,7 @@ function secrecyMine(DominoGame $truth, int $seat, bool $telefon = false): array
         ] : []),
         'may_yield' => $turn && $truth->mayGive(),
         'away' => $truth->away($seat),
+        'draw' => $drawing !== null && $drawing['seat'] === $seat ? ['take' => $drawing['take']] : null,
     ];
 }
 

@@ -97,7 +97,7 @@ it('starts a room chosen for «101» at each table, its seats taken by the prese
 
     expect($state['game'])->toBe([
         'kind' => 'domino', 'id' => $game->id, 'mechanic' => 'domino_101', 'difficulty' => 2,
-        'turn_ms' => 30_000, 'table' => $table->value, 'target' => 101, 'computer' => null, 'phase' => 'live',
+        'turn_ms' => 30_000, 'deal_ms' => null, 'table' => $table->value, 'target' => 101, 'computer' => null, 'phase' => 'live',
     ])
         ->and($state['round'])->toBeNull()
         ->and($state['match'])->toBeNull()

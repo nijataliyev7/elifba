@@ -202,7 +202,7 @@ it('gives a closed room its games and rankings by name', function (): void {
     // «Siz uduzdunuz» to the game's winner by the points of an earlier game.
     $state = pagesProps($this->actingAs($this->aygun)->get(route('rooms.show', $room)))['state'];
 
-    expect($state['v'])->toBe(12)
+    expect($state['v'])->toBe(13)
         ->and($state['game']['phase'])->toBe('over')
         ->and($state['final'])->toBe([
             ['player_id' => $resad->id, 'points' => 100, 'place' => 1],

@@ -406,8 +406,8 @@ it('says the room\'s voice at v 5, each player\'s standing only while it is on, 
     foreach (array_filter(array_keys(roomPayloads()), static fn (string $name): bool => str_starts_with($name, 'state.')) as $name) {
         $state = roomFixture($name);
 
-        expect($state['v'])->toBe(12, $name)
-            ->and(RoomStateData::VERSION)->toBe(12)
+        expect($state['v'])->toBe(13, $name)
+            ->and(RoomStateData::VERSION)->toBe(13)
             ->and(array_key_last($state))->toBe('voice', $name);
 
         foreach ($state['players'] as $player) {
@@ -556,10 +556,10 @@ it('carries a domino game\'s domino in its game\'s state, shaped by its phase, a
             // Played once the game is over with this very choice: the table, the players in their seats, the computer.
             expect($state['setup']['played'])->toBe($state['game']['phase'] === 'over' && $state['setup']['table'] === $state['game']['table']
                 && $state['setup']['seats'] === array_column($state['domino']['seats'], 'player_id') && $state['setup']['computer'] === $state['game']['computer'], $name);
-            // «101»'s keys exactly as v 10 had them; «Telefon 365»'s its own (ADR 039 decisions 13, 18).
+            // «101»'s keys exactly as v 10 had them, and v 13's `pile`; «Telefon 365»'s its own (ADR 039 decisions 13, 18; ADR 038 decision 122).
             expect(array_keys($state['domino']))->toBe($state['game']['mechanic'] === 'domino_365'
-                ? ['phase', 'starts_ms', 'seats', 'sides', 'bank', 'hand', 'ply', 'turn', 'since_ms', 'flag_ms', 'line', 'first', 'phone', 'arms', 'ends', 'sum', 'scored', 'boneyard', 'last', 'mine', 'sheet', 'result']
-                : ['phase', 'starts_ms', 'seats', 'sides', 'bank', 'hand', 'ply', 'turn', 'since_ms', 'flag_ms', 'line', 'first', 'ends', 'boneyard', 'last', 'mine', 'sheet', 'result'], $name)
+                ? ['phase', 'starts_ms', 'seats', 'sides', 'bank', 'hand', 'ply', 'turn', 'since_ms', 'flag_ms', 'line', 'first', 'phone', 'arms', 'ends', 'sum', 'scored', 'boneyard', 'pile', 'last', 'mine', 'sheet', 'result']
+                : ['phase', 'starts_ms', 'seats', 'sides', 'bank', 'hand', 'ply', 'turn', 'since_ms', 'flag_ms', 'line', 'first', 'ends', 'boneyard', 'pile', 'last', 'mine', 'sheet', 'result'], $name)
                 ->and($state['domino']['phase'] === 'over')->toBe($state['game']['phase'] === 'over', $name)
                 ->and([$state['round'], $state['match']])->toBe([null, null], $name);
         }

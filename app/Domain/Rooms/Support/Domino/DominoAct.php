@@ -12,9 +12,16 @@ namespace App\Domain\Rooms\Support\Domino;
  * to move at its ply (decision 17). What the replay needs of its sender is
  * whether a device sent it or the server played it (`stoodIn`: a row
  * without a player). A `back` is no turn: it names the seat whose player
- * came back. Drawing and passing are never acts; neither is a presence —
- * a seat whose player left, or the computer's — which the replay is given
- * beside the acts.
+ * came back. Passing is never an act; neither is a presence — a seat whose
+ * player left, or the computer's — which the replay is given beside the
+ * acts.
+ *
+ * From Y13, in a game taken by hand (§12 "Tiles taken face down", ADR 038
+ * decisions 110, 115, 121), a `take` — a place of the pile at the deal,
+ * naming its seat: the sender's, or the one a server's row names — and a
+ * `draw` — the places the seat to move tapped, in the order tapped; whose
+ * draw it is follows from the game, as a play's does. Drawing is an act
+ * only there: in a dealt game it follows by itself.
  */
 final readonly class DominoAct
 {
@@ -24,12 +31,17 @@ final readonly class DominoAct
 
     public const string BACK = 'back';
 
+    public const string TAKE = 'take';
+
+    public const string DRAW = 'draw';
+
     /**
-     * @param  'play'|'yield'|'back'  $kind
-     * @param  int  $ply  the turn acts the game held when it was sent; for a `back`, the game's ply then
+     * @param  'play'|'yield'|'back'|'take'|'draw'  $kind
+     * @param  int  $ply  the acts that moved the game before it (ADR 038 decision 121); for a `back`, the game's ply then
      * @param  list<string>|null  $path  a play's `[tile]` for a hand's first tile, else `[tile, end]` — in «Telefon 365» or the pairs of several doubles one after another (ADR 039 decision 9) —, as stored; null for the other kinds
-     * @param  int|null  $seat  a `back`'s seat; null for a turn act
-     * @param  bool  $stoodIn  a turn act the server made: no device sent it
+     * @param  int|null  $seat  a `back`'s seat, a `take`'s; null for a turn act
+     * @param  bool  $stoodIn  a turn act or a take the server made: no device sent it
+     * @param  list<int>  $places  a `take`'s place, a `draw`'s places in the order named; none for the other kinds
      */
     public function __construct(
         public string $kind,
@@ -38,6 +50,7 @@ final readonly class DominoAct
         public ?int $seat,
         public bool $stoodIn,
         public int $actedMs,
+        public array $places = [],
     ) {}
 
     /**
@@ -54,6 +67,22 @@ final readonly class DominoAct
     public static function yield(int $ply, int $actedMs): self
     {
         return new self(self::YIELD, $ply, null, null, false, $actedMs);
+    }
+
+    /** A place of the pile taken at the deal for a seat, by its device or by the server. */
+    public static function take(int $ply, int $place, int $seat, int $actedMs, bool $stoodIn = false): self
+    {
+        return new self(self::TAKE, $ply, null, $seat, $stoodIn, $actedMs, [$place]);
+    }
+
+    /**
+     * The places of «Bazar» the seat to move draws, by its device or by the server.
+     *
+     * @param  list<int>  $places
+     */
+    public static function draw(int $ply, array $places, int $actedMs, bool $stoodIn = false): self
+    {
+        return new self(self::DRAW, $ply, null, null, $stoodIn, $actedMs, $places);
     }
 
     /** «Oyuna qayıt», for a seat that was away. */

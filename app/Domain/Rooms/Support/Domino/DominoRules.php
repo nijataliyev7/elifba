@@ -27,6 +27,8 @@ use InvalidArgumentException;
  * @phpstan-type Play array{tile: DominoTile, ends: list<string>}
  * @phpstan-type Pair array{tile: DominoTile, end: string|null}
  * @phpstan-type Then array{seat: int, drew: int, passed: bool}
+ * @phpstan-type Draw array{take: int, passes: int, then: list<Then>, drawn: array<int, list<DominoTile>>, took: list<DominoTile>}
+ * @phpstan-type Follow array{tiles: list<list<DominoTile>>, boneyard: list<DominoTile>, turn: int|null, then: list<Then>, drawn: array<int, list<DominoTile>>, draw: Draw|null}
  */
 final class DominoRules
 {
@@ -306,27 +308,84 @@ final class DominoRules
      * a play the rules allow (ADR 039 T15, reading 13) — or, without it,
      * a tile that fits an end (R11).
      *
+     * In a hand taken by hand (`$stops`, ADR 038 decision 115) it is the
+     * same loop, stopped where a seat that holds no play may draw: the turn
+     * is then that seat's to draw — `draw` holds how many places its draw
+     * takes and where the loop stands — and `drew()` takes it up again
+     * after its act. `then` and `drawn` then say what happened so far, the
+     * seat that is drawing named once it drew (decision 132).
+     *
      * @param  list<list<DominoTile>>  $tiles  every seat's tiles after the play
      * @param  list<DominoTile>  $boneyard  in the order it is drawn
      * @param  array<string, int>  $ends  the line's ends after the play
      * @param  bool  $closed  the boneyard is shut by the line (R13)
      * @param  (Closure(list<DominoTile>): bool)|null  $plays  whether a seat holding those tiles has a play
-     * @return array{tiles: list<list<DominoTile>>, boneyard: list<DominoTile>, turn: int|null, then: list<Then>, drawn: array<int, list<DominoTile>>}
+     * @param  bool  $stops  stop where a seat is to draw: its tiles are taken by its own taps
+     * @return Follow
      */
-    public static function follow(array $tiles, array $boneyard, array $ends, bool $closed, int $mover, int $drawSize, int $reserve, ?Closure $plays = null): array
+    public static function follow(array $tiles, array $boneyard, array $ends, bool $closed, int $mover, int $drawSize, int $reserve, ?Closure $plays = null, bool $stops = false): array
+    {
+        return self::run($tiles, $boneyard, $ends, $closed, ($mover + 1) % count($tiles), 0, [], [], [], false, $drawSize, $reserve, $plays, $stops);
+    }
+
+    /**
+     * What follows a seat's own draw (ADR 038 decisions 115–116): the tiles
+     * its places held were moved to the front of the boneyard, so the judge
+     * takes its own step — the draw size, never below the reserve — and the
+     * loop goes on from that seat as `follow()` left it: it plays, is to draw
+     * again, or passes, and so round the table.
+     *
+     * @param  list<list<DominoTile>>  $tiles  every seat's tiles before the draw
+     * @param  list<DominoTile>  $boneyard  with the drawn tiles first, in the order named
+     * @param  array<string, int>  $ends
+     * @param  int  $seat  the seat that drew: the turn the loop stopped at
+     * @param  Draw  $draw  where the loop stopped
+     * @param  (Closure(list<DominoTile>): bool)|null  $plays
+     * @return Follow
+     */
+    public static function drew(array $tiles, array $boneyard, array $ends, bool $closed, int $seat, array $draw, int $drawSize, int $reserve, ?Closure $plays = null): array
+    {
+        return self::run($tiles, $boneyard, $ends, $closed, $seat, $draw['passes'], $draw['then'], $draw['drawn'], $draw['took'], true, $drawSize, $reserve, $plays, true);
+    }
+
+    /**
+     * The loop of `follow()` from `$seat`, with the passes, the `then`, the
+     * draws and the seat's own tiles taken so far; `$step`: the seat takes
+     * one step of the draw before the loop may stop again.
+     *
+     * @param  list<list<DominoTile>>  $tiles
+     * @param  list<DominoTile>  $boneyard
+     * @param  array<string, int>  $ends
+     * @param  list<Then>  $then
+     * @param  array<int, list<DominoTile>>  $drawn
+     * @param  list<DominoTile>  $took
+     * @param  (Closure(list<DominoTile>): bool)|null  $plays
+     * @return Follow
+     */
+    private static function run(array $tiles, array $boneyard, array $ends, bool $closed, int $seat, int $passes, array $then, array $drawn, array $took, bool $step, int $drawSize, int $reserve, ?Closure $plays, bool $stops): array
     {
         $seats = count($tiles);
-        $then = [];
-        $drawn = [];
-        $passes = 0;
-        $seat = ($mover + 1) % $seats;
-        while (true) {
-            $took = [];
 
+        while (true) {
             while (! self::holds($tiles[$seat], $ends, $plays) && ! $closed && count($boneyard) > $reserve) {
-                $step = array_splice($boneyard, 0, min($drawSize, count($boneyard) - $reserve));
-                $took = [...$took, ...$step];
-                $tiles[$seat] = [...$tiles[$seat], ...$step];
+                $size = min($drawSize, count($boneyard) - $reserve);
+
+                if ($stops && ! $step) {
+                    $shown = $drawn;
+                    $shownThen = $then;
+
+                    if ($took !== []) {
+                        $shown[$seat] = $took;
+                        $shownThen[] = ['seat' => $seat, 'drew' => count($took), 'passed' => false];
+                    }
+
+                    return ['tiles' => $tiles, 'boneyard' => $boneyard, 'turn' => $seat, 'then' => $shownThen, 'drawn' => $shown, 'draw' => ['take' => $size, 'passes' => $passes, 'then' => $then, 'drawn' => $drawn, 'took' => $took]];
+                }
+
+                $step = false;
+                $taken = array_splice($boneyard, 0, $size);
+                $took = [...$took, ...$taken];
+                $tiles[$seat] = [...$tiles[$seat], ...$taken];
             }
 
             if ($took !== []) {
@@ -338,16 +397,18 @@ final class DominoRules
                     $then[] = ['seat' => $seat, 'drew' => count($took), 'passed' => false];
                 }
 
-                return ['tiles' => $tiles, 'boneyard' => $boneyard, 'turn' => $seat, 'then' => $then, 'drawn' => $drawn];
+                return ['tiles' => $tiles, 'boneyard' => $boneyard, 'turn' => $seat, 'then' => $then, 'drawn' => $drawn, 'draw' => null];
             }
 
             $then[] = ['seat' => $seat, 'drew' => count($took), 'passed' => true];
 
             if (++$passes === $seats) {
-                return ['tiles' => $tiles, 'boneyard' => $boneyard, 'turn' => null, 'then' => $then, 'drawn' => $drawn];
+                return ['tiles' => $tiles, 'boneyard' => $boneyard, 'turn' => null, 'then' => $then, 'drawn' => $drawn, 'draw' => null];
             }
 
             $seat = ($seat + 1) % $seats;
+            $took = [];
+            $step = false;
         }
     }
 

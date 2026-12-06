@@ -15,11 +15,12 @@ use InvalidArgumentException;
  * watcher's state, a host's who does not sit, or the screen's.
  *
  * @phpstan-type RoomDominoLegalArray array{tile: string, ends: list<string>}
- * @phpstan-type RoomDominoMineArray array{seat: int, tiles: list<string>, drawn: list<string>, legal: list<RoomDominoLegalArray>|null, may_yield: bool, away: bool}
+ * @phpstan-type RoomDominoMineArray array{seat: int, tiles: list<string>, drawn: list<string>, legal: list<RoomDominoLegalArray>|null, may_yield: bool, away: bool, draw: array{take: int}|null}
  */
 final readonly class RoomDominoMineData
 {
     /**
+     * @param  array{take: int}|null  $draw  in its own turn while it is to draw (ADR 038 decision 115): how many places its draw takes; null otherwise
      * @param  list<string>  $tiles
      * @param  list<string>  $drawn
      * @param  list<RoomDominoLegalArray>|null  $legal
@@ -31,6 +32,7 @@ final readonly class RoomDominoMineData
         public ?array $legal,
         public bool $may_yield,
         public bool $away,
+        public ?array $draw = null,
     ) {
         $named = [...$tiles, ...array_map(static fn (array $play): string => $play['tile'], $legal ?? [])];
 
@@ -38,6 +40,7 @@ final readonly class RoomDominoMineData
             array_filter($named, static fn (string $tile): bool => DominoTile::tryOf($tile) === null) !== [] => 'A tile is named as one of the 28.',
             array_diff($drawn, $tiles) !== [] || array_diff(array_map(static fn (array $play): string => $play['tile'], $legal ?? []), $tiles) !== [] => 'A seat draws and plays only tiles it holds.',
             $legal === [] => 'A seat with no play has no list of plays.',
+            $draw !== null && ($legal !== null || $draw['take'] < 1 || $draw['take'] > 2) => 'A seat that is to draw has no play, and draws one place or two.',
             default => null,
         };
 
@@ -51,7 +54,7 @@ final readonly class RoomDominoMineData
      */
     public static function fromArray(array $data): self
     {
-        return new self($data['seat'], $data['tiles'], $data['drawn'], $data['legal'], $data['may_yield'], $data['away']);
+        return new self($data['seat'], $data['tiles'], $data['drawn'], $data['legal'], $data['may_yield'], $data['away'], $data['draw']);
     }
 
     /**
@@ -66,6 +69,7 @@ final readonly class RoomDominoMineData
             'legal' => $this->legal === null ? null : array_map(static fn (array $play): array => ['tile' => $play['tile'], 'ends' => $play['ends']], $this->legal),
             'may_yield' => $this->may_yield,
             'away' => $this->away,
+            'draw' => $this->draw === null ? null : ['take' => $this->draw['take']],
         ];
     }
 }

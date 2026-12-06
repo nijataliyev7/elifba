@@ -357,6 +357,12 @@ final class Domino101 implements DominoVariant
         return array_map(static fn (int $side): int => $side === $winner ? $count['gain'] ?? 0 : 0, array_keys($sides));
     }
 
+    /** R6: the lowest double, as a sheet names it before a deal decides (ADR 038 decision 66). */
+    public function askedFirst(): RoomOpenerWhy
+    {
+        return RoomOpenerWhy::LowestDouble;
+    }
+
     public function computer(): string
     {
         return 'domino';

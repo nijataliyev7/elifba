@@ -62,6 +62,14 @@ use InvalidArgumentException;
  * is live, without a game, and for a board game and a domino game, whose
  * result has a standing of its own.
  *
+ * Version 13 (ADR 038 decision 122, as amended in Y13: decisions 132–133)
+ * has a domino game's tiles taken by hand: `game.deal_ms`, a domino
+ * game's phase `deal`, a hand being dealt whose opener may be null,
+ * `domino.pile` — the face-down pile, its seal, who took which place, the
+ * seat to move while it is to draw, every tile and the salt once it is
+ * open — and `domino.mine.draw`. A game dealt by the server has them null
+ * and is otherwise as in version 12.
+ *
  * @phpstan-import-type RoomSummaryArray from RoomSummaryData
  * @phpstan-import-type RoomViewerArray from RoomViewerData
  * @phpstan-import-type RoomPlayerArray from RoomPlayerData
@@ -77,7 +85,7 @@ use InvalidArgumentException;
  */
 final readonly class RoomStateData
 {
-    public const int VERSION = 12;
+    public const int VERSION = 13;
 
     /**
      * @param  list<RoomPlayerData>  $players

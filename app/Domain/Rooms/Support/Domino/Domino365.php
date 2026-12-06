@@ -475,6 +475,12 @@ final class Domino365 implements DominoVariant
         return array_map(static fn (int $after, int $before): int => $after - $before, $tally->balances(), $balances);
     }
 
+    /** T3: the `3-2` first. */
+    public function askedFirst(): RoomOpenerWhy
+    {
+        return RoomOpenerWhy::ThreeTwo;
+    }
+
     public function computer(): string
     {
         return 'domino_365';

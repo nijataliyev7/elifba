@@ -51,6 +51,19 @@ final class RoomSeed
         return new Randomizer(new RoomRandomEngine(hash_hmac('sha256', 'room-deal:'.$seed.':'.$hand.':'.$try, is_string($key) ? $key : '', true)));
     }
 
+    /**
+     * The source of the salt of the `$try`-th pile of hand `$hand` of a
+     * domino game taken by hand (Y13, ADR 038 decisions 109, 118): a key
+     * of its own, so a pile opened says nothing of another pile's salt or
+     * of any deal's source.
+     */
+    public static function pile(int $seed, int $hand, int $try): Randomizer
+    {
+        $key = Config::get('app.key');
+
+        return new Randomizer(new RoomRandomEngine(hash_hmac('sha256', 'room-pile:'.$seed.':'.$hand.':'.$try, is_string($key) ? $key : '', true)));
+    }
+
     /** The source a game with this seed builds its rounds from, the same each time. */
     public static function random(int $seed): Randomizer
     {
