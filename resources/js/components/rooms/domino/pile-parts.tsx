@@ -215,7 +215,7 @@ export function SealShort({ seal, big }: { seal: string; big: boolean }) {
 
     return (
         <p
-            data-seal={sealShort(seal)}
+            data-pile-seal={sealShort(seal)}
             className={cn(
                 'leading-none text-domino-ink/85 tabular-nums',
                 big ? 'text-[1.8vh]' : 'text-[11px]',
