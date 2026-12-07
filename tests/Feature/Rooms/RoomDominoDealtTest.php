@@ -70,7 +70,10 @@ function dealtScenarios(): array
 
 /**
  * A state as the commit before Y13 drew it: `v: 12`, without the keys a
- * dealt game gains in `v: 13`, each null for it (ADR 038 decision 122).
+ * dealt game gains in `v: 13`, each null for it (ADR 038 decision 122),
+ * and without its sheet's `go_on` of `v: 14` (decision 148), which says
+ * «Növbəti əl» — said by nobody in these recordings, so a pause lasts as
+ * it always did.
  *
  * @param  array<string, mixed>  $state
  * @return array<string, mixed>
@@ -86,6 +89,11 @@ function dealtAsBefore(array $state): array
 
     if (is_array($state['domino']['mine'] ?? null)) {
         unset($state['domino']['mine']['draw']);
+    }
+
+    if (is_array($state['domino']['sheet'] ?? null)) {
+        expect($state['domino']['sheet']['go_on'] === null ? [] : $state['domino']['sheet']['go_on']['by'])->toBe([]);
+        unset($state['domino']['sheet']['go_on']);
     }
 
     return $state;

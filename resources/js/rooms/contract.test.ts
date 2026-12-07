@@ -589,8 +589,8 @@ describe('the live voice (C3)', () => {
         players: state.players.map((player) => ({ ...player, voice: null })),
     });
 
-    it("reads every state at v 13, with the voice and each player's standing", () => {
-        expect(ROOM_STATE_VERSION).toBe(13);
+    it("reads every state at v 14, with the voice and each player's standing", () => {
+        expect(ROOM_STATE_VERSION).toBe(14);
 
         for (const [path, value] of payloads) {
             if (!path.includes('/state.')) {
@@ -599,7 +599,7 @@ describe('the live voice (C3)', () => {
 
             const state = value as State;
 
-            expect(state.v, path).toBe(13);
+            expect(state.v, path).toBe(14);
             // v 12 (ADR 025 as amended 2026-12-04): a race that is over has its own ranking, nothing else one.
             expect(state.final !== null, path).toBe(
                 state.game?.kind === 'race' && state.game.phase === 'over',
@@ -1086,6 +1086,7 @@ describe('a domino game (Y5, ADR 038)', () => {
             'act.play',
             'act.yield',
             'act.back',
+            'act.next',
         ]) {
             expect(fixture(name), name).toBeDefined();
         }
@@ -1432,7 +1433,12 @@ describe('a domino game (Y5, ADR 038)', () => {
         expect(
             parses(
                 withDomino(over, {
-                    sheet: { ...sheet, next: null, until_ms: null },
+                    sheet: {
+                        ...sheet,
+                        next: null,
+                        until_ms: null,
+                        go_on: null,
+                    },
                 }),
             ),
         ).toBe(true);
@@ -1456,6 +1462,13 @@ describe('a domino game (Y5, ADR 038)', () => {
             'ply',
         ]);
         expect(Object.keys(back)).toEqual(['event_id', 'game_id', 'kind']);
+        // «Növbəti əl» names the ply the game stands at (ADR 038 decision 148).
+        expect(Object.keys(fixture('act.next') as Act)).toEqual([
+            'event_id',
+            'game_id',
+            'kind',
+            'ply',
+        ]);
 
         for (const right of [
             { ...named, kind: 'play', ply: 0, path: ['6-6'] },
@@ -1484,6 +1497,8 @@ describe('a domino game (Y5, ADR 038)', () => {
             { ...named, kind: 'move', ply: 4, path: ['6-5', 'left'] },
             { ...named, kind: 'pass', ply: 4 },
             { ...named, kind: 'draw', ply: 4 },
+            { ...named, kind: 'next' },
+            { ...named, kind: 'next', ply: 4, path: [1] },
             { ...play, player_id: resad },
             { ...play, seat: 0 },
         ]) {

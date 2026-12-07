@@ -591,13 +591,8 @@ describe('the line in a game taken by hand (ADR 038 decisions 125, 126)', () => 
         ]);
     });
 
-    it('asks the seat to draw to tap «Bazar», then for as many places as the state says', () => {
+    it('asks the seat to draw for as many places as the state says, «Bazar» open by itself (decision 149)', () => {
         expect(said('drawing').at(-1)).toEqual([
-            'rooms.domino.draw.open',
-            { count: 2 },
-            true,
-        ]);
-        expect(said('drawing', { boneyardOpen: true }).at(-1)).toEqual([
             'rooms.domino.draw.pick',
             { count: 2 },
             true,

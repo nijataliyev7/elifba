@@ -559,6 +559,11 @@ final class DominoDriver extends RoomGameDriver
             return self::mayTake($domino, $seat, $act, $nowMs) ? [RoomActStatus::Accepted, $domino->ply] : $late;
         }
 
+        if ($act->kind === RoomActKind::Next) {
+            // Decision 148: in the pause after a hand another follows, once, from a seat the pause waits for.
+            return $domino->mayGoOn($seat, $act->ply) ? [RoomActStatus::Accepted, $domino->ply] : $late;
+        }
+
         $flag = $domino->flagMs();
         $mine = $domino->turn() === $seat && $act->ply === $domino->ply && $flag !== null && $nowMs < $flag;
 
@@ -814,6 +819,7 @@ final class DominoDriver extends RoomGameDriver
                     ? null
                     : DominoAct::take($act->ply, $places[0], $seat, $act->acted_ms, $stoodIn),
                 RoomActKind::Draw => DominoAct::draw($act->ply, $places, $act->acted_ms, $stoodIn),
+                RoomActKind::Next => ($seat = self::seatOf($game, $act->room_player_id)) === null ? null : DominoAct::next($seat, $act->ply, $act->acted_ms),
                 default => null,
             };
         })->all()));
@@ -958,6 +964,7 @@ final class DominoDriver extends RoomGameDriver
             lines: $domino->lines[$hand->number] ?? [],
             next: $next === null ? null : ['seat' => $next[0] ?? throw new LogicException('A hand of «Telefon 365» always names its next opener.'), 'why' => $next[1]],
             until_ms: $domino->untilMs(),
+            go_on: $domino->goingOn(),
         );
     }
 
@@ -988,6 +995,7 @@ final class DominoDriver extends RoomGameDriver
             lines: $domino->lines[$hand->number] ?? [],
             next: $next === null ? null : ['seat' => $next[0], 'why' => $next[1]],
             until_ms: $domino->untilMs(),
+            go_on: $domino->goingOn(),
         );
     }
 

@@ -70,6 +70,10 @@ use InvalidArgumentException;
  * open — and `domino.mine.draw`. A game dealt by the server has them null
  * and is otherwise as in version 12.
  *
+ * Version 14 (ADR 038 decision 148, Y15) has a domino sheet's `go_on`:
+ * «Növbəti əl» — the seats that said it in the pause after a hand and the
+ * seats the pause waits for —, null once the game is over.
+ *
  * @phpstan-import-type RoomSummaryArray from RoomSummaryData
  * @phpstan-import-type RoomViewerArray from RoomViewerData
  * @phpstan-import-type RoomPlayerArray from RoomPlayerData
@@ -85,7 +89,7 @@ use InvalidArgumentException;
  */
 final readonly class RoomStateData
 {
-    public const int VERSION = 13;
+    public const int VERSION = 14;
 
     /**
      * @param  list<RoomPlayerData>  $players

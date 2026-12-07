@@ -83,7 +83,6 @@ export function DominoLine({
     motion = false,
     arrived = false,
     since = null,
-    boneyardOpen = false,
     big = false,
     reason = null,
     together = false,
@@ -109,8 +108,6 @@ export function DominoLine({
     arrived?: boolean;
     /** A draw the page saw arrive: the state drawn before it, whose steps since the band waits for. */
     since?: StepsSince | null;
-    /** «Bazar»'s panel is open on the viewer's phone. */
-    boneyardOpen?: boolean;
     big?: boolean;
     /** «Telefon 365»: the tile the line says why of. */
     reason?: { tile: string; why: BarredWhy } | null;
@@ -141,7 +138,6 @@ export function DominoLine({
             domino.phase === 'deal' && domino.pile.until_ms !== null
                 ? secondsUntil(domino.pile.until_ms, now)
                 : 0,
-        boneyardOpen,
         nameOf: (seat) => dominoSeatName(t, players, domino, level, seat),
     });
     const shown = big ? parts : parts.slice(-2);

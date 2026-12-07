@@ -330,7 +330,6 @@ export function LiveDomino({
                         taking={acts.taking}
                         onTake={acts.tapPlace}
                         boneyardOpen={acts.boneyardOpen}
-                        onBoneyard={acts.openBoneyard}
                         lifted={acts.lifted}
                         drawing={acts.drawing}
                         onDrawPlace={acts.tapDrawPlace}
@@ -370,7 +369,6 @@ export function LiveDomino({
                         motion={motion.phase}
                         arrived={arrival !== null}
                         since={arrival?.since ?? null}
-                        boneyardOpen={acts.boneyardOpen}
                         reason={acts.reason}
                         together={turn && acts.together}
                         ticked={acts.ticked?.length ?? null}
@@ -460,6 +458,9 @@ export function LiveDomino({
                                     ? steps.ends + AFTER_STEPS_MS
                                     : null
                             }
+                            seat={seat}
+                            onGoOn={acts.goOn}
+                            goingOn={acts.goingOn}
                         />
                     </div>
                 )}

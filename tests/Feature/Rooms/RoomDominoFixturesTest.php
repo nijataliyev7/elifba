@@ -200,6 +200,12 @@ it('builds the domino fixtures from rows, and the DTOs round-trip them', functio
 
     $state = dominoScenarioState($name, $fixture['revision']);
 
+    // `ELIFBA_WRITE_DOMINO_FIXTURES=1` writes them anew, from the rows (as the pick fixtures' test does).
+    if (getenv('ELIFBA_WRITE_DOMINO_FIXTURES') === '1') {
+        file_put_contents($path, json_encode($state, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR)."\n");
+        $fixture = $state;
+    }
+
     expect($state)->toBe($fixture)
         ->and(RoomStateData::fromArray($fixture)->toArray())->toBe($fixture);
 })->with(array_keys(dominoScenarios()));
@@ -209,4 +215,4 @@ it('takes a domino act of each kind as the device sends it', function (string $k
 
     expect(RoomActData::validate($fixture)->toArray())->toBe($fixture)
         ->and(RoomActData::fromArray($fixture)->toArray())->toBe($fixture);
-})->with(['play', 'yield', 'back']);
+})->with(['play', 'yield', 'back', 'next']);

@@ -318,7 +318,6 @@ export function DominoTable({
     taking = [],
     onTake,
     boneyardOpen = false,
-    onBoneyard,
     lifted = null,
     drawing = null,
     onDrawPlace,
@@ -348,10 +347,8 @@ export function DominoTable({
     taking?: number[];
     /** A tap on a place at the deal (a seat's phone). */
     onTake?: (place: number) => void;
-    /** «Bazar»'s panel is open (the seat to draw). */
+    /** «Bazar»'s panel is open: by itself, on the seat to draw's phone (decision 149). */
     boneyardOpen?: boolean;
-    /** A tap on the lit «Bazar» (the seat to draw). */
-    onBoneyard?: () => void;
     /** «Bazar»: the place a draw's first tap of two lifted. */
     lifted?: number | null;
     /** «Bazar»: the places posted as a draw, until the state answers. */
@@ -684,13 +681,6 @@ export function DominoTable({
                                 moving={moving}
                                 moment={moment}
                                 lit={lit}
-                                onOpen={
-                                    drawer !== null &&
-                                    drawer === own &&
-                                    !boneyardOpen
-                                        ? onBoneyard
-                                        : undefined
-                                }
                             />
                         )}
                     </div>
@@ -1410,7 +1400,6 @@ function Boneyard({
     moving,
     moment,
     lit = null,
-    onOpen,
     big = false,
 }: {
     domino: Pick<RoomDomino | RoomDomino365, 'boneyard' | 'hand' | 'pile'>;
@@ -1419,8 +1408,6 @@ function Boneyard({
     moment: string;
     /** A seat is to draw (ADR 038 decision 126): the ring its chip has in its turn. */
     lit?: 'left' | 'right' | null;
-    /** The seat to draw's own phone: «Bazar» is a button that opens its places. */
-    onOpen?: () => void;
     big?: boolean;
 }) {
     const { t } = useTranslation();
@@ -1438,27 +1425,16 @@ function Boneyard({
             : lit === 'left'
               ? 'ring-[3px] ring-rival-left'
               : 'ring-[3px] ring-rival-right';
-    const Box = onOpen !== undefined ? 'button' : 'span';
-
     return (
-        <Box
+        <span
             data-boneyard={left}
             data-lit={lit === null ? undefined : ''}
-            {...(onOpen !== undefined
-                ? {
-                      type: 'button' as const,
-                      onClick: onOpen,
-                      'aria-label': `${t('rooms.domino.boneyard', { count: left })} — ${t('rooms.domino.draw.open')}`,
-                  }
-                : {})}
             className={cn(
                 'flex max-w-[11rem] flex-col items-end rounded-xl bg-black/25 text-domino-ink',
                 big
                     ? 'max-w-[22vw] gap-[0.4vh] px-[1.4vh] py-[0.8vh] text-[max(0.9375rem,2.4vh)]'
                     : 'gap-0.5 px-2 py-1 text-xs',
                 ring,
-                onOpen !== undefined &&
-                    'min-h-11 min-w-11 justify-center outline-none focus-visible:ring-white/80 motion-safe:animate-room-pop',
             )}
         >
             <span className="flex items-center gap-1.5">
@@ -1502,6 +1478,6 @@ function Boneyard({
                     {why}
                 </span>
             )}
-        </Box>
+        </span>
     );
 }

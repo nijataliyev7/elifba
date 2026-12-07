@@ -1142,6 +1142,16 @@ function sheetHolds(
     }
 }
 
+/**
+ * «Növbəti əl» in the pause after a hand (ADR 038 decision 148): the seats
+ * that said it and the seats the pause waits for — each a seat a player
+ * holds that is not away; when they have all said it the next hand opens.
+ */
+export const RoomDominoGoOn = z.strictObject({
+    by: z.array(seatNumber).max(4),
+    awaited: z.array(seatNumber).max(4),
+});
+
 /** The sheet in the pause after a hand: who opens the next — a seat, or null while the next deal decides — and when. */
 const RoomDominoSheetNext = z
     .strictObject({
@@ -1151,12 +1161,18 @@ const RoomDominoSheetNext = z
             why: RoomOpenerWhy,
         }),
         until_ms: moment,
+        go_on: RoomDominoGoOn,
     })
     .superRefine(sheetHolds);
 
 /** The last hand's sheet once the game is over: no hand follows (decision 66). */
 const RoomDominoSheetLast = z
-    .strictObject({ ...sheetShape, next: z.null(), until_ms: z.null() })
+    .strictObject({
+        ...sheetShape,
+        next: z.null(),
+        until_ms: z.null(),
+        go_on: z.null(),
+    })
     .superRefine(sheetHolds);
 
 /** A seat's row of the game's standing: its side's points less its counted taunts, its side's place. */
@@ -1725,11 +1741,17 @@ const RoomDomino365SheetNext = z
         /** While the game goes on the next opener is always a seat (decision 18). */
         next: z.strictObject({ seat: seatNumber, why: RoomDomino365OpenerWhy }),
         until_ms: moment,
+        go_on: RoomDominoGoOn,
     })
     .superRefine(sheet365Holds);
 
 const RoomDomino365SheetLast = z
-    .strictObject({ ...sheet365Shape, next: z.null(), until_ms: z.null() })
+    .strictObject({
+        ...sheet365Shape,
+        next: z.null(),
+        until_ms: z.null(),
+        go_on: z.null(),
+    })
     .superRefine(sheet365Holds);
 
 /** How a game of «Telefon 365» ended: at 365, by a knockout, or stopped; whether the win is double (T26–T28). */
@@ -2013,7 +2035,7 @@ export const RoomTaunts = z.strictObject({
 });
 
 /** The state's version: a page that meets another reloads itself (`fetchState`). */
-export const ROOM_STATE_VERSION = 13;
+export const ROOM_STATE_VERSION = 14;
 
 const stateBase = {
     v: z.literal(ROOM_STATE_VERSION),
@@ -2353,6 +2375,13 @@ export const RoomAct = z.discriminatedUnion('kind', [
         ply: count,
     }),
     z.strictObject({ event_id: id, game_id: id, kind: z.literal('back') }),
+    // «Növbəti əl» in the pause after a hand, at the game's ply (ADR 038 decision 148).
+    z.strictObject({
+        event_id: id,
+        game_id: id,
+        kind: z.literal('next'),
+        ply: count,
+    }),
     z.strictObject({
         event_id: id,
         game_id: id,

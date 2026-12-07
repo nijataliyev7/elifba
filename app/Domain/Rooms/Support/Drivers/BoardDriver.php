@@ -231,7 +231,7 @@ final class BoardDriver extends RoomGameDriver
             RoomActKind::Offer => $playing && $match->canOffer($side),
             RoomActKind::Accept, RoomActKind::Decline => $playing && $match->offer === $side->other(),
             RoomActKind::Resign => true,
-            RoomActKind::Leave, RoomActKind::Play, RoomActKind::Yield, RoomActKind::Back, RoomActKind::Take, RoomActKind::Draw => false,
+            RoomActKind::Leave, RoomActKind::Play, RoomActKind::Yield, RoomActKind::Back, RoomActKind::Take, RoomActKind::Draw, RoomActKind::Next => false,
         };
 
         return $taken ? [RoomActStatus::Accepted, $match->ply()] : $late;

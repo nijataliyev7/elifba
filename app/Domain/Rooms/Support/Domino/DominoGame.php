@@ -21,7 +21,9 @@ use LogicException;
  *
  * Time: the first hand opens at `started_ms` — until then the phase is
  * `countdown` —, each later one `reveal_ms` after the last act of the hand
- * before — until then `sheet` —, and a hand that brings a side to the
+ * before — until then `sheet` —, or sooner, at the `next` («Növbəti əl»)
+ * that completed the seats the pause waits for (ADR 038 decision 148) —,
+ * and a hand that brings a side to the
  * target ends the game at that act, with no pause. The seat to move began
  * its turn at `since_ms` and its flag is `since_ms + turn_ms`; nothing is
  * lost at the flag, where the server plays the turn for the seat. The host's
@@ -104,6 +106,12 @@ final class DominoGame
 
     /** @var array<int, int> each seat's turns played for it since its player's own last turn or `back` */
     private array $streaks;
+
+    /** @var array<int, true> the seats that said «Növbəti əl» in the pause after the hand that ended (decision 148) */
+    private array $goneOn = [];
+
+    /** When the seats the pause waited for had all said «Növbəti əl»: the next hand opens then; null otherwise. */
+    private ?int $goneOnMs = null;
 
     /**
      * @param  DominoVariant<TAccount>  $variant
@@ -487,9 +495,56 @@ final class DominoGame
     /** When the next hand opens, in the phase `sheet`; null otherwise. */
     public function untilMs(): ?int
     {
-        $ended = $this->phase === RoomDominoPhase::Sheet ? $this->hand()?->endedMs : null;
+        $hand = $this->phase === RoomDominoPhase::Sheet ? $this->hand() : null;
 
-        return $ended === null ? null : $ended + $this->revealMs;
+        return $hand === null ? null : $this->opensAfter($hand);
+    }
+
+    /** When the hand after `$hand`, which is over, opens: the end of the pause, or the `next` that ended it sooner (decision 148). */
+    private function opensAfter(DominoHand $hand): ?int
+    {
+        return $hand->endedMs === null ? null : ($this->goneOnMs ?? $hand->endedMs + $this->revealMs);
+    }
+
+    /**
+     * The seats the pause after a hand waits for, in the order of the
+     * seats (decision 148): every seat a player holds — whether or not it is
+     * present now, which a replay is not given for a past moment — that is
+     * not away by its own turns; never a computer's.
+     *
+     * @return list<int>
+     */
+    public function awaited(): array
+    {
+        return array_values(array_filter(
+            array_keys($this->presence),
+            fn (int $seat): bool => $this->presence[$seat] !== RoomSeatStanding::Computer && $this->streaks[$seat] < $this->awayAfter,
+        ));
+    }
+
+    /**
+     * «Növbəti əl» in the pause after a hand that another follows: the
+     * seats that said it and the seats the pause waits for; null at every
+     * other moment.
+     *
+     * @return array{by: list<int>, awaited: list<int>}|null
+     */
+    public function goingOn(): ?array
+    {
+        if ($this->next() === null) {
+            return null;
+        }
+
+        $by = array_keys($this->goneOn);
+        sort($by);
+
+        return ['by' => $by, 'awaited' => $this->awaited()];
+    }
+
+    /** Whether a seat may say «Növbəti əl» now, naming `$ply` (decision 148). */
+    public function mayGoOn(int $seat, ?int $ply): bool
+    {
+        return $this->next() !== null && $ply === $this->ply && ! isset($this->goneOn[$seat]) && in_array($seat, $this->awaited(), true);
     }
 
     /**
@@ -603,8 +658,10 @@ final class DominoGame
             return;
         }
 
-        if ($hand->endedMs !== null && $atMs >= $hand->endedMs + $this->revealMs) {
-            $this->deal($hand->endedMs + $this->revealMs, $hand);
+        $opens = $this->opensAfter($hand);
+
+        if ($opens !== null && $atMs >= $opens) {
+            $this->deal($opens, $hand);
         }
     }
 
@@ -619,6 +676,8 @@ final class DominoGame
     private function deal(int $opensMs, ?DominoHand $before): void
     {
         $number = count($this->hands) + 1;
+        $this->goneOn = [];
+        $this->goneOnMs = null;
 
         foreach (range(0, self::TRIES - 1) as $try) {
             $deal = ($this->deals)($number, $try);
@@ -669,8 +728,10 @@ final class DominoGame
             return;
         }
 
-        if ($hand->endedMs !== null && $atMs >= $hand->endedMs + $this->revealMs) {
-            $this->lay($hand->number + 1, 0, $hand->endedMs + $this->revealMs);
+        $opens = $this->opensAfter($hand);
+
+        if ($opens !== null && $atMs >= $opens) {
+            $this->lay($hand->number + 1, 0, $opens);
         }
     }
 
@@ -690,9 +751,45 @@ final class DominoGame
 
         if ($try === 0) {
             $this->dealOpensMs = $atMs;
+            $this->goneOn = [];
+            $this->goneOnMs = null;
         }
 
         $this->pile = DominoPile::laid($deal, $salts($number, $try), $number, $try, $atMs, $this->ply);
+    }
+
+    /**
+     * «Növbəti əl» in a pause (decision 148): taken from a seat the pause
+     * waits for, at the game's ply, before the pause's end and once; the
+     * one that completes the seats it waits for ends the pause at its
+     * moment, and the next hand opens then.
+     */
+    private function goOn(DominoAct $act): void
+    {
+        $hand = $this->hand();
+        $seat = $act->seat;
+
+        if ($hand === null || $seat === null || $this->dealing() !== null || ! $hand->over() || $this->goneOnMs !== null) {
+            return;
+        }
+
+        $opens = $this->opensAfter($hand);
+
+        if ($opens === null || $this->overMs !== null || $act->actedMs >= $opens || ! $this->mayGoOnAt($seat, $act->ply)) {
+            return;
+        }
+
+        $this->goneOn[$seat] = true;
+
+        if (array_diff($this->awaited(), array_keys($this->goneOn)) === []) {
+            $this->goneOnMs = $act->actedMs;
+        }
+    }
+
+    /** `mayGoOn()` but for the phase, which a replay sets only at its end. */
+    private function mayGoOnAt(int $seat, int $ply): bool
+    {
+        return $ply === $this->ply && ! isset($this->goneOn[$seat]) && in_array($seat, $this->awaited(), true);
     }
 
     /**
@@ -791,6 +888,12 @@ final class DominoGame
             if ($this->dealMs !== null) {
                 $this->takePlace($act);
             }
+
+            return;
+        }
+
+        if ($act->kind === DominoAct::NEXT) {
+            $this->goOn($act);
 
             return;
         }

@@ -35,11 +35,14 @@ final readonly class DominoAct
 
     public const string DRAW = 'draw';
 
+    /** «Növbəti əl»: a seat says it in the pause after a hand (ADR 038 decision 148). */
+    public const string NEXT = 'next';
+
     /**
-     * @param  'play'|'yield'|'back'|'take'|'draw'  $kind
+     * @param  'play'|'yield'|'back'|'take'|'draw'|'next'  $kind
      * @param  int  $ply  the acts that moved the game before it (ADR 038 decision 121); for a `back`, the game's ply then
      * @param  list<string>|null  $path  a play's `[tile]` for a hand's first tile, else `[tile, end]` — in «Telefon 365» or the pairs of several doubles one after another (ADR 039 decision 9) —, as stored; null for the other kinds
-     * @param  int|null  $seat  a `back`'s seat, a `take`'s; null for a turn act
+     * @param  int|null  $seat  a `back`'s seat, a `take`'s, a `next`'s; null for a turn act
      * @param  bool  $stoodIn  a turn act or a take the server made: no device sent it
      * @param  list<int>  $places  a `take`'s place, a `draw`'s places in the order named; none for the other kinds
      */
@@ -86,6 +89,12 @@ final readonly class DominoAct
     }
 
     /** «Oyuna qayıt», for a seat that was away. */
+    /** A seat's «Növbəti əl» in the pause after a hand, at the game's ply (ADR 038 decision 148). */
+    public static function next(int $seat, int $ply, int $actedMs): self
+    {
+        return new self(self::NEXT, $ply, null, $seat, false, $actedMs);
+    }
+
     public static function back(int $seat, int $ply, int $actedMs): self
     {
         return new self(self::BACK, $ply, null, $seat, false, $actedMs);

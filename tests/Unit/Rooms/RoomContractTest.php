@@ -104,6 +104,8 @@ it('has every phase\'s fixture, the answer and the receipt', function (): void {
         'state.domino.watch', 'state.domino.screen', 'state.domino.away',
         'state.domino.sheet.finished', 'state.domino.sheet.blocked', 'state.domino.sheet.tied', 'state.domino.sheet.void',
         'state.domino.over', 'state.domino.stopped', 'act.play', 'act.yield', 'act.back',
+        // Y15 (ADR 038 decision 148): «Növbəti əl».
+        'act.next',
         // Y10 (ADR 039 decision 18): «Telefon 365» chosen, its countdown, a seat that may lay two doubles, two doubles
         // laid, a one-armed telephone to a watcher and the screen, a barred tile, a finished, a capped and a tied
         // sheet, its end at 365, a double win, a knockout and its stop.
@@ -413,8 +415,8 @@ it('says the room\'s voice at v 5, each player\'s standing only while it is on, 
     foreach (array_filter(array_keys(roomPayloads()), static fn (string $name): bool => str_starts_with($name, 'state.')) as $name) {
         $state = roomFixture($name);
 
-        expect($state['v'])->toBe(13, $name)
-            ->and(RoomStateData::VERSION)->toBe(13)
+        expect($state['v'])->toBe(14, $name)
+            ->and(RoomStateData::VERSION)->toBe(14)
             ->and(array_key_last($state))->toBe('voice', $name);
 
         foreach ($state['players'] as $player) {
@@ -607,7 +609,10 @@ it('carries a domino game\'s domino in its game\'s state, shaped by its phase, a
     $refused($watch, ['mine' => [...$play['domino']['mine'], 'seat' => ($play['domino']['turn'] + 1) % 4]], 'Plays are offered');
     $refused($countdown, ['line' => $play['domino']['line'], 'first' => 0, 'ends' => $play['domino']['ends']], 'Before the first hand');
     $refused($over, ['sheet' => $sheet['domino']['sheet']], 'No hand follows');
-    $refused($sheet, ['sheet' => [...$sheet['domino']['sheet'], 'until_ms' => null, 'next' => null]], 'pause between hands');
+    $refused($sheet, ['sheet' => [...$sheet['domino']['sheet'], 'until_ms' => null, 'next' => null, 'go_on' => null]], 'pause between hands');
+    // «Növbəti əl» is said exactly while a next hand follows (ADR 038 decision 148).
+    $refused($sheet, ['sheet' => [...$sheet['domino']['sheet'], 'go_on' => null]], 'Növbəti əl');
+    $refused($over, ['sheet' => [...$over['domino']['sheet'], 'go_on' => ['by' => [], 'awaited' => [0]]]], 'Növbəti əl');
     $refused($play, ['line' => [['tile' => '7-1', 'left' => 7, 'right' => 1]]], 'one of the 28');
     $refused($play, ['seats' => array_reverse($play['domino']['seats'])], 'order of the turns');
 
@@ -696,7 +701,7 @@ it('carries a game of «Telefon 365» in a shape of its own, tied to its mechani
 });
 
 it('takes a domino act of each kind as the device sends it, and refuses one of another form', function (): void {
-    foreach (['act.play', 'act.yield', 'act.back'] as $name) {
+    foreach (['act.play', 'act.yield', 'act.back', 'act.next'] as $name) {
         $act = roomFixture($name);
 
         expect(RoomActData::fromArray($act)->toArray())->toBe($act, $name);
@@ -704,7 +709,7 @@ it('takes a domino act of each kind as the device sends it, and refuses one of a
 
     $named = ['event_id' => roomFixture('act.play')['event_id'], 'game_id' => roomFixture('act.play')['game_id']];
 
-    foreach ([['kind' => 'play', 'ply' => 2], ['kind' => 'yield'], ['kind' => 'yield', 'ply' => 2, 'path' => ['6-5']], ['kind' => 'back', 'ply' => 2], ['kind' => 'back', 'path' => ['6-5']]] as $wrong) {
+    foreach ([['kind' => 'play', 'ply' => 2], ['kind' => 'yield'], ['kind' => 'yield', 'ply' => 2, 'path' => ['6-5']], ['kind' => 'back', 'ply' => 2], ['kind' => 'back', 'path' => ['6-5']], ['kind' => 'next'], ['kind' => 'next', 'ply' => 2, 'path' => [1]]] as $wrong) {
         expect(fn () => RoomActData::fromArray([...$named, ...$wrong]))->toThrow(InvalidArgumentException::class);
     }
 

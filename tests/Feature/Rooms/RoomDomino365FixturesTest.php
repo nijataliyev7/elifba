@@ -167,6 +167,12 @@ it('builds the fixtures of «Telefon 365» from rows, and the DTOs round-trip th
 
     $state = telefonScenarioState($name, $fixture['revision']);
 
+    // `ELIFBA_WRITE_DOMINO_FIXTURES=1` writes them anew, from the rows (as the pick fixtures' test does).
+    if (getenv('ELIFBA_WRITE_DOMINO_FIXTURES') === '1') {
+        file_put_contents($path, json_encode($state, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR)."\n");
+        $fixture = $state;
+    }
+
     expect($state)->toBe($fixture)
         ->and(RoomStateData::fromArray($fixture)->toArray())->toBe($fixture);
 })->with(array_keys(telefonScenarios()));

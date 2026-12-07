@@ -6,7 +6,6 @@ import {
     tapDraw,
     tapTake,
 } from '@/components/rooms/domino/pile';
-import { actKey } from '@/components/rooms/domino/turn';
 import {
     barredWhy,
     litTiles,
@@ -87,6 +86,10 @@ export type DominoActs = {
     putBack: () => void;
     yieldOpening: () => void;
     comeBack: () => void;
+    /** «Növbəti əl» in the pause after a hand (decision 148): posted once; the page waits for the state. */
+    goOn: () => void;
+    /** «Növbəti əl» was posted in this pause: the button stands pressed until the state says so. */
+    goingOn: boolean;
     /** «Qoşaları birlikdə qoy»: the choice of several doubles begins. */
     startTogether: () => void;
     /** «Göndər»: the doubles ticked, as one play. */
@@ -95,9 +98,8 @@ export type DominoActs = {
     taking: number[];
     /** A tap on a place at the deal: posted at once while the seat may take more. */
     tapPlace: (place: number) => void;
-    /** «Bazar»'s panel is open: the seat to draw tapped the lit «Bazar» (decision 126). */
+    /** «Bazar»'s panel is open: by itself, while the seat is to draw (decision 126, as amended in Y15: decision 149). */
     boneyardOpen: boolean;
-    openBoneyard: () => void;
     /** «Bazar»: the place lifted by a draw's first tap of two; null: none. */
     lifted: number | null;
     /** «Bazar»: the places posted as a draw, until the state answers. */
@@ -112,11 +114,6 @@ type Take = {
     place: number;
     status: 'sending' | 'taken' | 'late';
 };
-
-/** The turn a seat draws in: its hand and the latest act, which a draw does not change. */
-function drawTurnKey(domino: AnyDomino): string {
-    return `${domino.hand?.number ?? 0}:${domino.last === null ? '' : actKey(domino.last)}`;
-}
 
 /** A pile's identity in its game: its hand and its try. */
 function pileKey(domino: AnyDomino): string | null {
@@ -181,7 +178,6 @@ export function useDominoActs({
     const [sent, setSent] = useState<Sent | null>(null);
     const [busy, setBusy] = useState(false);
     const [takes, setTakes] = useState<Take[]>([]);
-    const [opened, setOpened] = useState<string | null>(null);
     const [lift, setLift] = useState<{ ply: number; place: number } | null>(
         null,
     );
@@ -189,6 +185,8 @@ export function useDominoActs({
         ply: number;
         places: number[];
     } | null>(null);
+    // The ply of the pause «Növbəti əl» was posted in (decision 148).
+    const [wentOn, setWentOn] = useState<number | null>(null);
     // What a retry reads: the game and the state the page shows now — none once the game is gone from it.
     const shown = useRef<{ game: string; domino: AnyDomino } | null>({
         game: gameId,
@@ -230,8 +228,8 @@ export function useDominoActs({
     );
     const take = drawTake(domino);
     const drawing = drew?.ply === domino.ply ? drew.places : null;
-    // The panel stays open while the seat is to draw again in the same turn: a draw moves the ply, not the latest play.
-    const boneyardOpen = take !== null && opened === drawTurnKey(domino);
+    // The panel opens by itself while the seat is to draw, and stays open while it is to draw again in the same turn.
+    const boneyardOpen = take !== null;
     const lifted =
         take !== null && lift?.ply === domino.ply && drawing === null
             ? lift.place
@@ -416,11 +414,6 @@ export function useDominoActs({
             }
         },
         boneyardOpen,
-        openBoneyard: () => {
-            if (take !== null) {
-                setOpened(drawTurnKey(domino));
-            }
-        },
         lifted,
         drawing,
         tapDrawPlace: (place) => {
@@ -551,5 +544,29 @@ export function useDominoActs({
                 },
                 () => showing((shownDomino) => shownDomino.phase !== 'over'),
             ),
+        goOn: () => {
+            const ply = domino.ply;
+
+            if (busy || domino.phase !== 'sheet' || wentOn === ply) {
+                return;
+            }
+
+            setWentOn(ply);
+            void once(
+                {
+                    event_id: eventId(clock.now() ?? 0),
+                    game_id: gameId,
+                    kind: 'next',
+                    ply,
+                },
+                () =>
+                    showing(
+                        (shownDomino) =>
+                            shownDomino.phase === 'sheet' &&
+                            shownDomino.ply === ply,
+                    ),
+            );
+        },
+        goingOn: domino.phase === 'sheet' && wentOn === domino.ply,
     };
 }

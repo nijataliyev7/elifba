@@ -20,6 +20,10 @@ namespace App\Domain\Rooms\Enums;
  * the deal — and `draw` — the places of «Bazar» the seat to move taps —,
  * from the seat's device or, without a player, from the server for it.
  * Which kinds a game takes is its driver's (`RoomGameDriver::act()`).
+ *
+ * From Y15 (ADR 038 decision 148), in any domino game: `next` — «Növbəti
+ * əl», a seat's player in the pause after a hand; once every seat the
+ * pause waits for said it, the next hand opens at that moment.
  */
 enum RoomActKind: string
 {
@@ -34,4 +38,5 @@ enum RoomActKind: string
     case Back = 'back';
     case Take = 'take';
     case Draw = 'draw';
+    case Next = 'next';
 }

@@ -63,8 +63,6 @@ export type LineInput = {
     ticked?: number | null;
     /** The server's seconds to the deal's flag (`pile.until_ms`), for the deal's band. */
     dealSeconds?: number;
-    /** «Bazar»'s panel is open on the viewer's phone (ADR 038 decision 126). */
-    boneyardOpen?: boolean;
 };
 
 /**
@@ -223,16 +221,14 @@ export function lineParts(domino: LineDomino, input: LineInput): LinePart[] {
                 ?.drew ?? 0;
         const take = domino.mine?.draw?.take ?? null;
 
-        // To draw (ADR 038 decision 126): «Bazar» lit, then its places; a seat sent back again says so.
+        // To draw (ADR 038 decision 126, as amended in Y15: decision 149): «Bazar»'s places open by themselves; a seat sent back again says so.
         if (take !== null) {
             parts.push({
                 id: `draw:${domino.ply}`,
                 key:
-                    input.boneyardOpen !== true
-                        ? 'rooms.domino.draw.open'
-                        : drew > 0
-                          ? 'rooms.domino.draw.more'
-                          : 'rooms.domino.draw.pick',
+                    drew > 0
+                        ? 'rooms.domino.draw.more'
+                        : 'rooms.domino.draw.pick',
                 params: { count: take },
                 icon: 'hand',
                 band: true,

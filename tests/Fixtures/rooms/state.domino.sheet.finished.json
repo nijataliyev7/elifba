@@ -1,5 +1,5 @@
 {
-    "v": 13,
+    "v": 14,
     "revision": 3,
     "server_ms": 1795534827500,
     "room": {
@@ -344,7 +344,11 @@
                 "seat": 1,
                 "why": "finished"
             },
-            "until_ms": 1795534837000
+            "until_ms": 1795534837000,
+            "go_on": {
+                "by": [],
+                "awaited": [0, 1, 2, 3]
+            }
         },
         "result": null
     },
