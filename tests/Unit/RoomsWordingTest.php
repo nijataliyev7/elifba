@@ -622,3 +622,55 @@ it('says no coin, stake, rating, rank, streak, level or profile on a domino page
             ->toBe(['rooms.domino.double' => ['dominant']], $locale);
     }
 });
+
+/**
+ * ADR 038 decision 130's last line (and decision 129, docs/frontend.md rule
+ * 15 "Tiles taken face down" → "Words"): a domino page says the pile is
+ * sealed and then opened, and never that the game is fair, honest, proven or
+ * guaranteed. Azerbaijani stems, matched inside words whatever the case.
+ */
+const ROOM_NO_CLAIM = ['ədalət', 'dürüst', 'zəmanət', 'sübut'];
+
+/** The same claims in English, each a whole word. */
+const ROOM_NO_CLAIM_EN = '/(?<!\pL)(?:(?:un)?fair(?:ly|ness)?|honest(?:ly|y)?|guarantee(?:s|d)?|proofs?|proven?|provabl[ey])(?!\pL)/u';
+
+/**
+ * The claims of ADR 038 decision 130 the text holds.
+ *
+ * @return list<string>
+ */
+function claimsInRoomText(string $text): array
+{
+    $lowered = [Az::lower($text), mb_strtolower($text)];
+    $found = array_values(array_filter(
+        ROOM_NO_CLAIM,
+        static fn (string $stem): bool => array_any($lowered, static fn (string $lower): bool => str_contains($lower, $stem)),
+    ));
+    preg_match_all(ROOM_NO_CLAIM_EN, $lowered[1], $matches);
+
+    return [...$found, ...array_values(array_unique($matches[0]))];
+}
+
+it('says on no domino page that the game is fair, honest, proven or guaranteed, in both languages (ADR 038 decision 130)', function (): void {
+    // ADR 038 decision 131's Y14 row names this test for decision 130's last line.
+    foreach ([
+        'Oyunun ədalətli olduğunun sübutu', 'ƏDALƏTLİ OYUN', 'Dürüst paylama', 'Zəmanətlidir',
+        'The seal is proof the game is fair', 'Provably FAIR', 'An honest deal', 'Guaranteed', 'Proven', 'Unfair',
+    ] as $text) {
+        expect(claimsInRoomText($text))->not->toBe([], $text);
+    }
+
+    foreach (['Möhür', 'Kodlar eynidir', 'Daşların düzülüşü', 'Seal', 'The codes match', 'Waterproof', 'Fairway'] as $text) {
+        expect(claimsInRoomText($text))->toBe([], $text);
+    }
+
+    foreach (['az', 'en'] as $locale) {
+        /** @var array<string, string> $translations */
+        $translations = json_decode((string) file_get_contents(lang_path("{$locale}.json")), true);
+        $own = static fn (string $key): bool => str_starts_with($key, 'rooms.domino.') || str_starts_with($key, 'rooms.table.') || str_starts_with($key, 'rooms.turn.')
+            || str_starts_with($key, 'rooms.rivalry.') || $key === 'rooms.setup.families.domino' || str_starts_with($key, 'rooms.mechanics.domino_101.') || str_starts_with($key, 'rooms.mechanics.domino_365.');
+        $claims = array_filter(array_map(claimsInRoomText(...), array_filter($translations, $own, ARRAY_FILTER_USE_KEY)));
+
+        expect($claims)->toBe([], "{$locale}: ADR 038 decision 130");
+    }
+});

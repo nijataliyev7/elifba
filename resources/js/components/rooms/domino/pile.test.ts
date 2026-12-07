@@ -15,7 +15,10 @@ import {
     listCell,
     openedText,
     pileArrival,
+    PILE_ACROSS,
     PILE_PX,
+    PLACE_GAP_PX,
+    PLACE_PX,
     placeCell,
     placesLeft,
     sealShort,
@@ -27,6 +30,7 @@ import {
     thrownSeats,
     thrownWords,
 } from './pile';
+import { chainBox, PHONE_CHIP_ROW, phoneTable } from './stage';
 
 /*
  * Tiles taken face down, the pure part (docs/frontend.md rule 15 "Domino"
@@ -92,12 +96,31 @@ describe('where a place stands', () => {
         expect(listCell(9)).toEqual({ row: 2, column: 3 });
     });
 
-    it('fits the pile of 44px places inside the felt at 375 × 667, and «Bazar»’s panel in two rows', () => {
-        // 343px between the side gutters, 246px between the chips' rows (decision 125).
+    it('fits the pile of 44px places inside the felt at 375 × 667 and 647, and «Bazar»’s panel in two rows', () => {
+        // Decision 125: 28 places of 44px, 4px apart, and the seal's 11px line under them, between the chips'
+        // rows of the felt the table draws (`chainBox()`, 359px wide at 375) — taken from the table's own geometry.
         expect(PILE_PX).toEqual({ width: 332, height: 188 });
-        expect(PILE_PX.width).toBeLessThanOrEqual(343);
-        expect(PILE_PX.height).toBeLessThanOrEqual(246);
-        expect(BONEYARD_ROWS_PX).toBe(92);
+        const SEAL_LINE_PX = 11;
+
+        for (const height of [667, 647]) {
+            const area = chainBox(359, phoneTable(height), [], false);
+
+            expect(area.top, `${height}`).toBe(PHONE_CHIP_ROW);
+            expect(area.width, `${height}`).toBeGreaterThanOrEqual(
+                PILE_PX.width,
+            );
+            expect(area.height, `${height}`).toBeGreaterThanOrEqual(
+                PILE_PX.height + PLACE_GAP_PX + SEAL_LINE_PX,
+            );
+        }
+
+        // «Bazar» holds at most the 14 places a table of two leaves: two rows of seven (decision 126), and its
+        // panel — 8px, the rows, 4px, the seal's line and 6px — leaves the top chips' row clear at 647.
+        expect(Math.ceil((28 - 2 * 7) / PILE_ACROSS)).toBe(2);
+        expect(BONEYARD_ROWS_PX).toBe(2 * PLACE_PX + PLACE_GAP_PX);
+        expect(8 + BONEYARD_ROWS_PX + 4 + SEAL_LINE_PX + 6).toBeLessThanOrEqual(
+            phoneTable(647) - PHONE_CHIP_ROW,
+        );
     });
 });
 

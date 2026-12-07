@@ -407,7 +407,9 @@ it('takes for a computer\'s seat only once the players are done, after a respons
 
     $domino = pickRead($this->resad, $room);
 
-    expect($domino['phase'])->toBe('play')
+    // The deal stands — or, about once in a hundred game ids, the computer's random seven make R4 throw it,
+    // and the thrown pile shows the same places (decision 114).
+    expect($domino['phase'] === 'play' || ($domino['phase'] === 'deal' && $domino['pile']['thrown'] !== null))->toBeTrue()
         ->and(collect($domino['pile']['places'])->where('by', 1)->pluck('stood_in')->all())->toBe(array_fill(0, 7, true));
 });
 
@@ -481,8 +483,17 @@ it('takes for an away seat at the next deal once the players are done, and count
             break;
         }
 
+        if ($domino['phase'] === 'deal' && $domino['pile']['thrown'] !== null) {
+            // R4 threw the deal the server finished: the next try is laid at its moment (decision 114).
+            $this->travelTo(RoomClock::at($domino['pile']['thrown']['until_ms']));
+            pickRead($this->resad, $room);
+
+            continue;
+        }
+
         if ($domino['phase'] === 'deal') {
-            $mine = collect($domino['pile']['places'])->where('by', 0)->count();
+            // Strictly seat 0: a free place's `by` is null, which a loose `where('by', 0)` counts too.
+            $mine = collect($domino['pile']['places'])->whereStrict('by', 0)->count();
 
             if ($mine < 7) {
                 $free = collect($domino['pile']['places'])->whereNull('by')->first();

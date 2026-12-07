@@ -634,7 +634,7 @@
     "rooms.domino.double": "A double win",
     "rooms.domino.draw.more": "Still none fits — pick :count more",
     "rooms.domino.draw.open": "No tile of yours fits — tap the boneyard",
-    "rooms.domino.draw.pick": "Pick :count tiles from the boneyard",
+    "rooms.domino.draw.pick": "{one}Pick :count tile from the boneyard|{other}Pick :count tiles from the boneyard",
     "rooms.domino.draw.their": ":name is picking from the boneyard",
     "rooms.domino.drew": "Boneyard :count×",
     "rooms.domino.drew_own": "{one}No tile of yours fitted — you drew :count from the boneyard|{other}No tile of yours fitted — you drew :count from the boneyard",

@@ -45,6 +45,7 @@ import {
 import type { Mine365, PlayPath365, TickedDouble } from './taps';
 import { PLAY_LANDS_MS, STEP_MS, stepCounts365, turnSteps365 } from './turn';
 import { domino101, domino365, eitherDomino } from './variant';
+import drawingFixture from '../../../../../tests/Fixtures/rooms/state.domino365.pick.drawing.json';
 
 /*
  * «Telefon 365»'s pages, the part that is pure (docs/frontend.md rule 15
@@ -407,12 +408,11 @@ describe('a turn of «Telefon 365» on its one timeline', () => {
 
 describe('a play’s points and a knockout (ADR 039 decisions 50 and 54)', () => {
     it('shows a play’s points once it arrived, one label for several doubles, never the knockout’s', () => {
-        expect(scoredPlay(domino('doubles'))).toEqual({
+        expect(scoredPlay(domino('doubles'))).toMatchObject({
             seat: 1,
             side: 1,
             points: 10,
             tile: '2-2',
-            key: '1:2',
         });
         expect(scoredPlay(domino('double'))).toMatchObject({
             seat: 3,
@@ -931,5 +931,52 @@ describe('the cues of «Telefon 365»: «101»’s, and the owner’s six at the
                 ).toEqual([]);
             }
         }
+    });
+});
+
+describe('a draw after a play that scored (ADR 038 decision 144)', () => {
+    it('neither raises the play’s label again nor moves the strip again', () => {
+        // A game taken by hand: seat 0 is to draw after seat 1's play; here that play scored 10.
+        const drawing = RoomState.parse(drawingFixture) as State;
+        const phoned = drawing.domino as RoomDomino365;
+        const scoring = {
+            ...drawing,
+            domino: { ...phoned, last: { ...phoned.last!, points: 10 } },
+        } as State;
+        const drew = {
+            ...scoring,
+            domino: {
+                ...(scoring.domino as RoomDomino365),
+                ply: phoned.ply + 1,
+                last: {
+                    ...(scoring.domino as RoomDomino365).last!,
+                    // oxlint-disable-next-line unicorn/no-thenable -- the contract's key (ADR 038 decision 68): an array, never a function
+                    then: [{ seat: 0, drew: 1, passed: false }],
+                },
+            },
+        } as State;
+
+        expect(scoredPlay(drew.domino as RoomDomino365)).not.toBeNull();
+        expect(scoredPlay(drew.domino as RoomDomino365)?.key).toBe(
+            scoredPlay(scoring.domino as RoomDomino365)?.key,
+        );
+        expect(stripMoment(drew).key).toBe(stripMoment(scoring).key);
+        // …while the next play is a moment of its own.
+        const played = {
+            ...scoring,
+            domino: {
+                ...(scoring.domino as RoomDomino365),
+                ply: phoned.ply + 1,
+                last: {
+                    ...(scoring.domino as RoomDomino365).last!,
+                    seat: 0,
+                    laid: [{ tile: '6-6', end: 'down' }],
+                },
+            },
+        } as State;
+        expect(stripMoment(played).key).not.toBe(stripMoment(scoring).key);
+        expect(scoredPlay(played.domino as RoomDomino365)?.key).not.toBe(
+            scoredPlay(scoring.domino as RoomDomino365)?.key,
+        );
     });
 });

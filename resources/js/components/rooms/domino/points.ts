@@ -78,7 +78,8 @@ export function scoredPlay(domino: Scored): ScoredPlay | null {
         side: seat.side,
         points: last.points,
         tile,
-        key: `${domino.hand?.number ?? '-'}:${domino.ply}`,
+        // Keyed by the play itself, not the ply: a draw after it moves the ply and is no new play (ADR 038 decision 144).
+        key: `${domino.hand?.number ?? '-'}:${last.laid.map((one) => one.tile).join('+')}`,
     };
 }
 

@@ -1,5 +1,6 @@
 import { isComputerKey, seatKey } from '@/components/rooms/computer';
 import { scoredPlay } from '@/components/rooms/domino/points';
+import { actKey } from '@/components/rooms/domino/turn';
 import {
     balanceChanges,
     balanceChanges365,
@@ -296,8 +297,14 @@ export function stripMoment(
         // «Telefon 365»: every play is a moment, and a play that scored moves the strip as a hand's end does (ADR 039 decision 50).
         const ended = phoned.phase === 'sheet' || phoned.phase === 'over';
 
+        // A draw moves the ply and keeps the latest act (ADR 038 decision 144): the moment is the act, so a draw is none.
+        const act =
+            phoned.last === null
+                ? `ply:${phoned.ply}`
+                : `act:${actKey(phoned.last)}`;
+
         return {
-            key: `${game}|hand:${phoned.hand?.number ?? '-'}|ply:${phoned.ply}|${ended ? 'end' : 'open'}`,
+            key: `${game}|hand:${phoned.hand?.number ?? '-'}|${act}|${ended ? 'end' : 'open'}`,
             moves: ended || scoredPlay(phoned) !== null,
         };
     }
