@@ -145,7 +145,7 @@ services:
                 condition: service_healthy
 
     db:
-        image: postgres:17.11
+        image: postgres:17.12
         restart: unless-stopped
         logging: *logging
         environment:
@@ -163,7 +163,7 @@ services:
     # A pg_dump every night at BACKUP_AT Baku time into the `backups` volume,
     # kept BACKUP_KEEP_DAYS days. Now: `docker compose exec backup elifba-backup now`.
     backup:
-        image: postgres:17.11
+        image: postgres:17.12
         restart: unless-stopped
         logging: *logging
         init: true
