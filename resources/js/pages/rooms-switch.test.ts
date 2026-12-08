@@ -95,6 +95,7 @@ const privacy = {
     retentionDays: 400,
     childrenMax: 10,
     googleSignIn: false,
+    appleSignIn: false,
     operator: { name: 'Məktəb', email: null },
 };
 

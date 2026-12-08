@@ -300,7 +300,7 @@ it('asks a new teacher for the privacy-note agreement before creating the accoun
     $this->get(route('google.register'))
         ->assertOk()
         ->assertInertia(fn (Assert $page) => $page
-            ->component('auth/google-register')
+            ->component('auth/complete-sign-up')
             ->where('email', 'aygun@gmail.com')
             ->where('name', 'Aygün Məmmədova'));
 
@@ -590,7 +590,7 @@ it('offers the player\'s sentence on the completion page while an invitation is 
     $this->get(route('google.register'))
         ->assertOk()
         ->assertInertia(fn (Assert $page) => $page
-            ->component('auth/google-register')
+            ->component('auth/complete-sign-up')
             ->where('player', true)
             ->missing('code')
             ->missing('room'));

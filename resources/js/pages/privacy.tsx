@@ -15,6 +15,8 @@ type Props = {
     childrenMax: number;
     /** Whether this instance offers Google sign-in: then the notice says what it shares (ADR 008). */
     googleSignIn: boolean;
+    /** Whether this instance offers Apple sign-in: then the notice says what it shares (ADR 040). */
+    appleSignIn: boolean;
     /** Who runs this instance, from `ELIFBA_OPERATOR_*`; null when not set. */
     operator: { name: string | null; email: string | null };
     /**
@@ -86,6 +88,7 @@ export default function Privacy({
     retentionDays,
     childrenMax,
     googleSignIn,
+    appleSignIn,
     operator,
     rooms,
 }: Props) {
@@ -230,6 +233,17 @@ export default function Privacy({
                             </h2>
                             <p className="leading-relaxed whitespace-pre-line">
                                 {t('privacy.google.body')}
+                            </p>
+                        </section>
+                    )}
+
+                    {appleSignIn && (
+                        <section className="space-y-2" data-test="apple">
+                            <h2 className="text-xl font-semibold">
+                                {t('privacy.apple.title')}
+                            </h2>
+                            <p className="leading-relaxed whitespace-pre-line">
+                                {t('privacy.apple.body')}
                             </p>
                         </section>
                     )}

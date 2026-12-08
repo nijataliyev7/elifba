@@ -23,6 +23,7 @@ export default function Profile({
     hasPassword,
     passwordConfirmed,
     canConfirmWithGoogle,
+    canConfirmWithApple,
 }: {
     mustVerifyEmail: boolean;
     status?: string;
@@ -139,6 +140,7 @@ export default function Profile({
                 hasPassword={hasPassword}
                 passwordConfirmed={passwordConfirmed}
                 canConfirmWithGoogle={canConfirmWithGoogle}
+                canConfirmWithApple={canConfirmWithApple}
             />
         </>
     );

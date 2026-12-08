@@ -741,7 +741,7 @@ it('shows nothing of a room at the door', function (): void {
     $props = pagesProps($this->get(route('rooms.invited')));
     $json = (string) json_encode($props);
 
-    expect(array_keys($props))->toEqualCanonicalizing(['errors', 'name', 'auth', 'sidebarOpen', 'locale', 'locales', 'passwordRules', 'googleSignIn'])
+    expect(array_keys($props))->toEqualCanonicalizing(['errors', 'name', 'auth', 'sidebarOpen', 'locale', 'locales', 'passwordRules', 'googleSignIn', 'appleSignIn'])
         ->not->toContain('room', 'join', 'code', 'players', 'host', 'state');
 
     foreach ([(string) $room->code, $room->id, 'Rəşad', 'Aygün', RoomJoinLink::tag($room)] as $secret) {

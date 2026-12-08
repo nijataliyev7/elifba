@@ -4,8 +4,10 @@ namespace App\Http\Controllers\Rooms;
 
 use App\Actions\Fortify\CreateInvitedPlayer;
 use App\Http\Controllers\Controller;
+use App\Support\AppleSignIn;
 use App\Support\GoogleSignIn;
 use App\Support\RoomInvitation;
+use App\Support\SignIn;
 use Illuminate\Auth\Events\Registered;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -20,7 +22,8 @@ use Laravel\Fortify\Fortify;
 /**
  * The invitation's door, `/oyun/qeydiyyat` (docs/architecture.md §12 "The
  * invitation link (I2)", ADR 033 decisions 10–13): where `auth` sends a
- * visitor who opened a room's link by hand. Google first, then a short form
+ * visitor who opened a room's link by hand. Google and Apple first (ADR
+ * 040), then a short form
  * that makes an account with the player role in the same step
  * (`CreateInvitedPlayer`); then the confirmation mail, the login with the
  * page's «Məni xatırla» box (ADR 017) and the link, kept as the intended
@@ -39,6 +42,7 @@ final class RoomInvitedController extends Controller
         return Inertia::render('rooms/invited', [
             'passwordRules' => Password::defaults()->toPasswordRulesString(),
             'googleSignIn' => GoogleSignIn::enabled(),
+            'appleSignIn' => AppleSignIn::enabled(),
         ]);
     }
 
@@ -58,6 +62,6 @@ final class RoomInvitedController extends Controller
         Auth::guard(Config::string('fortify.guard'))->login($user, $request->boolean('remember'));
         $request->session()->regenerate();
 
-        return redirect()->intended(GoogleSignIn::home());
+        return redirect()->intended(SignIn::home());
     }
 }

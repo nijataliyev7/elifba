@@ -22,7 +22,8 @@ use Spatie\Permission\Traits\HasRoles;
  * @property Carbon|null $email_verified_at
  * @property Carbon|null $email_changed_at when the teacher last changed the address in their profile (ADR 008)
  * @property string|null $google_id the OpenID `sub` of the teacher's Google account (ADR 008); null = not linked
- * @property string|null $password null for a teacher who signed up with Google and has not set one (ADR 008)
+ * @property string|null $apple_id Apple's `sub` of the account's Apple ID for this app (ADR 040); null = not linked
+ * @property string|null $password null for an account made with Google or Apple that has not set one (ADRs 008, 040)
  * @property string|null $two_factor_secret
  * @property string|null $two_factor_recovery_codes
  * @property Carbon|null $two_factor_confirmed_at
@@ -42,7 +43,7 @@ use Spatie\Permission\Traits\HasRoles;
  */
 #[Fillable(['name', 'email', 'password', 'locale'])]
 // The roles and the area reach pages as `auth.roles` and `auth.area`, not inside `auth.user` (ADR 010).
-#[Hidden(['password', 'google_id', 'two_factor_secret', 'two_factor_recovery_codes', 'remember_token', 'roles', 'permissions', 'area', 'teacher_agreed_at', 'parent_agreed_at', 'player_agreed_at', 'voice_agreed_at', 'board_sounds', 'board_voice'])]
+#[Hidden(['password', 'google_id', 'apple_id', 'two_factor_secret', 'two_factor_recovery_codes', 'remember_token', 'roles', 'permissions', 'area', 'teacher_agreed_at', 'parent_agreed_at', 'player_agreed_at', 'voice_agreed_at', 'board_sounds', 'board_voice'])]
 class User extends Authenticatable implements MustVerifyEmail
 {
     /** @use HasFactory<UserFactory> */

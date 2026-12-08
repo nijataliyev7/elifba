@@ -1,11 +1,10 @@
 import { Form, Head } from '@inertiajs/react';
 import { useState } from 'react';
 import { LinkedText } from '@/components/app/linked-text';
-import AuthDivider from '@/components/auth-divider';
-import GoogleSignIn from '@/components/google-sign-in';
 import InputError from '@/components/input-error';
 import PasswordInput from '@/components/password-input';
 import RememberMe from '@/components/remember-me';
+import SignInButtons from '@/components/sign-in-buttons';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
@@ -13,13 +12,14 @@ import { Label } from '@/components/ui/label';
 import { Spinner } from '@/components/ui/spinner';
 import { useTranslation } from '@/hooks/use-translation';
 import { login, privacy } from '@/routes';
-import { redirect as google } from '@/routes/google';
 import { store } from '@/routes/rooms/invited';
 
 type Props = {
     passwordRules: string;
     /** Whether this instance offers Google sign-in (ADR 008). */
     googleSignIn: boolean;
+    /** Whether this instance offers Apple sign-in (ADR 040). */
+    appleSignIn: boolean;
 };
 
 /**
@@ -27,13 +27,17 @@ type Props = {
  * architecture §12 "The invitation link (I2)", ADR 033 decisions 11–13):
  * where a visitor who opened a game's link by hand makes an account with
  * the player role in the same step. Nothing of the room — no code, game,
- * host or players — and the same page for any code. Google first where
+ * host or players — and the same page for any code. Google and Apple first where
  * the instance offers it, then the short form: the name (as the game will
  * show it), the address, one password, «Məni xatırla», and two ticks never
  * merged or ticked in advance — the privacy note's and the player's
  * sentence. «Daxil olun» goes to the login with the link kept.
  */
-export default function RoomsInvited({ passwordRules, googleSignIn }: Props) {
+export default function RoomsInvited({
+    passwordRules,
+    googleSignIn,
+    appleSignIn,
+}: Props) {
     const { t } = useTranslation();
     const [remember, setRemember] = useState(true);
 
@@ -50,17 +54,15 @@ export default function RoomsInvited({ passwordRules, googleSignIn }: Props) {
                     />
                 </p>
 
-                {googleSignIn && (
-                    <>
-                        <GoogleSignIn
-                            href={google.url({
-                                query: { remember: remember ? 1 : 0 },
-                            })}
-                            label={t('rooms.invited.google')}
-                        />
-                        <AuthDivider label={t('auth.google.or_email')} />
-                    </>
-                )}
+                <SignInButtons
+                    google={googleSignIn}
+                    apple={appleSignIn}
+                    remember={remember}
+                    labels={{
+                        google: 'rooms.invited.google',
+                        apple: 'rooms.invited.apple',
+                    }}
+                />
 
                 <Form
                     {...store.form()}

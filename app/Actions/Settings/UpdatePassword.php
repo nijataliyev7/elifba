@@ -9,7 +9,7 @@ use SensitiveParameter;
 /**
  * Sets the account's password from the security page (validated by
  * PasswordUpdateRequest: the current password, or for an account made with
- * Google a fresh confirmation, ADR 008) and ends every other device's login
+ * Google or Apple a fresh confirmation, ADRs 008 and 040) and ends every other device's login
  * with it (ADR 017 decision 5): whoever knew the old one is out.
  */
 final class UpdatePassword

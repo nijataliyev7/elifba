@@ -7,9 +7,9 @@ use Illuminate\Support\Facades\Config;
 use Illuminate\Support\Facades\Date;
 
 /**
- * Whether the teacher confirmed who they are recently — with their password
- * or Google (ADR 008) — counted as Laravel's `RequirePassword` middleware
- * counts it.
+ * Whether the account confirmed who it is recently — with its password,
+ * Google or Apple (ADRs 008 and 040) — counted as Laravel's
+ * `RequirePassword` middleware counts it.
  */
 final class PasswordConfirmation
 {

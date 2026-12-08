@@ -1,6 +1,7 @@
 import { Form } from '@inertiajs/react';
 import { useRef } from 'react';
 import ProfileController from '@/actions/App/Http/Controllers/Settings/ProfileController';
+import AppleSignIn from '@/components/apple-sign-in';
 import GoogleSignIn from '@/components/google-sign-in';
 import Heading from '@/components/heading';
 import InputError from '@/components/input-error';
@@ -17,21 +18,25 @@ import {
 } from '@/components/ui/dialog';
 import { Label } from '@/components/ui/label';
 import { useTranslation } from '@/hooks/use-translation';
+import { confirm as confirmWithApple } from '@/routes/apple';
 import { confirm as confirmWithGoogle } from '@/routes/google';
 
 export type Props = {
-    /** False for a teacher who signed up with Google and set no password. */
+    /** False for an account made with Google or Apple that set no password. */
     hasPassword: boolean;
-    /** Confirmed recently (password or Google): enough without a password. */
+    /** Confirmed recently (password, Google or Apple): enough without a password. */
     passwordConfirmed: boolean;
-    /** The teacher is linked to Google and this instance offers it (ADR 008). */
+    /** The account is linked to Google and this instance offers it (ADR 008). */
     canConfirmWithGoogle: boolean;
+    /** The account is linked to Apple and this instance offers it (ADR 040). */
+    canConfirmWithApple: boolean;
 };
 
 export default function DeleteUser({
     hasPassword,
     passwordConfirmed,
     canConfirmWithGoogle,
+    canConfirmWithApple,
 }: Props) {
     const passwordInput = useRef<HTMLInputElement>(null);
     const { t } = useTranslation();
@@ -109,13 +114,13 @@ export default function DeleteUser({
 
                                         {mustConfirmFirst && (
                                             <p className="text-sm text-muted-foreground">
-                                                {canConfirmWithGoogle
-                                                    ? t(
-                                                          'settings.delete.confirm_with_google',
-                                                      )
-                                                    : t(
-                                                          'settings.delete.no_password',
-                                                      )}
+                                                {t(
+                                                    canConfirmWithGoogle
+                                                        ? 'settings.delete.confirm_with_google'
+                                                        : canConfirmWithApple
+                                                          ? 'settings.delete.confirm_with_apple'
+                                                          : 'settings.delete.no_password',
+                                                )}
                                             </p>
                                         )}
 
@@ -127,6 +132,14 @@ export default function DeleteUser({
                                             <GoogleSignIn
                                                 href={confirmWithGoogle.url()}
                                                 label={t('auth.google.confirm')}
+                                            />
+                                        )}
+
+                                    {mustConfirmFirst &&
+                                        canConfirmWithApple && (
+                                            <AppleSignIn
+                                                href={confirmWithApple.url()}
+                                                label={t('auth.apple.confirm')}
                                             />
                                         )}
 

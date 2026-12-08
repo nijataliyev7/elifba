@@ -2,6 +2,7 @@
 
 namespace App\Support;
 
+use App\Enums\SignInProvider;
 use Illuminate\Support\Str;
 use Laravel\Socialite\AbstractUser;
 use Laravel\Socialite\Contracts\User as SocialiteUser;
@@ -12,7 +13,7 @@ use Laravel\Socialite\Contracts\User as SocialiteUser;
  * Google Workspace account, its domain (`hd`). Only `id` is ever stored on the
  * teacher; the rest is used once, at sign-in.
  */
-final readonly class GoogleProfile
+final readonly class GoogleProfile implements SignInProfile
 {
     public function __construct(
         public string $id,
@@ -21,6 +22,11 @@ final readonly class GoogleProfile
         public bool $emailVerified,
         public ?string $hostedDomain = null,
     ) {}
+
+    public function provider(): SignInProvider
+    {
+        return SignInProvider::Google;
+    }
 
     /**
      * Whether Google vouches that whoever holds this Google account holds the

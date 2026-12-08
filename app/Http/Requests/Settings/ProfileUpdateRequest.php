@@ -3,6 +3,7 @@
 namespace App\Http\Requests\Settings;
 
 use App\Concerns\ProfileValidationRules;
+use App\Enums\SignInProvider;
 use Closure;
 use Illuminate\Auth\AuthenticationException;
 use Illuminate\Contracts\Validation\ValidationRule;
@@ -27,8 +28,9 @@ class ProfileUpdateRequest extends FormRequest
     }
 
     /**
-     * Changing the address unlinks Google (ADR 008): a teacher who signs in
-     * only with Google sets a password first, or they would be locked out.
+     * Changing the address unlinks Google and Apple (ADR 008 decision 7, ADR
+     * 040 decision 9): an account that signs in only with them sets a
+     * password first, or it would be locked out.
      *
      * @return array<int, Closure(Validator): void>
      */
@@ -39,7 +41,9 @@ class ProfileUpdateRequest extends FormRequest
                 $user = $this->user() ?? throw new AuthenticationException;
 
                 if ($user->password === null && $this->input('email') !== $user->email) {
-                    $validator->errors()->add('email', __('settings.profile.set_password_first'));
+                    $validator->errors()->add('email', __(SignInProvider::of($user) === SignInProvider::Apple
+                        ? 'settings.profile.set_password_first_apple'
+                        : 'settings.profile.set_password_first'));
                 }
             },
         ];

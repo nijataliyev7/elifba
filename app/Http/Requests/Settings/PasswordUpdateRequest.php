@@ -3,6 +3,8 @@
 namespace App\Http\Requests\Settings;
 
 use App\Concerns\PasswordValidationRules;
+use App\Enums\SignInProvider;
+use App\Models\User;
 use App\Support\PasswordConfirmation;
 use Closure;
 use Illuminate\Auth\AuthenticationException;
@@ -21,8 +23,9 @@ class PasswordUpdateRequest extends FormRequest
      */
     public function rules(): array
     {
-        // A teacher who signed up with Google has no current password to type;
-        // they confirmed with Google to reach the page, checked below (ADR 008).
+        // An account made with Google or Apple has no current password to
+        // type; it confirmed with the provider to reach the page, checked
+        // below (ADRs 008 and 040).
         if ($this->withoutPassword()) {
             return ['password' => $this->passwordRules()];
         }
@@ -39,7 +42,7 @@ class PasswordUpdateRequest extends FormRequest
         return [
             function (Validator $validator): void {
                 if ($this->withoutPassword() && ! PasswordConfirmation::isRecent($this)) {
-                    $validator->errors()->add('password', __('auth.google.confirm_first'));
+                    $validator->errors()->add('password', __((SignInProvider::of($this->signedIn()) ?? SignInProvider::Google)->message('confirm_first')));
                 }
             },
         ];
@@ -47,9 +50,12 @@ class PasswordUpdateRequest extends FormRequest
 
     private function withoutPassword(): bool
     {
-        // The route sits behind `auth`; a missing user is a wiring mistake, not a validation case.
-        $user = $this->user() ?? throw new AuthenticationException;
+        return $this->signedIn()->password === null;
+    }
 
-        return $user->password === null;
+    private function signedIn(): User
+    {
+        // The route sits behind `auth`; a missing user is a wiring mistake, not a validation case.
+        return $this->user() ?? throw new AuthenticationException;
     }
 }

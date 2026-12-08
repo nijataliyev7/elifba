@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Support\AppleSignIn;
 use App\Support\GoogleSignIn;
 use App\Support\RoomsArea;
 use Illuminate\Support\Facades\Config;
@@ -35,6 +36,8 @@ final class PrivacyController extends Controller
             'childrenMax' => Config::integer('elifba.children.max'),
             // What Google sign-in shares, when this instance offers it (ADR 008).
             'googleSignIn' => GoogleSignIn::enabled(),
+            // And Apple's (ADR 040 decision 14).
+            'appleSignIn' => AppleSignIn::enabled(),
             'operator' => [
                 'name' => is_string($name) && trim($name) !== '' ? trim($name) : null,
                 'email' => is_string($email) && trim($email) !== '' ? trim($email) : null,

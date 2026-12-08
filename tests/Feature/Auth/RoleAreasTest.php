@@ -29,7 +29,7 @@ use Tests\Support\Rooms;
 
 /**
  * The account's own routes: no role named. Fortify's (log out, e-mail
- * confirmation, password confirmation, two-factor), the Google
+ * confirmation, password confirmation, two-factor), the Google and Apple
  * confirmation, the role choice, `/start`, the switch and the settings.
  */
 const ACCOUNT_ROUTES = [
@@ -48,6 +48,7 @@ const ACCOUNT_ROUTES = [
     'two-factor.recovery-codes',
     'two-factor.regenerate-recovery-codes',
     'google.confirm',
+    'apple.confirm',
     'role',
     'role.store',
     'start',

@@ -27,7 +27,7 @@ class SecurityController extends Controller
         $props = [
             'canManageTwoFactor' => Features::canManageTwoFactorAuthentication(),
             'passwordRules' => Password::defaults()->toPasswordRulesString(),
-            // Signed up with Google: they set a password, with no current one (ADR 008).
+            // Signed up with Google or Apple: they set a password, with no current one (ADRs 008, 040).
             'hasPassword' => $user->password !== null,
         ];
 

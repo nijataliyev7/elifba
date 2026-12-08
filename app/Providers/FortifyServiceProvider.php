@@ -5,6 +5,7 @@ namespace App\Providers;
 use App\Actions\Fortify\CreateNewUser;
 use App\Actions\Fortify\ResetUserPassword;
 use App\Models\User;
+use App\Support\AppleSignIn;
 use App\Support\GoogleSignIn;
 use App\Support\RoomInvitation;
 use Illuminate\Cache\RateLimiting\Limit;
@@ -55,6 +56,7 @@ class FortifyServiceProvider extends ServiceProvider
             'canResetPassword' => Features::enabled(Features::resetPasswords()),
             'status' => $request->session()->get('status'),
             'googleSignIn' => GoogleSignIn::enabled(),
+            'appleSignIn' => AppleSignIn::enabled(),
         ]));
 
         Fortify::resetPasswordView(fn (Request $request) => Inertia::render('auth/reset-password', [
@@ -77,18 +79,20 @@ class FortifyServiceProvider extends ServiceProvider
         Fortify::registerView(fn () => Inertia::render('auth/register', [
             'passwordRules' => Password::defaults()->toPasswordRulesString(),
             'googleSignIn' => GoogleSignIn::enabled(),
+            'appleSignIn' => AppleSignIn::enabled(),
         ]));
 
         Fortify::twoFactorChallengeView(fn () => Inertia::render('auth/two-factor-challenge'));
 
-        // A teacher who signed up with Google may have no password: they
-        // confirm with Google instead (ADR 008).
+        // An account made with Google or Apple may have no password: it
+        // confirms with the provider instead (ADRs 008 and 040).
         Fortify::confirmPasswordView(function (Request $request) {
             $user = $request->user();
 
             return Inertia::render('auth/confirm-password', [
                 'hasPassword' => ! $user instanceof User || $user->password !== null,
                 'canConfirmWithGoogle' => $user instanceof User && GoogleSignIn::canConfirm($user),
+                'canConfirmWithApple' => $user instanceof User && AppleSignIn::canConfirm($user),
             ]);
         });
     }
@@ -111,6 +115,11 @@ class FortifyServiceProvider extends ServiceProvider
         // Google sign-in (ADR 008): per address, as a school shares one.
         RateLimiter::for('google', function (Request $request) {
             return Limit::perMinute(30)->by('google|'.$request->ip());
+        });
+
+        // Sign in with Apple, as Google (ADR 040 decision 13).
+        RateLimiter::for('apple', function (Request $request) {
+            return Limit::perMinute(30)->by('apple|'.$request->ip());
         });
     }
 }

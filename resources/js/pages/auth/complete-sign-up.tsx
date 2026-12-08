@@ -1,4 +1,5 @@
-import { Form, Head } from '@inertiajs/react';
+import { Form, Head, setLayoutProps } from '@inertiajs/react';
+import AppleRegistrationController from '@/actions/App/Http/Controllers/Auth/AppleRegistrationController';
 import GoogleRegistrationController from '@/actions/App/Http/Controllers/Auth/GoogleRegistrationController';
 import { LinkedText } from '@/components/app/linked-text';
 import InputError from '@/components/input-error';
@@ -11,34 +12,69 @@ import { Spinner } from '@/components/ui/spinner';
 import { useTranslation } from '@/hooks/use-translation';
 import { privacy } from '@/routes';
 
+type Provider = 'google' | 'apple';
+
 type Props = {
-    /** The address Google verified; it becomes the account's. */
+    /** Who the person signed up with (ADRs 008 and 040). */
+    provider: Provider;
+    /** The address the provider verified; it becomes the account's. */
     email: string;
-    /** Google's name for the account, editable; may be empty. */
+    /** The provider's name for the account, editable; may be empty (Apple sends it only once). */
     name: string;
     /**
      * A game's link opened by hand waits at the end (ADR 033 decision 13):
      * the player's sentence is a second tick, and the account takes the role.
      */
     player: boolean;
+    /** The address is Apple's «Hide My Email» relay for the person's own (ADR 040 decision 11). */
+    relay: boolean;
 };
 
+/** Each provider's own routes and words; the page is one (ADR 040 decision 9). */
+const PROVIDERS = {
+    google: {
+        controller: GoogleRegistrationController,
+        head: 'auth.google_register.head',
+        description: 'auth.google_register.description',
+        emailNote: 'auth.google_register.email_note',
+    },
+    apple: {
+        controller: AppleRegistrationController,
+        head: 'auth.apple_register.head',
+        description: 'auth.apple_register.description',
+        emailNote: 'auth.apple_register.email_note',
+    },
+} as const;
+
 /**
- * The last step of signing up with Google (architecture §7 "Google sign-in"):
- * the name and the same privacy-note agreement as the registration form.
+ * The last step of signing up with Google or Apple (architecture §7 "Google
+ * sign-in" step 3, "Apple sign-in"): the name and the same privacy-note
+ * agreement as the registration form.
  * The role is chosen next, on `/role` (§1 "Accounts and roles") — or, while
  * a game's link waits (`player`), here: the player's sentence is a tick of
  * its own under the note's, never merged or ticked in advance, and the
  * button says «Hesab yarat və qoşul» (§12 "The invitation link (I2)").
  */
-export default function GoogleRegister({ email, name, player }: Props) {
+export default function CompleteSignUp({
+    provider,
+    email,
+    name,
+    player,
+    relay,
+}: Props) {
     const { t } = useTranslation();
+    const words = PROVIDERS[provider];
+
+    setLayoutProps({
+        title: 'auth.complete_sign_up.title',
+        description: words.description,
+    });
 
     return (
         <>
-            <Head title={t('auth.google_register.head')} />
+            <Head title={t(words.head)} />
             <Form
-                {...GoogleRegistrationController.store.form()}
+                {...words.controller.store.form()}
                 disableWhileProcessing
                 className="flex flex-col gap-6"
             >
@@ -60,7 +96,11 @@ export default function GoogleRegister({ email, name, player }: Props) {
                                     id="email-note"
                                     className="text-sm text-muted-foreground"
                                 >
-                                    {t('auth.google_register.email_note')}
+                                    {t(
+                                        relay
+                                            ? 'auth.apple_register.relay_note'
+                                            : words.emailNote,
+                                    )}
                                 </p>
                                 <InputError message={errors.email} />
                             </div>
@@ -143,7 +183,7 @@ export default function GoogleRegister({ email, name, player }: Props) {
                                 type="submit"
                                 className="mt-2 w-full"
                                 disabled={processing}
-                                data-test="google-register-button"
+                                data-test="complete-sign-up-button"
                             >
                                 {processing && <Spinner />}
                                 {player
@@ -153,13 +193,13 @@ export default function GoogleRegister({ email, name, player }: Props) {
                         </div>
 
                         <div className="text-center text-sm text-muted-foreground">
-                            {/* Forgets Google's name and address, then the sign-in page. */}
+                            {/* Forgets the provider's name and address, then the sign-in page. */}
                             <TextLink
-                                href={GoogleRegistrationController.destroy()}
+                                href={words.controller.destroy()}
                                 as="button"
                                 className="cursor-pointer"
                             >
-                                {t('auth.google_register.cancel')}
+                                {t('auth.complete_sign_up.cancel')}
                             </TextLink>
                         </div>
                     </>
@@ -169,7 +209,7 @@ export default function GoogleRegister({ email, name, player }: Props) {
     );
 }
 
-GoogleRegister.layout = {
-    title: 'auth.google_register.title',
+CompleteSignUp.layout = {
+    title: 'auth.complete_sign_up.title',
     description: 'auth.google_register.description',
 };

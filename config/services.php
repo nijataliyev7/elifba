@@ -44,4 +44,17 @@ return [
         'redirect' => '/auth/google/callback',
     ],
 
+    // Sign in with Apple (docs/decisions/040-apple-sign-in.md). Off unless the
+    // Services ID, the team, the key's id and the key (the .p8 file, whole or
+    // its base64 body on one line) are all set. The client secret is made from
+    // the key per token request (App\Support\AppleProvider). The redirect is
+    // a path, resolved on the host the person used.
+    'apple' => [
+        'client_id' => env('APPLE_CLIENT_ID'),
+        'team_id' => env('APPLE_TEAM_ID'),
+        'key_id' => env('APPLE_KEY_ID'),
+        'private_key' => env('APPLE_PRIVATE_KEY'),
+        'redirect' => '/auth/apple/callback',
+    ],
+
 ];

@@ -1,8 +1,11 @@
 <?php
 
+use App\Http\Controllers\Auth\AppleController;
+use App\Http\Controllers\Auth\AppleRegistrationController;
 use App\Http\Controllers\Auth\GoogleController;
 use App\Http\Controllers\Auth\GoogleRegistrationController;
 use App\Http\Controllers\Auth\LogoutController;
+use App\Http\Middleware\EnsureAppleSignInIsEnabled;
 use App\Http\Middleware\EnsureGoogleSignInIsEnabled;
 use Illuminate\Support\Facades\Route;
 
@@ -24,6 +27,31 @@ Route::middleware([EnsureGoogleSignInIsEnabled::class, 'throttle:google'])
 
         // Both round trips come back here; the session says which one it was.
         Route::get('callback', [GoogleController::class, 'callback'])->name('callback');
+    });
+
+// Sign in with Apple (docs/architecture.md §7 "Apple sign-in", ADR 040), the
+// same round trips as Google's. Without the four APPLE_* values they answer
+// 404. Apple posts its answer cross-site, which carries no `lax` session
+// cookie: the POST runs without the `web` group — no session that would
+// replace the person's own, no cookie, CSRF check or Inertia — keeps the
+// answer and hops to the GET, which carries the session (decision 5).
+Route::middleware([EnsureAppleSignInIsEnabled::class, 'throttle:apple'])
+    ->prefix('auth/apple')
+    ->name('apple.')
+    ->group(function () {
+        Route::middleware('guest')->group(function () {
+            Route::get('redirect', [AppleController::class, 'redirect'])->name('redirect');
+            Route::get('register', [AppleRegistrationController::class, 'create'])->name('register');
+            Route::post('register', [AppleRegistrationController::class, 'store'])->name('register.store');
+            Route::delete('register', [AppleRegistrationController::class, 'destroy'])->name('register.destroy');
+        });
+
+        Route::get('confirm', [AppleController::class, 'confirm'])->middleware('auth')->name('confirm');
+
+        Route::post('callback', [AppleController::class, 'answer'])->withoutMiddleware('web')->name('answer');
+
+        // Both round trips come back here; the session says which one it was.
+        Route::get('callback', [AppleController::class, 'callback'])->name('callback');
     });
 
 // «Çıxış» ends this browser's login only (docs/architecture.md §7

@@ -52,7 +52,7 @@ describe('bannerAllowedOn', () => {
             'welcome',
             'auth/login',
             'auth/register',
-            'auth/google-register',
+            'auth/complete-sign-up',
             'classes/index',
             'classes/show',
             'games/setup',
