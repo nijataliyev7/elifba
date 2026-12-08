@@ -386,7 +386,7 @@
     "games.setup.locked.letters": "Needs more letters",
     "games.setup.mechanic_hints.build_sentence": "Puts the mixed-up words in the right order.",
     "games.setup.mechanic_hints.build_syllable": "Puts the letters in order to build the syllable.",
-    "games.setup.mechanic_hints.build_word": "Looks at the picture and builds the word from syllables.",
+    "games.setup.mechanic_hints.build_word": "Looks at the picture or the written word and builds the word from syllables.",
     "games.setup.mechanic_hints.count": "Counts the pictures and taps the right number.",
     "games.setup.mechanic_hints.find": "The board asks for one; the child finds it and taps it.",
     "games.setup.mechanic_hints.first_letter": "Looks at the picture and finds the letter the word starts with.",
