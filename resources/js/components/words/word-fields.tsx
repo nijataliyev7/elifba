@@ -15,8 +15,9 @@ type Props = {
 };
 
 /**
- * The word and its optional syllable split, as the teacher types them.
- * The server normalizes, splits at the hyphens and checks both
+ * The word and its optional syllable split, as the teacher types them; the
+ * word may carry its split itself (`Bi-lal`), so its field takes the
+ * hyphens too. The server normalizes, splits at the hyphens and checks both
  * (`CustomWordData`); this only shows its messages.
  */
 export function WordFields({
@@ -43,7 +44,7 @@ export function WordFields({
                     name="text"
                     defaultValue={text}
                     required
-                    maxLength={maxLength}
+                    maxLength={maxLength * 2}
                     autoFocus={autoFocus}
                     autoComplete="off"
                     autoCapitalize="none"

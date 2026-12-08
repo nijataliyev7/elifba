@@ -3,11 +3,15 @@
  * word's picture is the question, big at the top of the board so the back
  * of the class can see it; the word is built from its syllables in the
  * slots below. The word's text is never on the board until the round is
- * solved: the picture has no caption, and only the slots fill in.
+ * solved: the picture has no caption, and only the slots fill in. A word
+ * without a picture — a teacher's own word (ADR 007 as amended 2026-12-08)
+ * — is the question itself: the server sends it as `prompt.show`, and it
+ * is written in the frame where the picture would stand.
  */
 import Phaser from 'phaser';
 import type { Round } from '../contract';
 import { css, paintPlate, texture } from '../styles/fluent';
+import { itemLabel } from '../styles/item';
 import type { SceneOptions } from './board-scene';
 import { BuildScene } from './build';
 import { BUILD_LAYOUTS, PICTURE_FRAME as FRAME } from './layouts';
@@ -15,6 +19,9 @@ import { BUILD_LAYOUTS, PICTURE_FRAME as FRAME } from './layouts';
 /** The picture is rasterised at this size and fitted into its frame. */
 const RASTER = 640;
 const PICTURE = 320;
+/** A word in the frame: this big, shrunk only to fit the face. */
+const WORD_SIZE = 150;
+const WORD_ROOM = FRAME.width - 72;
 
 export class BuildWordScene extends BuildScene {
     protected readonly layout = BUILD_LAYOUTS.build_word;
@@ -77,6 +84,18 @@ export class BuildWordScene extends BuildScene {
         const url = round.prompt.image;
 
         if (url === null) {
+            if (round.prompt.show !== null) {
+                picture.add(
+                    itemLabel(
+                        this,
+                        round.prompt.show,
+                        WORD_SIZE,
+                        0xffffff,
+                        WORD_ROOM,
+                    ),
+                );
+            }
+
             return;
         }
 

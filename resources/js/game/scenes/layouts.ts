@@ -7,7 +7,7 @@
  * so Vitest checks every item and slot style fits them
  * (`styles/registry.test.ts`).
  */
-import type { Mechanic } from '../contract';
+import type { Mechanic, Round } from '../contract';
 import type { Band } from '../styles/types';
 
 export type BuildLayout = { slots: Band; tiles: Band };
@@ -46,6 +46,16 @@ export function builds(mechanic: Mechanic): mechanic is BuildMechanic {
 
 /** build_word's picture frame, at the top of the board above its slots. */
 export const PICTURE_FRAME = { x: 960, y: 192, width: 400, height: 364 };
+
+/**
+ * Whether the canvas draws the round's `prompt.show` itself, so the prompt
+ * above the canvas leaves it out: build_word writes a word without a
+ * picture — a teacher's own word — in its picture frame (ADR 007 as amended
+ * 2026-12-08).
+ */
+export function canvasShows(round: Round): boolean {
+    return round.mechanic === 'build_word';
+}
 
 /**
  * The count scene (R5, ADR 012): the question band holds the counted

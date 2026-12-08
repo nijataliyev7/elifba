@@ -2,6 +2,7 @@ import { Volume2 } from 'lucide-react';
 import { useTranslation } from '@/hooks/use-translation';
 import { promptScale } from '@/lib/prompt-scale';
 import type { Round } from '@/game/contract';
+import { canvasShows } from '@/game/scenes/layouts';
 
 type Props = {
     round: Round | null;
@@ -13,7 +14,8 @@ type Props = {
 
 /**
  * The round's prompt above the canvas: what to find, big, and the sentence
- * that asks for it. Both are content (always Azerbaijani, cased by the
+ * that asks for it — but a target the canvas writes itself (`canvasShows()`:
+ * a teacher's word in build_word's frame) only once, there. Both are content (always Azerbaijani, cased by the
  * server) and set in Andika, the face made for beginning readers.
  * Smaller below `lg`, where the canvas needs the room (docs/frontend.md §6);
  * a long target is written smaller on its card (`promptScale()`), so the
@@ -34,7 +36,7 @@ export function BoardPrompt({ round, accent, onRepeat }: Props) {
             lang="az"
             aria-live="polite"
         >
-            {round.prompt.show !== null && (
+            {round.prompt.show !== null && !canvasShows(round) && (
                 <span
                     className="flex h-24 min-w-24 shrink-0 items-center justify-center rounded-3xl border-[6px] bg-white px-5 font-board text-6xl leading-none font-bold max-lg:h-14 max-lg:min-w-14 max-lg:rounded-2xl max-lg:border-4 max-lg:px-3 max-lg:text-4xl xl:h-32 xl:min-w-32 xl:text-8xl"
                     style={{ borderColor: accent }}

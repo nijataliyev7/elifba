@@ -79,11 +79,12 @@ describe('the setup page', function (): void {
                     $options = $options->all();
 
                     // Own words (`own`) are offered at syllable and word levels
-                    // but build_word; this teacher has none yet.
+                    // but read_word; this teacher has none yet.
                     expect(setupOption($options, 'find', 'balloons', 'letters'))->toBe(['mechanic' => 'find', 'pack' => 'balloons', 'level' => 'letters', 'drawable' => true, 'startable' => true, 'reason' => null, 'code' => null, 'own' => null])
                         ->and(setupOption($options, 'find', 'balloons', 'words-short')['startable'] ?? null)->toBeTrue()
                         ->and(setupOption($options, 'find', 'symbols', 'letters'))->toBe(['mechanic' => 'find', 'pack' => 'symbols', 'level' => 'letters', 'drawable' => true, 'startable' => true, 'reason' => null, 'code' => null, 'own' => null])
-                        ->and(setupOption($options, 'build_word', 'balloons', 'words-short'))->toBe(['mechanic' => 'build_word', 'pack' => 'balloons', 'level' => 'words-short', 'drawable' => true, 'startable' => true, 'reason' => null, 'code' => null, 'own' => null])
+                        ->and(setupOption($options, 'build_word', 'balloons', 'words-short'))->toBe(['mechanic' => 'build_word', 'pack' => 'balloons', 'level' => 'words-short', 'drawable' => true, 'startable' => true, 'reason' => null, 'code' => null, 'own' => ['startable' => false, 'reason' => __('games.setup.errors.no_own_words'), 'code' => 'no_own_words']])
+                        ->and(setupOption($options, 'read_word', 'balloons', 'words-short'))->toMatchArray(['own' => null])
                         ->and(setupOption($options, 'build_sentence', 'train', 'sentences')['startable'] ?? null)->toBeTrue()
                         ->and(setupOption($options, 'find', 'balloons', 'sentences'))->toBeNull()
                         ->and(setupOption($options, 'pop', 'balloons', 'words-short'))->toBe(['mechanic' => 'pop', 'pack' => 'balloons', 'level' => 'words-short', 'drawable' => true, 'startable' => true, 'reason' => null, 'code' => null, 'own' => ['startable' => false, 'reason' => __('games.setup.errors.no_own_words'), 'code' => 'no_own_words']])

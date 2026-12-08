@@ -6,12 +6,15 @@ use App\Domain\Content\Actions\HideWord;
 use App\Domain\Content\Actions\ShowWord;
 use App\Domain\Content\Data\CustomWordData;
 use App\Domain\Content\Data\HiddenWordData;
+use App\Domain\Content\Enums\Mechanic;
+use App\Domain\Content\Enums\Unit;
 use App\Domain\Content\Support\ContentAssets;
 use App\Domain\Content\Support\ContentRepository;
 use App\Domain\Language\Support\Az;
 use App\Domain\Language\Support\Syllabifier;
 use App\Domain\Play\Data\GamePlayers;
 use App\Domain\Play\Data\GameSetupData;
+use App\Domain\Play\Enums\LetterCase;
 use App\Domain\Play\Models\GameRound;
 use App\Domain\Play\Models\GameSession;
 use App\Domain\Play\Support\GameSetupOptions;
@@ -23,8 +26,9 @@ use Tests\Support\Games;
 /*
  * Teacher words in games (docs/architecture.md §2, §3 "Teacher words",
  * ADR 007, ADR 009): a teacher's own words play in every pack of that
- * teacher's find, pop and
- * syllable games and never in build_word; a hidden built-in word leaves only that
+ * teacher's find, pop, syllable and build_word games — in build_word asked by
+ * the word itself, as it has no picture (ADR 007 as amended 2026-12-08); a
+ * hidden built-in word leaves only that
  * teacher's games; the setup options, GameSetupData::rules() and StartGame
  * see the same words, so hiding too much gives the usual shortage reason.
  * «Only my words» (`own_words`) plays a pack's teacher words and nothing
@@ -174,19 +178,58 @@ it('gives a teacher word\'s syllables to that teacher\'s syllable games only', f
         ->and(array_map(static fn (GameRound $round): ?string => $round->payload['prompt']['show'], Games::rounds(Games::start($this->otherClass, $closed, seed: 3))))->not->toContain('dor');
 });
 
-it('never plays a teacher word in build_word, as a target or as decoys', function (string $level): void {
-    addTeacherWord($this->teacher, 'pomidor');
-    addTeacherWord($this->teacher, 'kələm');
-    $setup = ['mechanic' => 'build_word', 'pack' => 'fruit', 'level' => $level, 'rounds' => 30];
+it('plays a teacher word in build_word, asked by the word itself and built from its syllables', function (LetterCase $case, array $built): void {
+    addTeacherWord($this->teacher, 'Bi-lal');
+    addTeacherWord($this->teacher, 'Aysel');
+    $template = app(ContentRepository::class)->prompt(Mechanic::BuildWord, Unit::Word)->text;
+    $setup = ['mechanic' => 'build_word', 'pack' => 'train', 'level' => 'words-short', 'letter_case' => $case->value, 'rounds' => 6, 'own_words' => true];
 
-    $mine = Games::start($this->class, $setup, seed: 5);
-    $theirs = Games::start($this->otherClass, $setup, seed: 5);
-    $keys = boardKeys($mine);
+    expect(optionFor($this->class, 'build_word', 'train', 'words-short')['own'])->toMatchArray(['startable' => true, 'reason' => null])
+        ->and(optionFor($this->otherClass, 'build_word', 'train', 'words-short')['own'])->toMatchArray(['startable' => false]);
 
-    expect(array_intersect($keys, ['word:pomidor', 'word:kələm', 'syllable:po', 'syllable:mi', 'syllable:dor', 'syllable:kə', 'syllable:ləm']))->toBe([])
-        ->and(payloadsOf($mine))->toBe(payloadsOf($theirs))
-        ->and(optionFor($this->class, 'build_word', 'fruit', $level)['startable'])->toBeTrue();
-})->with(['words-short', 'words-long']);
+    $rounds = Games::rounds(Games::start($this->class, $setup, seed: 4));
+    $shows = [];
+
+    foreach ($rounds as $round) {
+        $payload = $round->payload;
+        $show = $payload['prompt']['show'];
+        $shows[] = $show;
+
+        // Two wagons to fill and nothing else: no decoy for a word asked by
+        // itself, and its syllables stand as the word is written, «Bi» «lal».
+        expect($payload['prompt'])->toMatchArray(['text' => $template, 'image' => null])
+            ->and($built)->toHaveKey($show)
+            ->and(array_column($payload['items'], 'text'))->toBe($built[$show])
+            ->and($payload['solution']['item_ids'])->toBe(['a', 'b'])
+            ->and($payload['slots'])->toBe(2);
+    }
+
+    expect(array_count_values($shows))->toEqual(array_fill_keys(array_keys($built), 3));
+})->with([
+    'lower case' => [LetterCase::Lower, ['Bilal' => ['Bi', 'lal'], 'Aysel' => ['Ay', 'sel']]],
+    'upper case' => [LetterCase::Upper, ['BİLAL' => ['Bİ', 'LAL'], 'AYSEL' => ['AY', 'SEL']]],
+]);
+
+it('plays a teacher word among the pictures of that teacher\'s build_word games only', function (): void {
+    addTeacherWord($this->teacher, 'Bi-lal');
+    $setup = ['mechanic' => 'build_word', 'pack' => 'fruit', 'level' => 'words-short', 'rounds' => 30];
+    $shows = static fn (GameSession $game): array => array_values(array_filter(array_map(static fn (GameRound $round): ?string => $round->payload['prompt']['show'], Games::rounds($game))));
+
+    $mine = Games::rounds(Games::start($this->class, $setup, seed: 5));
+    $asked = array_values(array_filter($mine, static fn (GameRound $round): bool => $round->payload['prompt']['show'] === 'Bilal'));
+
+    // A picture round still shows its picture, never the word, and keeps its
+    // decoy; «Bilal» has its two syllables alone.
+    foreach ($mine as $round) {
+        $asksBilal = $round->payload['prompt']['show'] === 'Bilal';
+
+        expect($round->payload['prompt']['image'] === null)->toBe($asksBilal)
+            ->and($round->payload['items'])->toHaveCount($round->payload['slots'] + ($asksBilal ? 0 : 1));
+    }
+
+    expect($asked)->not->toBe([])
+        ->and($shows(Games::start($this->otherClass, $setup, seed: 5)))->toBe([]);
+});
 
 it('leaves a hidden built-in word out of that teacher\'s games until it is shown again', function (): void {
     $setup = ['mechanic' => 'find', 'pack' => 'fruit', 'level' => 'words-short', 'rounds' => 30];
@@ -313,7 +356,7 @@ describe('only my words', function (): void {
             // The teacher's words play in every pack.
             ->and(optionFor($this->class, 'find', 'animals', 'words-short')['own'])->toBe(['startable' => true, 'reason' => null, 'code' => null])
             ->and(optionFor($this->class, 'find', 'fruit', 'letters')['own'])->toBeNull()
-            ->and(optionFor($this->class, 'build_word', 'fruit', 'words-short')['own'])->toBeNull()
+            ->and(optionFor($this->class, 'read_word', 'fruit', 'words-short')['own'])->toBeNull()
             ->and(optionFor($this->class, 'build_sentence', 'fruit', 'sentences')['own'])->toBeNull()
             ->and(optionFor($this->otherClass, 'find', 'fruit', 'words-short')['own'])->toBe(['startable' => false, 'reason' => Playable::message('no_own_words'), 'code' => 'no_own_words']);
     });
@@ -322,7 +365,7 @@ describe('only my words', function (): void {
         $own = static fn (string $mechanic, string $pack, string $level): array => ['mechanic' => $mechanic, 'pack' => $pack, 'level' => $level, 'own_words' => true];
 
         expect(setupErrors($this->class, $own('find', 'fruit', 'letters')))->toBe(['level' => [Playable::message('own_words_level')]])
-            ->and(setupErrors($this->class, $own('build_word', 'fruit', 'words-short')))->toBe(['level' => [Playable::message('own_words_level')]])
+            ->and(setupErrors($this->class, $own('read_word', 'fruit', 'words-short')))->toBe(['level' => [Playable::message('own_words_level')]])
             ->and(setupErrors($this->class, $own('build_sentence', 'fruit', 'sentences')))->toBe(['level' => [Playable::message('own_words_level')]])
             ->and(setupErrors($this->otherClass, $own('find', 'animals', 'words-short')))->toBe(['level' => [Playable::message('no_own_words')]])
             ->and(setupErrors($this->class, $own('find', 'fruit', 'words-long')))->toBe(['level' => [Playable::message('too_few_words', ['count' => 4, 'found' => 0])]])

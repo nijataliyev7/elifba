@@ -120,13 +120,14 @@ final class Playable
     /**
      * Whether a game of this mechanic and level can be played with only the
      * teacher's own words (§3 "Teacher words"): syllable and word levels,
-     * except `build_word` and `read_word`, which require word pictures a
-     * teacher word lacks.
+     * except `read_word`, whose items are word pictures a teacher word
+     * lacks. `build_word` asks a teacher word by the word itself (ADR 007
+     * as amended 2026-12-08).
      */
     public static function takesOwnWords(Mechanic $mechanic, LevelData $level): bool
     {
         return in_array($level->unit, [Unit::Syllable, Unit::Word], true)
-            && ! in_array($mechanic, [Mechanic::BuildWord, Mechanic::ReadWord], true);
+            && $mechanic !== Mechanic::ReadWord;
     }
 
     /**

@@ -24,9 +24,11 @@ use Random\Randomizer;
 /**
  * The flow every build mechanic shares (docs/architecture.md §2, "The
  * build builders"): a target from the deck, its answer tiles in order and
- * the level's decoy tiles; one tile per text after casing, so a part that
- * comes again reuses its tile and the tile's id repeats in the solution;
- * the tiles shuffled until the answer does not stand built on the board.
+ * the level's decoy tiles (none where the mechanic says so,
+ * `decoyCount()`); one tile per text after casing, so a part that comes
+ * again reuses its tile and the tile's id repeats in the solution; the
+ * tiles shuffled until the answer does not stand built on the board, unless
+ * the mechanic lays them out in order (`shuffles()`).
  *
  * Each mechanic says which targets it can build, what their tiles and
  * decoys are, and what the prompt shows. Tiles are content as written;
@@ -76,6 +78,24 @@ abstract readonly class BuildRoundBuilder implements RoundBuilder
     abstract protected function decoys(string $target, PackData $pack, LevelData $level, array $learned): array;
 
     /**
+     * How many decoys the target gets: the level's `decoys`, unless the
+     * mechanic gives this target none.
+     */
+    protected function decoyCount(string $target, PackData $pack, LevelData $level): int
+    {
+        return $level->decoys ?? 0;
+    }
+
+    /**
+     * Whether the target's tiles are shuffled so the answer does not stand
+     * built; a mechanic may lay a target's tiles out in the answer's order.
+     */
+    protected function shuffles(string $target, PackData $pack): bool
+    {
+        return true;
+    }
+
+    /**
      * @param  string|null  $audio  the clip that says it (`PromptVoice`, §3 "Voice"), null for none
      */
     abstract protected function prompt(string $target, PackData $pack, LetterCase $case, PromptTemplateData $template, ?string $audio): PromptData;
@@ -115,7 +135,7 @@ abstract readonly class BuildRoundBuilder implements RoundBuilder
                 array_push($decoys, ...$group);
             }
 
-            [$items, $solution] = $this->tiles($this->answer($target, $pack), array_slice($decoys, 0, $level->decoys ?? 0), $case, $random);
+            [$items, $solution] = $this->tiles($this->answer($target, $pack), array_slice($decoys, 0, $this->decoyCount($target, $pack, $level)), $case, $random, $this->shuffles($target, $pack));
 
             $rounds[] = new RoundData(
                 id: (string) Str::ulid(),
@@ -137,19 +157,17 @@ abstract readonly class BuildRoundBuilder implements RoundBuilder
     }
 
     /**
-     * The targets that can make a round: buildable and with all of the
-     * level's decoys.
+     * The targets that can make a round: buildable and with all of their
+     * decoys (`decoyCount()`).
      *
      * @param  list<string>  $learned
      * @return list<string>
      */
     private function targets(PackData $pack, LevelData $level, array $learned): array
     {
-        $need = $level->decoys ?? 0;
-
         return array_values(array_filter(
             $this->candidates($pack, $level, $learned),
-            fn (string $target): bool => count(array_merge(...$this->decoyGroups($target, $pack, $level, $learned))) >= $need,
+            fn (string $target): bool => count(array_merge(...$this->decoyGroups($target, $pack, $level, $learned))) >= $this->decoyCount($target, $pack, $level),
         ));
     }
 
@@ -191,13 +209,14 @@ abstract readonly class BuildRoundBuilder implements RoundBuilder
     /**
      * The round's items and solution: one tile per cased text, shuffled
      * until the answer's tiles do not stand side by side in the answer's
-     * order, ids `a`, `b`, `c`… in display order.
+     * order — or, unshuffled, the answer's tiles in its order and then the
+     * decoys —, ids `a`, `b`, `c`… in display order.
      *
      * @param  list<Tile>  $answer
      * @param  list<Tile>  $decoys
      * @return array{list<RoundItemData>, list<string>}
      */
-    private function tiles(array $answer, array $decoys, LetterCase $case, Randomizer $random): array
+    private function tiles(array $answer, array $decoys, LetterCase $case, Randomizer $random, bool $shuffle): array
     {
         $tiles = [];
         $texts = [];
@@ -214,11 +233,15 @@ abstract readonly class BuildRoundBuilder implements RoundBuilder
         $parts = array_map(static fn (array $part): string => $case->apply($part['text']), $answer);
         $firstUse = array_values(array_unique($parts));
 
-        do {
-            /** @var list<Tile> $tiles */
-            $tiles = $random->shuffleArray($tiles);
-            $shown = array_column($tiles, 'text');
-        } while (self::standsBuilt($shown, $firstUse));
+        $shown = $texts;
+
+        if ($shuffle) {
+            do {
+                /** @var list<Tile> $tiles */
+                $tiles = $random->shuffleArray($tiles);
+                $shown = array_column($tiles, 'text');
+            } while (self::standsBuilt($shown, $firstUse));
+        }
 
         $items = array_map(
             static fn (array $tile, int $position): RoundItemData => new RoundItemData(RoundParts::itemId($position), $tile['text'], null, $tile['key']),

@@ -280,7 +280,7 @@ describe('starting a game', function (): void {
             'ownWords' => true,
         ]);
 
-        // build_word takes no own words, and a picture level reads nothing.
+        // No own word has the three syllables of words-long, and a picture level reads nothing.
         Games::start($this->class, ['mechanic' => 'build_word', 'level' => 'words-long', 'letter_case' => 'upper']);
         Games::start($this->class, ['mechanic' => 'find', 'pack' => 'fruit', 'level' => 'pictures']);
 

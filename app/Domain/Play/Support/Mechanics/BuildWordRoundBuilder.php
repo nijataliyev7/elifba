@@ -15,17 +15,21 @@ use LogicException;
 
 /**
  * Rounds of `build_word` («Sözü yığ»; docs/architecture.md §2, "The build
- * builders"): the prompt shows a word's picture, the child builds the word
- * from syllable tiles. The picture is the question, so it never says the
- * word.
+ * builders"): the prompt asks for a word, the child builds it from syllable
+ * tiles — the wagons of the train. A word with a picture is asked by its
+ * picture, which never says the word; a teacher's own word has none (ADR
+ * 007), so it is asked by the word written in the picture's place (ADR 007
+ * as amended 2026-12-08: «Bi-lal», two wagons).
  *
- * - Targets: the level's words of two or more syllables, with a picture.
- *   A teacher's own word has none (ADR 007), so it never plays here.
+ * - Targets: the level's words of two or more syllables, a teacher's word
+ *   among them.
  * - Tiles: the word's syllables as split from the word as written (its
  *   override when it has one), so «Bakı» gives «Ba», «kı» in lower case;
  *   `nə-nə` is one `nə` tile, used twice.
- * - Decoys: syllables of the level's other words with a picture, written
- *   lowercase; a teacher's word gives none either.
+ * - Decoys: syllables of the level's other words, written lowercase — but
+ *   none for a word asked by itself: its round is its own syllables alone,
+ *   «Bi» and «lal» in two wagons, laid out as the word is written, never
+ *   shuffled (ADR 007 as amended 2026-12-08).
  *
  * @phpstan-import-type Tile from BuildRoundBuilder
  */
@@ -45,11 +49,7 @@ final readonly class BuildWordRoundBuilder extends BuildRoundBuilder
     {
         return array_values(array_filter(
             $level->keysFrom($pack, $learned),
-            static function (string $key) use ($pack): bool {
-                $word = self::word($key, $pack);
-
-                return count($word->syllables) >= 2 && $word->image !== null;
-            },
+            static fn (string $key): bool => count(self::word($key, $pack)->syllables) >= 2,
         ));
     }
 
@@ -63,10 +63,8 @@ final readonly class BuildWordRoundBuilder extends BuildRoundBuilder
         $decoys = [];
 
         foreach ($level->keysFrom($pack, $learned) as $key) {
-            $word = self::word($key, $pack);
-
-            if ($key !== $target && $word->image !== null) {
-                foreach ($word->syllables as $syllable) {
+            if ($key !== $target) {
+                foreach (self::word($key, $pack)->syllables as $syllable) {
                     $decoys[] = self::syllable(Az::lower($syllable));
                 }
             }
@@ -75,14 +73,26 @@ final readonly class BuildWordRoundBuilder extends BuildRoundBuilder
         return [$decoys];
     }
 
+    protected function decoyCount(string $target, PackData $pack, LevelData $level): int
+    {
+        return self::word($target, $pack)->image === null ? 0 : parent::decoyCount($target, $pack, $level);
+    }
+
+    protected function shuffles(string $target, PackData $pack): bool
+    {
+        return self::word($target, $pack)->image !== null;
+    }
+
     protected function prompt(string $target, PackData $pack, LetterCase $case, PromptTemplateData $template, ?string $audio): PromptData
     {
-        $image = self::word($target, $pack)->image ?? throw new LogicException('A build_word target has no picture.');
+        $word = self::word($target, $pack);
 
+        // The template takes no text: with a picture the board shows only the
+        // picture; without one the word itself stands in the picture's frame.
         return new PromptData(
             text: $template->text,
-            show: null,
-            image: ContentAssets::url($image, $pack->version),
+            show: $word->image === null ? $case->apply($word->text) : null,
+            image: $word->image === null ? null : ContentAssets::url($word->image, $pack->version),
             count: null,
             audio: $audio,
             tail: null,

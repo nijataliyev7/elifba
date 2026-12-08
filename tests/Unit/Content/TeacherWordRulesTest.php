@@ -71,6 +71,24 @@ it('keeps an override that differs from the rule, and drops one that does not', 
         ->and(CustomWordData::validate(['text' => 'pomidor', 'syllables' => []])->syllables)->toBeNull();
 });
 
+it('reads a word typed with hyphens as the word and its split (ADR 007 as amended 2026-12-08)', function (): void {
+    // «Bi-lal» is the rule's own split, so it keeps no override.
+    $rule = CustomWordData::validate(['text' => 'Bi-lal']);
+    $own = CustomWordData::validate(['text' => 'pom-i-dor']);
+    // A phone's dash and spaces round the parts count too.
+    $dashed = CustomWordData::validate(['text' => "pom \u{2013} i \u{2013} dor"]);
+    // A typed override wins over the hyphens of the word.
+    $typed = CustomWordData::validate(['text' => 'po-mi-dor', 'syllables' => 'pom-i-dor']);
+
+    expect([$rule->text, $rule->syllables])->toBe(['Bilal', null])
+        ->and([$own->text, $own->syllables])->toBe(['pomidor', ['pom', 'i', 'dor']])
+        ->and([$dashed->text, $dashed->syllables])->toBe(['pomidor', ['pom', 'i', 'dor']])
+        ->and([$typed->text, $typed->syllables])->toBe(['pomidor', ['pom', 'i', 'dor']])
+        // A split typed in the word is refused on the word, where it was typed.
+        ->and(customWordErrors(['text' => 'pomi-dor']))->toBe(['text' => [WordRules::message(WordProblem::Split->value)]])
+        ->and(customWordErrors(['text' => 'bi-Lal']))->toBe(['text' => [WordRules::message(WordProblem::Casing->value)]]);
+});
+
 it('refuses a word that breaks a pack-word rule, on the text', function (string $text, WordProblem $problem): void {
     expect(customWordErrors(['text' => $text]))->toBe(['text' => [WordRules::message($problem->value)]]);
 })->with([
