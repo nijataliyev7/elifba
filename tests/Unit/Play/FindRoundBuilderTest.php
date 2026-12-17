@@ -19,7 +19,8 @@ use Tests\Support\Voice;
  * `find` rounds from the real content (docs/architecture.md §2): seeded,
  * made of learned letters only, never the same target twice in a row,
  * decoys for a letter from the teacher's chosen letters first, then its
- * confusables, cased on the server, no pictures.
+ * confusables, cased on the server, no pictures; at a syllable level each
+ * word whole, split into its syllables (ADR 007 as amended 2026-12-17).
  */
 
 // Which clips are made is content: no clip here, so prompt.audio is null;
@@ -125,17 +126,34 @@ it('shapes a find round', function (string $level, Unit $unit): void {
     }
 })->with([
     'letters' => ['letters', Unit::Letter],
-    'short syllables' => ['syllables-open', Unit::Syllable],
-    'long syllables' => ['syllables-closed', Unit::Syllable],
+    // A syllable level shows words, each split into its syllables.
+    'short syllables' => ['syllables-open', Unit::Word],
+    'long syllables' => ['syllables-closed', Unit::Word],
     'short words' => ['words-short', Unit::Word],
     'long words' => ['words-long', Unit::Word],
 ]);
 
-it('uses only content made of the learned letters', function (string $level): void {
+it('shows each word of a syllable level whole, split into its syllables, never a syllable alone', function (string $level, string $pack): void {
+    $words = app(ContentRepository::class)->pack($pack);
+
+    foreach (findRounds($level, rounds: 20, pack: $pack) as $round) {
+        foreach ($round->items as $item) {
+            $word = $words->word(explode(':', $item->content_key, 2)[1]);
+
+            expect($item->content_key)->toStartWith('word:')
+                ->and($word)->not->toBeNull()
+                ->and($item->text)->toBe(LetterCase::Lower->apply(implode('-', $word->syllables ?? [])));
+        }
+
+        expect($round->prompt->text)->toBe('«'.$round->prompt->show.'» sözünü tap!');
+    }
+})->with([['syllables-open', 'balloons'], ['syllables-closed', 'train'], ['syllables-closed', 'fruit']]);
+
+it('uses only content made of the learned letters', function (string $level, string $pack): void {
     $learned = ['a', 'b', 'd', 'e', 'ə', 'i', 'k', 'l', 'm', 'n', 'r', 's', 't', 'u', 'y', 'z'];
 
     foreach ([1, 2, 3] as $seed) {
-        foreach (findRounds($level, $learned, $seed, rounds: 20) as $round) {
+        foreach (findRounds($level, $learned, $seed, rounds: 20, pack: $pack) as $round) {
             foreach ($round->items as $item) {
                 $letters = array_unique(mb_str_split(Az::lower(explode(':', $item->content_key, 2)[1])));
 
@@ -143,7 +161,13 @@ it('uses only content made of the learned letters', function (string $level): vo
             }
         }
     }
-})->with(['letters', 'syllables-open', 'syllables-closed', 'words-short']);
+})->with([
+    'letters' => ['letters', 'balloons'],
+    // Seven words of the fruit pack are made of these letters at each syllable level.
+    'short syllables' => ['syllables-open', 'fruit'],
+    'long syllables' => ['syllables-closed', 'fruit'],
+    'short words' => ['words-short', 'balloons'],
+]);
 
 it('asks only for the chosen letters, and shows them all beside the target\'s learned confusables when few are chosen', function (): void {
     foreach ([1, 7, 2026] as $seed) {

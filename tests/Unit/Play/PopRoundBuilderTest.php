@@ -99,11 +99,34 @@ it('shapes a pop round: the level\'s items, every one in the solution, no target
     }
 })->with([
     'letters' => ['letters', Unit::Letter],
-    'short syllables' => ['syllables-open', Unit::Syllable],
-    'long syllables' => ['syllables-closed', Unit::Syllable],
+    // A syllable level shows words, each split into its syllables.
+    'short syllables' => ['syllables-open', Unit::Word],
+    'long syllables' => ['syllables-closed', Unit::Word],
     'short words' => ['words-short', Unit::Word],
     'long words' => ['words-long', Unit::Word],
 ]);
+
+it('runs one word a round in the train at a syllable level, a wagon a syllable as the word is written', function (string $level): void {
+    $train = app(ContentRepository::class)->pack('train');
+    $template = app(ContentRepository::class)->prompt(Mechanic::Pop, Unit::Syllable);
+    $shown = [];
+
+    foreach (popRounds($level, rounds: 20, pack: 'train') as $round) {
+        $word = $train->word((string) $round->prompt->show);
+        $shown[] = $round->prompt->show;
+
+        expect($word)->not->toBeNull()
+            ->and($round->unit)->toBe(Unit::Syllable)
+            ->and(array_map(static fn (RoundItemData $item): string => $item->text, $round->items))->toBe(array_map(LetterCase::Lower->apply(...), $word->syllables ?? []))
+            ->and($round->solution->item_ids)->toBe($round->itemIds())
+            ->and($round->prompt->text)->toBe($template->text)
+            ->and($round->prompt->image)->toBeNull();
+    }
+
+    foreach (array_slice($shown, 1) as $index => $word) {
+        expect($word)->not->toBe($shown[$index]);
+    }
+})->with(['syllables-open', 'syllables-closed']);
 
 it('says «read and tap» for every unit, without naming an item', function (): void {
     $content = app(ContentRepository::class);
@@ -173,7 +196,7 @@ it('names the counts in the reason, as find does', function (): void {
         ['balloons', 'letters', ['a', 'b', 'ə'], null, __('games.setup.errors.too_few_letters', ['count' => 4])],
         ['balloons', 'letters', Alphabet::letters(), ['ə'], __('games.setup.errors.too_few_targets', ['count' => 2])],
         ['balloons', 'words-short', ['a', 'e'], null, __('games.setup.errors.too_few_words', ['count' => 4, 'found' => 0])],
-        ['balloons', 'syllables-closed', ['a', 'e'], null, __('games.setup.errors.too_few_syllables', ['count' => 4, 'found' => 0])],
+        ['balloons', 'syllables-closed', ['a', 'e'], null, __('games.setup.errors.too_few_words', ['count' => 4, 'found' => 0])],
         ['balloons', 'sentences', Alphabet::letters(), null, __('games.setup.errors.level_mechanic')],
         ['balloons', 'letters', Alphabet::letters(), null, null],
         ['symbols', 'words-long', Alphabet::letters(), null, null],

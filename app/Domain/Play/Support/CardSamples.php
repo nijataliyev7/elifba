@@ -23,8 +23,9 @@ final class CardSamples
     private const int MOST = 3;
 
     /**
-     * `pop` and `find`: three items (letters, syllables, words; at a number
-     * level three numbers of its range); `build_syllable` the letters of its
+     * `pop` and `find`: three items (letters, words — at a syllable level
+     * split into their syllables, «ba-la»; at a number level three numbers
+     * of its range); `build_syllable` the letters of its
      * first syllable, `build_word` the syllables of its first word,
      * `build_sentence` the words of its first sentence; `count` three
      * numbers of the range around 3; nothing at a picture level.
@@ -49,9 +50,14 @@ final class CardSamples
                     static fn (string $key): bool => $pack->word(RoundParts::value($key))?->image !== null,
                 )),
             ),
-            Mechanic::Find, Mechanic::Pop, Mechanic::FirstLetter => $level->unit === Unit::Letter
-                ? $learned
-                : array_map(static fn (string $key): string => RoundParts::written($key, $pack), $level->keysFrom($pack, $learned)),
+            Mechanic::Find, Mechanic::Pop, Mechanic::FirstLetter => match (true) {
+                $level->unit === Unit::Letter => $learned,
+                $level->unit === Unit::Syllable && $mechanic !== Mechanic::FirstLetter => array_map(
+                    static fn (string $key): string => $pack->word(RoundParts::value($key))?->hyphenated() ?? '',
+                    $level->splitWordsFrom($pack, $learned),
+                ),
+                default => array_map(static fn (string $key): string => RoundParts::written($key, $pack), $level->keysFrom($pack, $learned)),
+            },
         };
 
         return array_map(

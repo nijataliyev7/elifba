@@ -67,7 +67,8 @@ it('fills prompt.audio in every builder with the clip of what the prompt says', 
     }
 })->with([
     'find a letter' => [['mechanic' => 'find', 'level' => 'letters'], 'find.letter'],
-    'find a syllable' => [['mechanic' => 'find', 'pack' => 'fruit', 'level' => 'syllables-open'], 'find.syllable'],
+    // A syllable level asks for a word, split into its syllables (ADR 007 as amended 2026-12-17).
+    'find at a syllable level' => [['mechanic' => 'find', 'pack' => 'fruit', 'level' => 'syllables-open'], 'find.word'],
     'find a word' => [['mechanic' => 'find', 'pack' => 'cities', 'level' => 'words-short'], 'find.word'],
     'find a picture' => [['mechanic' => 'find', 'pack' => 'animals', 'level' => 'pictures'], 'find.picture'],
     'find a number' => [['mechanic' => 'find', 'pack' => 'numbers', 'level' => 'numbers-10'], 'find.number'],

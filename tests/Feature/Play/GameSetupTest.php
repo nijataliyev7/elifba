@@ -308,9 +308,12 @@ describe('starting a game', function (): void {
     ]);
 
     it('starts pop in every pack at every level that has it, every item an answer', function (string $pack, string $effect): void {
-        $levels = ['letters' => 'letter', 'syllables-open' => 'syllable', 'syllables-closed' => 'syllable', 'words-short' => 'word', 'words-long' => 'word'];
+        // A syllable level shows words, each split into its syllables — in the
+        // train one word's wagons a round (ADR 007 as amended 2026-12-17).
+        $levels = ['letters' => 'letter', 'syllables-open' => 'word', 'syllables-closed' => 'word', 'words-short' => 'word', 'words-long' => 'word'];
 
         foreach ($levels as $level => $unit) {
+            $wagons = $pack === 'train' && $unit === 'word' && str_starts_with($level, 'syllables');
             $this->post(route('classes.games.store', $this->class), ['mechanic' => 'pop', 'pack' => $pack, 'level' => $level])
                 ->assertSessionHasNoErrors()
                 ->assertRedirect();
@@ -326,13 +329,18 @@ describe('starting a game', function (): void {
 
             foreach ($rounds as $round) {
                 expect($round->mechanic)->toBe(Mechanic::Pop)
-                    ->and($round->unit->value)->toBe($unit)
-                    ->and($round->items)->toHaveCount(4)
+                    ->and($round->unit->value)->toBe($wagons ? 'syllable' : $unit)
                     ->and($round->solution->order->value)->toBe('any')
                     ->and($round->solution->item_ids)->toBe($round->itemIds())
                     ->and($round->slots)->toBe(0)
-                    ->and($round->prompt->show)->toBeNull()
                     ->and($round->effect->value)->toBe($effect);
+
+                if ($wagons) {
+                    expect(implode('', array_map(static fn ($item): string => $item->text, $round->items)))->toBe($round->prompt->show);
+                } else {
+                    expect($round->items)->toHaveCount(4)
+                        ->and($round->prompt->show)->toBeNull();
+                }
             }
         }
     })->with([

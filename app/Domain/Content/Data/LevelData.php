@@ -178,10 +178,10 @@ final readonly class LevelData
     /**
      * The words that play a syllable level whole, each split into its
      * syllables («Bi-lal»), as content keys in pack order: every word with a
-     * syllable that fits the level, made of `$letters` when given. A game of
-     * a teacher's own words alone reads a syllable level this way
-     * (`PackData::ownOnly()`, ADR 007 as amended 2026-12-17); `keysFrom()`
-     * gives the separate syllables.
+     * syllable that fits the level, made of `$letters` when given. `find`
+     * and `pop` read a syllable level this way (ADR 007 as amended
+     * 2026-12-17); `keysFrom()` gives the separate syllables, which
+     * `build_syllable` builds from their letters.
      *
      * @param  list<string>|null  $letters
      * @return list<string>

@@ -125,8 +125,10 @@ describe('the catalog', function (): void {
                         // The syllables of its first word, as split from it.
                         ->and(catalogCard($cards, 'word', 'build_word', 'cities')['sample'] ?? null)
                         ->toBe(array_slice($content->pack('cities')->words[0]->syllables, 0, 3))
-                        // A syllable level is lowercase as written; three of its pool.
+                        // A syllable level shows three words of its pool, each split
+                        // into its syllables, lowercase as written (ADR 007 as amended 2026-12-17).
                         ->and(catalogCard($cards, 'syllable', 'find', 'balloons')['sample'] ?? [])->toHaveCount(3)
+                        ->each->toMatch('/^\p{Ll}+(-\p{Ll}+)+$/u')
                         ->and(catalogCard($cards, 'syllable', 'build_syllable', 'balloons')['sample'] ?? null)
                         ->each->toMatch('/^\p{Ll}$/u')
                         // No picture or number game for a pack that does not list the unit.
@@ -199,10 +201,9 @@ describe('the catalog', function (): void {
                 ->where('remembered.levels', ['syllable' => 'syllables-closed'])
                 ->where('remembered.letterCases', ['syllable' => 'upper'])
                 ->where('cards', function ($cards): bool {
-                    // A closed syllable ends in a consonant, here in capitals.
-                    foreach (catalogCard($cards, 'syllable', 'find', 'train')['sample'] ?? [] as $syllable) {
-                        expect($syllable)->toBe(mb_strtoupper($syllable))->toHaveLength(mb_strlen($syllable))
-                            ->and(mb_strlen($syllable))->toBeGreaterThanOrEqual(2);
+                    // Words split into their syllables, here in capitals.
+                    foreach (catalogCard($cards, 'syllable', 'find', 'train')['sample'] ?? [] as $word) {
+                        expect($word)->toBe(mb_strtoupper($word))->toMatch('/^\p{Lu}+(-\p{Lu}+)*$/u');
                     }
 
                     expect(catalogCard($cards, 'syllable', 'find', 'train')['sample'] ?? [])->toHaveCount(3)

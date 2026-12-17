@@ -29,8 +29,8 @@ use Random\Randomizer;
  * decoys and shortages), so the same seed shows the same items. The prompt
  * names no target: its template takes no text and has no picture.
  *
- * One round is its own: a teacher's own words at a syllable level in a pack
- * whose items couple (the train; ADR 007 as amended 2026-12-17). It is one
+ * One round is its own: a syllable level in a pack whose items couple (the
+ * train; ADR 007 as amended 2026-12-17). It is one
  * word, its wagons the word's syllables in order, «Bi» «lal», and the word
  * itself is `prompt.show` — which no other `pop` round has, so the board
  * knows the items belong together: a hit wagon stays, and the train leaves
@@ -80,12 +80,12 @@ final readonly class PopRoundBuilder extends AnyRoundBuilder
     }
 
     /**
-     * Whether a round is one word's wagons: a teacher's own words at a
-     * syllable level, in a pack whose items couple.
+     * Whether a round is one word's wagons: a syllable level in a pack whose
+     * items couple.
      */
     private static function couples(PackData $pack, LevelData $level): bool
     {
-        return $pack->style->item->couples() && self::splits($pack, $level);
+        return $pack->style->item->couples() && self::splits($level);
     }
 
     /**

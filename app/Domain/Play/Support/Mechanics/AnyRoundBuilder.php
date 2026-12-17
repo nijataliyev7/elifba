@@ -37,11 +37,11 @@ use Random\Randomizer;
  *   pack's words with a picture and numbers the level's range (R5, ADR
  *   012): neither reads the learned letters, and a teacher word, which has
  *   no picture, never becomes a picture item.
- * - A teacher's own words alone (`PackData::ownOnly()`) are never torn into
- *   separate syllables: at a syllable level each is one item, whole and
- *   split, «Bi-lal» (`LevelData::splitWordsFrom()`, ADR 007 as amended
- *   2026-12-17). Such a round is a round of words — its unit, its prompt,
- *   its shortage (`too_few_words`).
+ * - A word is never torn into separate syllables: at a syllable level each
+ *   word is one item, whole and split, «Ba-la», «Bi-lal»
+ *   (`LevelData::splitWordsFrom()`, ADR 007 as amended 2026-12-17). Such a
+ *   round is a round of words — its unit, its prompt, its shortage
+ *   (`too_few_words`).
  * - Targets go round in shuffled decks (`RoundParts::deck()`), so every
  *   target comes up equally often and never twice in a row.
  * - Decoys for a letter: when the teacher chose letters, the chosen ones
@@ -92,7 +92,7 @@ abstract readonly class AnyRoundBuilder implements RoundBuilder
         $need = $level->items ?? 0;
         $pool = $this->pool($pack, $level, $learned);
 
-        if (self::splits($pack, $level)) {
+        if (self::splits($level)) {
             return count($pool) < max($need, RoundParts::MIN_TARGETS)
                 ? Playable::message('too_few_words', ['count' => $need, 'found' => count($pool)])
                 : null;
@@ -124,7 +124,7 @@ abstract readonly class AnyRoundBuilder implements RoundBuilder
     {
         $level = $this->content->level($setup->level);
         $pool = $this->poolFor($setup, $pack, $level, $learned);
-        $unit = self::splits($pack, $level) ? Unit::Word : $level->unit;
+        $unit = self::splits($level) ? Unit::Word : $level->unit;
         $template = $this->content->prompt($this->mechanic(), $unit);
         $decoys = ($level->items ?? 0) - 1;
         $targets = $this->targets($pool, $level, $setup->letters);
@@ -181,13 +181,12 @@ abstract readonly class AnyRoundBuilder implements RoundBuilder
     }
 
     /**
-     * Whether the round's items are a teacher's own words, each whole and
-     * split into its syllables: a syllable level of a pack with no other
-     * words.
+     * Whether the round's items are words, each whole and split into its
+     * syllables: every syllable level, whoever's the words are.
      */
-    protected static function splits(PackData $pack, LevelData $level): bool
+    protected static function splits(LevelData $level): bool
     {
-        return $level->unit === Unit::Syllable && $pack->ownOnly();
+        return $level->unit === Unit::Syllable;
     }
 
     /**
@@ -198,7 +197,7 @@ abstract readonly class AnyRoundBuilder implements RoundBuilder
     private function item(string $id, string $key, LevelData $level, GameSetupData $setup, PackData $pack): RoundItemData
     {
         $unit = $level->unit;
-        $written = self::splits($pack, $level)
+        $written = self::splits($level)
             ? self::word($key, $pack)->hyphenated()
             : RoundParts::written($key, $pack);
 
@@ -221,7 +220,7 @@ abstract readonly class AnyRoundBuilder implements RoundBuilder
     {
         return match (true) {
             $level->unit === Unit::Letter => array_map(static fn (string $letter): string => "letter:{$letter}", Alphabet::sort($learned)),
-            self::splits($pack, $level) => $level->splitWordsFrom($pack, $learned),
+            self::splits($level) => $level->splitWordsFrom($pack, $learned),
             default => $level->keysFrom($pack, $learned),
         };
     }
