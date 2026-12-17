@@ -58,6 +58,16 @@ export function canvasShows(round: Round): boolean {
 }
 
 /**
+ * Whether the round's items are the parts of one word and stay together
+ * until every one is hit: a `pop` round that shows a word — a teacher's own
+ * word in the train, a wagon per syllable (ADR 007 as amended 2026-12-17).
+ * No other `pop` round has a `prompt.show`.
+ */
+export function partsOfOneWord(round: Round): boolean {
+    return round.mechanic === 'pop' && round.prompt.show !== null;
+}
+
+/**
  * The count scene (R5, ADR 012): the question band holds the counted
  * picture N times, the items (numbers) stand below in the pack's item style,
  * in the band a build round's tiles take.

@@ -13,6 +13,10 @@
  * (`options.styleOf`), each tile filled with its item's picture, loaded
  * before the tiles come in. `count.ts` builds on this scene: the same items
  * in a band, under a question of pictures (`ask()`, `answered()`).
+ *
+ * A `pop` round of one word's syllables (`partsOfOneWord()`: a teacher's own
+ * word in the train, ADR 007 as amended 2026-12-17) keeps its wagons: a hit
+ * one is marked and stays, and the train leaves whole after the last.
  */
 import type { HitEffect } from '../bridge';
 import type { Round, RoundProgress } from '../contract';
@@ -22,9 +26,13 @@ import { effect as effectOf } from '../styles/registry';
 import type { ItemLayout, ItemStyle, ItemView } from '../styles/types';
 import type { SceneOptions } from './board-scene';
 import { BoardScene } from './board-scene';
+import { partsOfOneWord } from './layouts';
 
 /** From an item starting to come in to the voice saying the prompt. */
 const PROMPT_AFTER_MS = 600;
+/** From the solving hit to the rest leaving; a word's train stands whole a moment longer. */
+const LEAVE_AFTER_MS = 300;
+const TRAIN_LEAVES_AFTER_MS = 620;
 
 export class FindScene extends BoardScene {
     protected round: Round | null = null;
@@ -88,8 +96,14 @@ export class FindScene extends BoardScene {
             return;
         }
 
-        this.items.delete(effect.itemId);
-        effectOf(this.round.effect).play(this, view);
+        const together = partsOfOneWord(this.round) && view.done !== undefined;
+
+        if (together) {
+            view.done?.(true);
+        } else {
+            this.items.delete(effect.itemId);
+            effectOf(this.round.effect).play(this, view);
+        }
 
         this.play('hit');
 
@@ -97,12 +111,14 @@ export class FindScene extends BoardScene {
             this.time.delayedCall(260, () => this.play('solved'));
             this.sayPraiseAfter(260, effect.roundId);
 
+            const wait = together ? TRAIN_LEAVES_AFTER_MS : LEAVE_AFTER_MS;
+
             for (const [index, rest] of [...this.items.values()].entries()) {
-                rest.leave(300 + index * this.stagger * 0.7);
+                rest.leave(wait + index * this.stagger * 0.7);
             }
 
             if (this.items.size > 0) {
-                this.playIn(300, 'leave');
+                this.playIn(wait, 'leave');
             }
 
             this.items.clear();
@@ -130,10 +146,12 @@ export class FindScene extends BoardScene {
     protected answered(_round: Round): void {}
 
     private place(round: Round, progress: RoundProgress): void {
-        // In an `any` round an item hit correctly is gone and stays gone.
-        const shown = round.items.filter(
-            (item) => !progress.hit_item_ids.includes(item.id),
-        );
+        const isHit = (itemId: string) =>
+            progress.hit_item_ids.includes(itemId);
+        // In an `any` round an item hit correctly is gone and stays gone,
+        // but a word keeps its parts until it is whole.
+        const together = partsOfOneWord(round) && !progress.solved;
+        const shown = round.items.filter((item) => together || !isHit(item.id));
         const style = this.options.styleOf(
             round.mechanic === 'read_word' ? 'picture' : round.unit,
         );
@@ -163,6 +181,11 @@ export class FindScene extends BoardScene {
                     itemId: item.id,
                 });
             });
+
+            if (isHit(item.id)) {
+                view.done?.(false);
+            }
+
             view.enter(250 + index * style.stagger);
             this.items.set(item.id, view);
         });

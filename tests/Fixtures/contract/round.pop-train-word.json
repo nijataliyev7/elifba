@@ -1,0 +1,37 @@
+{
+    "id": "01JC8Z6V8Q4B2X5N7M9P3R6T0W",
+    "index": 0,
+    "total": 10,
+    "mechanic": "pop",
+    "unit": "syllable",
+    "pack": "train",
+    "level": "syllables-closed",
+    "prompt": {
+        "text": "Hər hecanı oxu və vur!",
+        "show": "Bilal",
+        "image": null,
+        "count": null,
+        "audio": null,
+        "tail": null
+    },
+    "items": [
+        {
+            "id": "a",
+            "text": "Bi",
+            "image": null,
+            "content_key": "syllable:bi"
+        },
+        {
+            "id": "b",
+            "text": "lal",
+            "image": null,
+            "content_key": "syllable:lal"
+        }
+    ],
+    "slots": 0,
+    "solution": {
+        "order": "any",
+        "item_ids": ["a", "b"]
+    },
+    "effect": "burst"
+}

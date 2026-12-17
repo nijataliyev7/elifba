@@ -272,7 +272,7 @@ class FakeSounds {
     }
 }
 
-type Moves = { enter: string[]; leave: string[] };
+type Moves = { enter: string[]; leave: string[]; done: string[] };
 
 function itemStyle(moves: Moves): ItemStyle {
     const view = (itemId: string): ItemView => ({
@@ -285,6 +285,7 @@ function itemStyle(moves: Moves): ItemStyle {
         wobble: () => {},
         pop: () => {},
         lift: () => {},
+        done: (fresh) => moves.done.push(`${itemId}:${fresh}`),
         leave: () => moves.leave.push(itemId),
         destroy: () => {},
     });
@@ -348,7 +349,7 @@ function mount<S extends FindScene | BuildWordScene>(
     players: VoicePlayers = NO_PLAYERS,
     names: NameClips | null = null,
 ): Board<S> {
-    const moves: Moves = { enter: [], leave: [] };
+    const moves: Moves = { enter: [], leave: [], done: [] };
     const style = itemStyle(moves);
     const bridge = new BoardBridge();
     const praise: string[] = [];
@@ -539,6 +540,84 @@ describe('find', () => {
         scene.setPaused(false);
 
         expect(arrive.isPlaying).toBe(true);
+    });
+});
+
+describe('pop, a word in its wagons', () => {
+    // A teacher's own word in the train (ADR 007 as amended 2026-12-17).
+    const train = fixture('pop-train-word', '01JC8Z6V8Q4B2X5N7M9P3R6T0W');
+    let board: Board<FindScene>;
+
+    beforeEach(() => {
+        board = mount((options) => new FindScene(options), TRAIN);
+    });
+
+    it('keeps a hit wagon on the train, and the whole train leaves after the last', () => {
+        const { scene, clock, sounds, moves } = board;
+
+        scene.showRound(train, open(train));
+        clock.advance(2000);
+
+        expect(moves.enter).toEqual(['a', 'b']);
+        expect(sounds.played).toEqual(['arrive']);
+
+        scene.applyHit({
+            roundId: train.id,
+            itemId: 'a',
+            status: 'correct',
+            solved: false,
+        });
+        clock.advance(2000);
+
+        expect(moves.done).toEqual(['a:true']);
+        expect(moves.leave).toEqual([]);
+        expect(sounds.played).toEqual(['arrive', 'hit']);
+
+        scene.applyHit({
+            roundId: train.id,
+            itemId: 'b',
+            status: 'correct',
+            solved: true,
+        });
+        clock.advance(500);
+
+        // The whole train goes, and it stands a moment before its one sound.
+        expect(moves.done).toEqual(['a:true', 'b:true']);
+        expect(moves.leave).toEqual(['a', 'b']);
+        expect(count(sounds.played, 'leave')).toBe(0);
+
+        clock.advance(400);
+
+        expect(count(sounds.played, 'leave')).toBe(1);
+        expect(count(sounds.played, 'solved')).toBe(1);
+    });
+
+    it('draws a wagon hit before a reload on the train, marked', () => {
+        const { scene, clock, moves } = board;
+
+        scene.showRound(train, { ...open(train), hit_item_ids: ['a'] });
+        clock.advance(2000);
+
+        expect(moves.enter).toEqual(['a', 'b']);
+        expect(moves.done).toEqual(['a:false']);
+    });
+
+    it('takes a word item off the board as before in any other pop round', () => {
+        const { scene, clock, moves } = board;
+        const word = fixture('pop-word', '01JC8Z6V8Q4B2X5N7M9P3R6T0P');
+
+        scene.showRound(word, open(word));
+        clock.advance(2000);
+        scene.applyHit({
+            roundId: word.id,
+            itemId: 'a',
+            status: 'correct',
+            solved: false,
+        });
+        clock.advance(2000);
+
+        expect(moves.done).toEqual([]);
+        expect(moves.enter).toEqual(['a', 'b', 'c', 'd']);
     });
 });
 

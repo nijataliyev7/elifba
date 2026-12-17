@@ -32,7 +32,9 @@ use Tests\Support\Games;
  * teacher's games; the setup options, GameSetupData::rules() and StartGame
  * see the same words, so hiding too much gives the usual shortage reason.
  * «Only my words» (`own_words`) plays a pack's teacher words and nothing
- * built in, where teacher words play.
+ * built in, where teacher words play — at a syllable level each word whole,
+ * split into its syllables, and in the train's pop one word a round, a wagon
+ * a syllable (ADR 007 as amended 2026-12-17).
  */
 
 beforeEach(function (): void {
@@ -335,24 +337,80 @@ describe('only my words', function (): void {
             ->and(boardKeys(Games::start($this->class, ['mechanic' => $mechanic, 'pack' => 'fruit', 'level' => 'words-short', 'rounds' => 20], seed: 4)))->toContain('word:alma');
     })->with(['find', 'pop']);
 
-    it('takes syllables only from the teacher\'s own words', function (): void {
+    it('plays a syllable level with each word whole, split into its syllables, never torn apart', function (string $mechanic, string $pack): void {
+        $game = Games::start($this->class, ['mechanic' => $mechanic, 'pack' => $pack, 'level' => 'syllables-closed', 'rounds' => 12, 'own_words' => '1', 'letter_case' => 'lower'], seed: 6);
+        $template = app(ContentRepository::class)->prompt(Mechanic::from($mechanic), Unit::Word);
+
+        foreach (Games::rounds($game) as $round) {
+            $payload = $round->payload;
+
+            expect($payload['unit'])->toBe('word')
+                ->and($payload['items'])->toHaveCount(4)
+                ->and(array_column($payload['items'], 'text'))->toEqualCanonicalizing(['Ay-sel', 'Or-xan', 'Nər-min', 'El-vin'])
+                ->and($payload['prompt']['text'])->toBe($template->takesText() ? $template->fill((string) $payload['prompt']['show']) : $template->text);
+        }
+
+        expect(boardKeys($game))->toEqualCanonicalizing(['word:aysel', 'word:orxan', 'word:nərmin', 'word:elvin']);
+    })->with([['find', 'balloons'], ['find', 'train'], ['pop', 'balloons'], ['pop', 'fruit']]);
+
+    it('runs one word a round in the train\'s pop, a wagon a syllable as the word is written', function (LetterCase $case, array $trains): void {
+        $game = Games::start($this->class, ['mechanic' => 'pop', 'pack' => 'train', 'level' => 'syllables-closed', 'rounds' => 8, 'own_words' => true, 'letter_case' => $case->value], seed: 2);
+        $template = app(ContentRepository::class)->prompt(Mechanic::Pop, Unit::Syllable)->text;
+        $shows = [];
+
+        foreach (Games::rounds($game) as $round) {
+            $payload = $round->payload;
+            $show = $payload['prompt']['show'];
+            $shows[] = $show;
+            $ids = array_column($payload['items'], 'id');
+
+            expect($trains)->toHaveKey($show)
+                ->and(array_column($payload['items'], 'text'))->toBe($trains[$show])
+                ->and($ids)->toBe(['a', 'b'])
+                ->and($payload['solution'])->toBe(['order' => 'any', 'item_ids' => $ids])
+                ->and($payload['unit'])->toBe('syllable')
+                ->and($payload['prompt'])->toMatchArray(['text' => $template, 'image' => null]);
+        }
+
+        expect(array_count_values($shows))->toEqual(array_fill_keys(array_keys($trains), 2));
+    })->with([
+        'lower case' => [LetterCase::Lower, ['Aysel' => ['Ay', 'sel'], 'Orxan' => ['Or', 'xan'], 'Nərmin' => ['Nər', 'min'], 'Elvin' => ['El', 'vin']]],
+        'upper case' => [LetterCase::Upper, ['AYSEL' => ['AY', 'SEL'], 'ORXAN' => ['OR', 'XAN'], 'NƏRMİN' => ['NƏR', 'MİN'], 'ELVİN' => ['EL', 'VİN']]],
+    ]);
+
+    it('still builds a syllable from its letters, and tears words into syllables when built-in words play too', function (): void {
         $syllables = array_merge(...array_map(
             static fn (string $word): array => array_map(static fn (string $part): string => 'syllable:'.Az::lower($part), Syllabifier::split($word)),
             $this->own,
         ));
-        $find = Games::start($this->class, ['mechanic' => 'find', 'pack' => 'fruit', 'level' => 'syllables-closed', 'rounds' => 20, 'own_words' => '1'], seed: 6);
         $build = Games::start($this->class, ['mechanic' => 'build_syllable', 'pack' => 'fruit', 'level' => 'syllables-closed', 'rounds' => 20, 'own_words' => true], seed: 6);
         $shown = array_map(static fn (GameRound $round): string => 'syllable:'.Az::lower((string) $round->payload['prompt']['show']), Games::rounds($build));
+        $all = Games::start($this->class, ['mechanic' => 'pop', 'pack' => 'train', 'level' => 'syllables-closed', 'rounds' => 30], seed: 6);
 
-        expect(array_diff(boardKeys($find), $syllables))->toBe([])
-            ->and(array_diff($shown, $syllables))->toBe([]);
+        expect(array_diff($shown, $syllables))->toBe([])
+            ->and(collect(Games::rounds($all))->every(static fn (GameRound $round): bool => $round->payload['prompt']['show'] === null && $round->payload['unit'] === 'syllable'))->toBeTrue()
+            ->and(array_filter(boardKeys($all), static fn (string $key): bool => str_starts_with($key, 'word:')))->toBe([]);
+    });
+
+    it('needs two words for a train of wagons, and a round\'s items elsewhere', function (): void {
+        addTeacherWord($this->other, 'Bi-lal');
+        $own = static fn (string $pack): array => ['mechanic' => 'pop', 'pack' => $pack, 'level' => 'syllables-closed', 'own_words' => true];
+
+        expect(setupErrors($this->otherClass, $own('train')))->toBe(['level' => [Playable::message('too_few_words', ['count' => 2, 'found' => 1])]])
+            ->and(setupErrors($this->otherClass, $own('balloons')))->toBe(['level' => [Playable::message('too_few_words', ['count' => 4, 'found' => 1])]]);
+
+        addTeacherWord($this->other, 'Saman');
+
+        expect(setupErrors($this->otherClass, $own('train')))->toBe([])
+            ->and(optionFor($this->otherClass, 'pop', 'train', 'syllables-closed')['own'])->toMatchArray(['startable' => true])
+            ->and(optionFor($this->otherClass, 'pop', 'balloons', 'syllables-closed')['own'])->toMatchArray(['startable' => false, 'code' => 'too_few_words']);
     });
 
     it('offers the choice only where teacher words play, with the reason it cannot start', function (): void {
         expect(optionFor($this->class, 'find', 'fruit', 'words-short')['own'])->toBe(['startable' => true, 'reason' => null, 'code' => null])
             ->and(optionFor($this->class, 'build_syllable', 'fruit', 'syllables-closed')['own'])->toBe(['startable' => true, 'reason' => null, 'code' => null])
-            // Ay, Or, El: three open syllables, find shows four.
-            ->and(optionFor($this->class, 'find', 'fruit', 'syllables-open')['own'])->toBe(['startable' => false, 'reason' => Playable::message('too_few_syllables', ['count' => 4, 'found' => 3]), 'code' => 'too_few_syllables'])
+            // Ay, Or, El: three words with an open syllable, find shows four.
+            ->and(optionFor($this->class, 'find', 'fruit', 'syllables-open')['own'])->toBe(['startable' => false, 'reason' => Playable::message('too_few_words', ['count' => 4, 'found' => 3]), 'code' => 'too_few_words'])
             // The teacher's words play in every pack.
             ->and(optionFor($this->class, 'find', 'animals', 'words-short')['own'])->toBe(['startable' => true, 'reason' => null, 'code' => null])
             ->and(optionFor($this->class, 'find', 'fruit', 'letters')['own'])->toBeNull()

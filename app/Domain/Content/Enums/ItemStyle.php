@@ -41,4 +41,15 @@ enum ItemStyle: string
             self::Balloon, self::Wagon, self::Card, self::Bubble, self::Picture => false,
         };
     }
+
+    /**
+     * Whether items of this style make one thing side by side, as a train's
+     * wagons do: a word in its syllables is then one item per syllable,
+     * coupled in order, where any other style writes it whole on one item
+     * (`PopRoundBuilder`, ADR 007 as amended 2026-12-17).
+     */
+    public function couples(): bool
+    {
+        return $this === self::Wagon;
+    }
 }

@@ -83,6 +83,17 @@ final readonly class PackData
         return array_values(array_filter($this->words, static fn (WordData $word): bool => $word->image !== null));
     }
 
+    /**
+     * Whether every word is a teacher's own: the pack of a game with «Yalnız
+     * mənim sözlərim» (`TeacherPacks::pack(…, own: true)`), or one whose
+     * built-in words the teacher hid. A built-in word always has a picture
+     * and a teacher's never has (ADR 007).
+     */
+    public function ownOnly(): bool
+    {
+        return $this->words !== [] && $this->pictured() === [];
+    }
+
     public function word(string $text): ?WordData
     {
         $lower = Az::lower($text);

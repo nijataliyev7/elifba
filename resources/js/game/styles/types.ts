@@ -77,6 +77,14 @@ export type ItemView = {
     pop: () => void;
     /** Hit correctly with `sparkle`: lifts and fades away whole, never broken. */
     lift: () => void;
+    /**
+     * Hit correctly in a round whose items stay together (a word's wagons,
+     * `partsOfOneWord()`): marked as done, it takes no more touches and
+     * waits for the rest. `fresh` is false for an item hit before the round
+     * was drawn. Only a style whose items couple has it
+     * (`Content\Enums\ItemStyle::couples()`).
+     */
+    done?: (fresh: boolean) => void;
     /** Its round is over: it leaves the canvas. */
     leave: (delay: number) => void;
     destroy: () => void;

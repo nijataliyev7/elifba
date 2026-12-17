@@ -4,6 +4,9 @@
  * wagons of a round stand in a row on one track (the style's scenery);
  * they roll in from the left with turning wheels, chug while they wait,
  * rattle on a miss and roll away to the right when their round is over.
+ * Fewer than four stand coupled in the middle, as close as four do. A
+ * wagon of a word (`done()`, ADR 007 as amended 2026-12-17) hops when it is
+ * hit and stays with a tick on its roof until the whole train goes.
  *
  * It is drawn in ADR 014's Fluent manner, once per colour and size
  * (`wagonTexture()`): no outline — the body lit from the top left with its
@@ -40,6 +43,8 @@ import type {
 } from './types';
 
 const MARGIN = 110;
+/** The free board's most from one wagon to the next: a short train is coupled, not spread. */
+const PITCH = (1920 - MARGIN * 2) / 4;
 /** The top of the rails on the 1920×1080 board (find). */
 const RAIL_Y = 800;
 /** How far the roof rises above a wagon's body. */
@@ -168,6 +173,46 @@ export function wheel(
     const image = scene.add.image(x, y, wheelTexture(scene, radius));
 
     return image.setScale((radius * 2) / (image.width - 2));
+}
+
+/** A round tick in the wagon's deep shade on white, `radius` px, centred on (x, y). */
+function tick(
+    scene: Phaser.Scene,
+    x: number,
+    y: number,
+    radius: number,
+    colour: number,
+): Phaser.GameObjects.Image {
+    const r = Math.max(8, Math.ceil(radius));
+    const side = r * 2 + PAD * 2;
+    const c = side / 2;
+    const key = texture(
+        scene,
+        `wagon-tick-${css(colour)}-${r}`,
+        side,
+        side,
+        (context) => {
+            context.beginPath();
+            context.arc(c, c, r, 0, Math.PI * 2);
+            context.fillStyle = '#ffffff';
+            context.fill();
+            context.beginPath();
+            context.arc(c, c, r * 0.84, 0, Math.PI * 2);
+            context.fillStyle = css(tones(colour).deep);
+            context.fill();
+            context.beginPath();
+            context.moveTo(c - r * 0.4, c + r * 0.02);
+            context.lineTo(c - r * 0.1, c + r * 0.32);
+            context.lineTo(c + r * 0.42, c - r * 0.3);
+            context.strokeStyle = '#ffffff';
+            context.lineWidth = r * 0.2;
+            context.lineCap = 'round';
+            context.lineJoin = 'round';
+            context.stroke();
+        },
+    );
+
+    return scene.add.image(x, y, key).setScale(radius / r);
 }
 
 type WagonPaint = {
@@ -390,6 +435,43 @@ export class Wagon extends BoardItem {
         });
     }
 
+    /** Hit as a part of a word: it hops, gets its tick and waits for the rest. */
+    done(fresh: boolean): void {
+        if (this.gone) {
+            return;
+        }
+
+        this.drawing.body.disableInteractive();
+
+        const { width } = this.drawing;
+        const mark = tick(
+            this.scene,
+            width * 0.4,
+            -proportions(width).height / 2 - ROOF / 2,
+            width * 0.13,
+            this.colour,
+        );
+
+        this.inner.add(mark);
+
+        if (!fresh) {
+            return;
+        }
+
+        this.scene.tweens.add({
+            targets: mark,
+            scale: { from: 0, to: mark.scale },
+            duration: 320,
+            ease: 'Back.easeOut',
+        });
+        this.scene.tweens.add({
+            targets: this.inner,
+            y: [-34, 0, -10, 0],
+            duration: 520,
+            ease: 'Sine.easeInOut',
+        });
+    }
+
     /** The round is over: the train rolls away to the right as one. */
     leave(delay: number): void {
         if (!this.finish()) {
@@ -447,7 +529,9 @@ export const wagon: ItemStyle = {
     // A train arrives and leaves as one: its wagons never pass each other.
     stagger: 0,
     layout(count, band) {
-        const slot = (1920 - MARGIN * 2) / Math.max(count, 1);
+        const row = (1920 - MARGIN * 2) / Math.max(count, 1);
+        // In a band (a build round's tiles) the wagons keep the whole row.
+        const slot = band === undefined ? Math.min(row, PITCH) : row;
         const rail = railIn(band);
         // In a band the roof and the chugging stay inside it.
         const fit =
@@ -459,7 +543,7 @@ export const wagon: ItemStyle = {
             width,
             height: height + radius,
             spots: Array.from({ length: count }, (_, index) => ({
-                x: MARGIN + slot * (index + 0.5),
+                x: 960 + slot * (index - (count - 1) / 2),
                 // The wheels stand on the rails.
                 y: rail - height / 2 - radius,
             })),

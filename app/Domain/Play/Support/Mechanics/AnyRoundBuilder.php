@@ -5,6 +5,7 @@ namespace App\Domain\Play\Support\Mechanics;
 use App\Domain\Content\Data\LevelData;
 use App\Domain\Content\Data\PackData;
 use App\Domain\Content\Data\PromptTemplateData;
+use App\Domain\Content\Data\WordData;
 use App\Domain\Content\Enums\Mechanic;
 use App\Domain\Content\Enums\Unit;
 use App\Domain\Content\Support\ContentAssets;
@@ -36,6 +37,11 @@ use Random\Randomizer;
  *   pack's words with a picture and numbers the level's range (R5, ADR
  *   012): neither reads the learned letters, and a teacher word, which has
  *   no picture, never becomes a picture item.
+ * - A teacher's own words alone (`PackData::ownOnly()`) are never torn into
+ *   separate syllables: at a syllable level each is one item, whole and
+ *   split, «Bi-lal» (`LevelData::splitWordsFrom()`, ADR 007 as amended
+ *   2026-12-17). Such a round is a round of words — its unit, its prompt,
+ *   its shortage (`too_few_words`).
  * - Targets go round in shuffled decks (`RoundParts::deck()`), so every
  *   target comes up equally often and never twice in a row.
  * - Decoys for a letter: when the teacher chose letters, the chosen ones
@@ -86,6 +92,12 @@ abstract readonly class AnyRoundBuilder implements RoundBuilder
         $need = $level->items ?? 0;
         $pool = $this->pool($pack, $level, $learned);
 
+        if (self::splits($pack, $level)) {
+            return count($pool) < max($need, RoundParts::MIN_TARGETS)
+                ? Playable::message('too_few_words', ['count' => $need, 'found' => count($pool)])
+                : null;
+        }
+
         return match ($level->unit) {
             Unit::Letter => match (true) {
                 count($pool) < $need => Playable::message('too_few_letters', ['count' => $need]),
@@ -110,15 +122,10 @@ abstract readonly class AnyRoundBuilder implements RoundBuilder
 
     public function build(GameSetupData $setup, PackData $pack, array $learned, Randomizer $random): array
     {
-        RoundParts::ensurePack($setup, $pack);
         $level = $this->content->level($setup->level);
-
-        if ($this->shortage($pack, $level, $learned, $setup->letters) !== null) {
-            throw new LogicException('There is not enough content for this game; GameSetupData::rules() should have refused it.');
-        }
-
-        $pool = $this->pool($pack, $level, $learned);
-        $template = $this->content->prompt($this->mechanic(), $level->unit);
+        $pool = $this->poolFor($setup, $pack, $level, $learned);
+        $unit = self::splits($pack, $level) ? Unit::Word : $level->unit;
+        $template = $this->content->prompt($this->mechanic(), $unit);
         $decoys = ($level->items ?? 0) - 1;
         $targets = $this->targets($pool, $level, $setup->letters);
         $chosen = $level->unit === Unit::Letter && $setup->letters !== null ? $targets : null;
@@ -130,7 +137,7 @@ abstract readonly class AnyRoundBuilder implements RoundBuilder
             $items = [];
 
             foreach ($keys as $position => $key) {
-                $items[$key] = $this->item(RoundParts::itemId($position), $key, $level->unit, $setup, $pack);
+                $items[$key] = $this->item(RoundParts::itemId($position), $key, $level, $setup, $pack);
             }
 
             $shown = array_values($items);
@@ -140,7 +147,7 @@ abstract readonly class AnyRoundBuilder implements RoundBuilder
                 index: $index,
                 total: $setup->rounds,
                 mechanic: $this->mechanic(),
-                unit: $level->unit,
+                unit: $unit,
                 pack: $pack->key,
                 level: $level->key,
                 prompt: $this->prompt($template, $items[$target], $this->voice->url($template, $target, $pack)),
@@ -155,12 +162,45 @@ abstract readonly class AnyRoundBuilder implements RoundBuilder
     }
 
     /**
-     * One item: a reading unit's text cased, a picture's word as the pack
-     * writes it with its picture, a number's digits.
+     * The level's items for this setup, as content keys.
+     *
+     * @param  list<string>  $learned
+     * @return list<string>
+     *
+     * @throws LogicException when the setup is another pack's, or its content is short
      */
-    private function item(string $id, string $key, Unit $unit, GameSetupData $setup, PackData $pack): RoundItemData
+    protected function poolFor(GameSetupData $setup, PackData $pack, LevelData $level, array $learned): array
     {
-        $written = RoundParts::written($key, $pack);
+        RoundParts::ensurePack($setup, $pack);
+
+        if ($this->shortage($pack, $level, $learned, $setup->letters) !== null) {
+            throw new LogicException('There is not enough content for this game; GameSetupData::rules() should have refused it.');
+        }
+
+        return $this->pool($pack, $level, $learned);
+    }
+
+    /**
+     * Whether the round's items are a teacher's own words, each whole and
+     * split into its syllables: a syllable level of a pack with no other
+     * words.
+     */
+    protected static function splits(PackData $pack, LevelData $level): bool
+    {
+        return $level->unit === Unit::Syllable && $pack->ownOnly();
+    }
+
+    /**
+     * One item: a reading unit's text cased — a word split where the level
+     * reads syllables —, a picture's word as the pack writes it with its
+     * picture, a number's digits.
+     */
+    private function item(string $id, string $key, LevelData $level, GameSetupData $setup, PackData $pack): RoundItemData
+    {
+        $unit = $level->unit;
+        $written = self::splits($pack, $level)
+            ? self::word($key, $pack)->hyphenated()
+            : RoundParts::written($key, $pack);
 
         if ($unit === Unit::Picture) {
             $image = $pack->word($written)->image ?? throw new LogicException('A picture item has no picture.');
@@ -179,9 +219,17 @@ abstract readonly class AnyRoundBuilder implements RoundBuilder
      */
     private function pool(PackData $pack, LevelData $level, array $learned): array
     {
-        return $level->unit === Unit::Letter
-            ? array_map(static fn (string $letter): string => "letter:{$letter}", Alphabet::sort($learned))
-            : $level->keysFrom($pack, $learned);
+        return match (true) {
+            $level->unit === Unit::Letter => array_map(static fn (string $letter): string => "letter:{$letter}", Alphabet::sort($learned)),
+            self::splits($pack, $level) => $level->splitWordsFrom($pack, $learned),
+            default => $level->keysFrom($pack, $learned),
+        };
+    }
+
+    protected static function word(string $key, PackData $pack): WordData
+    {
+        // The key's text stays out of the message: a teacher's word may be a child's name.
+        return $pack->word(RoundParts::value($key)) ?? throw new LogicException("The pack \"{$pack->key}\" has no such word.");
     }
 
     /**

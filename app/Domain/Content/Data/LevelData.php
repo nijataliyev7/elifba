@@ -176,6 +176,33 @@ final readonly class LevelData
     }
 
     /**
+     * The words that play a syllable level whole, each split into its
+     * syllables («Bi-lal»), as content keys in pack order: every word with a
+     * syllable that fits the level, made of `$letters` when given. A game of
+     * a teacher's own words alone reads a syllable level this way
+     * (`PackData::ownOnly()`, ADR 007 as amended 2026-12-17); `keysFrom()`
+     * gives the separate syllables.
+     *
+     * @param  list<string>|null  $letters
+     * @return list<string>
+     */
+    public function splitWordsFrom(PackData $pack, ?array $letters = null): array
+    {
+        $keys = [];
+
+        foreach ($pack->words as $word) {
+            if (
+                array_any($word->syllables, $this->fitsSyllable(...))
+                && ($letters === null || array_diff($word->letters(), $letters) === [])
+            ) {
+                $keys[] = $word->key();
+            }
+        }
+
+        return array_values(array_unique($keys));
+    }
+
+    /**
      * `number:{n}`, the content key of a number item (R5).
      */
     public static function numberKey(int $number): string
