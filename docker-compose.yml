@@ -196,7 +196,7 @@ services:
     # docker/voice/start.sh refuses to start without the address, the key or
     # the secret.
     voice:
-        image: livekit/livekit-server:v1.13.11
+        image: livekit/livekit-server:v1.14.0
         profiles: ['voice']
         restart: unless-stopped
         entrypoint: ['/bin/sh', '/etc/elifba-voice/start.sh']
