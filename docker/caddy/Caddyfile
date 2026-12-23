@@ -13,13 +13,20 @@
 	# handshake with the site's certificate.
 	default_sni {$ELIFBA_DOMAIN}
 
+	# Caddy takes one global block for the whole server, and this is it: the
+	# other sites behind this proxy (/opt/edge/README.md) keep their global
+	# options in files of their own. No such file — nothing is imported.
+	import /etc/caddy/sites/global/*.options
+
 	# This file has no `log` directive, so Caddy keeps no access log; but its
 	# default logger still writes a line for every request that fails with
 	# a 5xx — a /rtc upgrade while the voice server restarts or is down —
 	# with the request's address, headers and whole URI, and the URI of
 	# /rtc carries the voice ticket (`access_token`) and the join request.
 	# Neither may reach a log (ADR 031 decisions 19 and 32), nor a whole
-	# address, a browser or the page it came from: every line loses them.
+	# address, a browser or the page it came from: every line loses them. The
+	# same goes for the one-time `code` and `state` of a Google or Apple
+	# sign-in (/auth/{google,apple}/callback).
 	log default {
 		format filter {
 			wrap json
@@ -27,6 +34,8 @@
 				request>uri query {
 					delete access_token
 					delete join_request
+					delete code
+					delete state
 				}
 				request>headers delete
 				request>remote_ip ip_mask {
