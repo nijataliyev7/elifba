@@ -145,7 +145,7 @@ services:
                 condition: service_healthy
 
     db:
-        image: postgres:17.11
+        image: postgres:17.12
         restart: unless-stopped
         logging: *logging
         environment:
@@ -163,7 +163,7 @@ services:
     # A pg_dump every night at BACKUP_AT Baku time into the `backups` volume,
     # kept BACKUP_KEEP_DAYS days. Now: `docker compose exec backup elifba-backup now`.
     backup:
-        image: postgres:17.11
+        image: postgres:17.12
         restart: unless-stopped
         logging: *logging
         init: true
@@ -196,7 +196,7 @@ services:
     # docker/voice/start.sh refuses to start without the address, the key or
     # the secret.
     voice:
-        image: livekit/livekit-server:v1.13.11
+        image: livekit/livekit-server:v1.14.1
         profiles: ['voice']
         restart: unless-stopped
         entrypoint: ['/bin/sh', '/etc/elifba-voice/start.sh']
